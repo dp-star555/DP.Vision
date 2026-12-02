@@ -48,6 +48,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<ICharacterSegmenter>(registrations, "character-segment", () => new OpenCvCharacterSegmenter(), "glyph-candidates");
         Add<IGlyphComparer>(registrations, "glyph-compare", () => new OpenCvGlyphComparer());
         Add<ITextLinePreprocessor>(registrations, "text-preprocess", () => new OpenCvTextLinePreprocessor());
+        Add<ITextDetectionProcessor>(registrations, "text-detect-process", () => new OpenCvTextDetectionProcessor());
         Add<IBlankQualityInspector>(registrations, "blank", () => new OpenCvInkInspector());
         Add<IFixedQualityInspector>(registrations, "fixed", () => new OpenCvInkInspector());
         Add<ILinearBarcodeQualityInspector>(registrations, "linear-quality", () => new OpenCvBarcodePrintInspector());

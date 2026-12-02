@@ -7,6 +7,7 @@
     <ItemGroup>
         <ProjectReference Include="../../src/DP.Vision.OpenCv/DP.Vision.OpenCv.csproj" />
         <ProjectReference Include="../../src/DP.Vision.Algorithms.Managed/DP.Vision.Algorithms.Managed.csproj" />
+        <ProjectReference Include="../../src/DP.Vision.PPOcr.Onnx/DP.Vision.PPOcr.Onnx.csproj" />
         <PackageReference Include="MSTest.TestFramework" Version="4.1.0" />
         <PackageReference Include="MSTest.TestAdapter" Version="4.1.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
