@@ -26,8 +26,11 @@ public sealed class OpenCvTemplateModelBuilder : IVisionTemplateBuilder
         VisionImage.RequireGray8(request.Source.Image, "模板制作");
         if (request.Source.Image.Info.ByteLength > 64 * 1024 * 1024) throw new NotSupportedException("模板样图超过64MiB预算。");
         var settings = Parse(request.Settings);
-        using var gray = CvPixels.Gray(request.Source.Image);
-        if (settings.Kernel > 1) Cv2.GaussianBlur(gray, gray, new Size(settings.Kernel, settings.Kernel), 0);
+        // 借用的原图只读：平滑写进独立的Mat，不能原地改写共享图像。
+        using var borrowed = CvPixels.Gray(request.Source.Image);
+        using var blurred = settings.Kernel > 1 ? new Mat() : null;
+        if (blurred != null) Cv2.GaussianBlur(borrowed, blurred, new Size(settings.Kernel, settings.Kernel), 0);
+        var gray = blurred ?? borrowed;
         using var crop = new Mat(gray, new Rect(d.X, d.Y, d.Width, d.Height));
         var pixels = Bytes(crop); var mask = Enumerable.Repeat((byte)255, d.Width * d.Height).ToArray();
         if (request.Mask != null)
@@ -223,8 +226,11 @@ internal sealed class OpenCvPreparedTemplateMatcher : IPreparedVisionTemplateMat
         using var window = RegionWindow.Create(region, frame, searchBounds, token);
         token.ThrowIfCancellationRequested();
         if (_candidates.Count + angles.Length * scales.Length > 512) ClearCandidates();
-        using var gray = CvPixels.Gray(frame.Image);
-        if (_settings.Kernel > 1) Cv2.GaussianBlur(gray, gray, new Size(_settings.Kernel, _settings.Kernel), 0);
+        // 借用的原图只读：平滑写进独立的Mat，不能原地改写共享图像。
+        using var borrowed = CvPixels.Gray(frame.Image);
+        using var blurred = _settings.Kernel > 1 ? new Mat() : null;
+        if (blurred != null) Cv2.GaussianBlur(borrowed, blurred, new Size(_settings.Kernel, _settings.Kernel), 0);
+        var gray = blurred ?? borrowed;
         using var search = new Mat(gray, new Rect(searchBounds.X, searchBounds.Y, searchBounds.Width, searchBounds.Height));
         double best = -1; TemplatePoseTransform? transform = null;
         foreach (double angle in angles) foreach (double scale in scales)

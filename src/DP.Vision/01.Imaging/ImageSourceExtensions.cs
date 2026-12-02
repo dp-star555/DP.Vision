@@ -13,10 +13,34 @@ public static class ImageSourceExtensions
     public static IImageSource Crop(this IImageSource source, int x, int y, int width, int height)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
-        var info = new ImageInfo(width, height, source.Info.Layout);
-        var bytes = new byte[info.ByteLength];
-        source.CopyRegion(x, y, width, height, bytes);
-        return VisionImage.CopyFrom(info, bytes);
+        var whole = source.Info;
+        if (x < 0 || width < 1 || (long)x + width > whole.Width)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "区域的列范围越出原图。");
+        }
+
+        if (y < 0 || height < 1 || (long)y + height > whole.Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), "区域的行范围越出原图。");
+        }
+
+        // 借用原图内存，逐行一次复制进缓冲池的新图，不经过中间托管数组。
+        var info = new ImageInfo(width, height, whole.Layout);
+        using var lease = source.AcquirePixels();
+        using var writer = VisionImage.CreateWriter(info, clear: false);
+        unsafe
+        {
+            byte* from = (byte*)lease.Pointer + (long)y * whole.Stride + (long)x * whole.BytesPerPixel;
+            byte* to = (byte*)writer.Pointer;
+            for (int row = 0; row < height; row++)
+            {
+                Buffer.MemoryCopy(from, to, info.Stride, info.Stride);
+                from += whole.Stride;
+                to += info.Stride;
+            }
+        }
+
+        return writer.Publish();
     }
 
     /// <summary>

@@ -2,20 +2,53 @@ using System;
 
 namespace DP.Vision;
 
-/// <summary>独占写租约；Publish移交存储所有权后，当前句柄永久失去写权限。</summary>
+/// <summary>
+/// 独占写租约；Publish移交存储所有权后，当前句柄永久失去写权限。
+/// <para>
+/// 写入方式二选一：<see cref="Write"/>从托管数组复制；或取<see cref="Pointer"/>让原生代码
+/// （相机SDK拷贝、OpenCV目标Mat）直接写入，写完<see cref="Publish"/>，全程不再额外复制。
+/// </para>
+/// </summary>
 public sealed class FrameWriter : IDisposable
 {
     private readonly object _gate = new object();
-    private byte[]? _bytes;
+    private PixelStorage? _storage;
     private bool _published;
-    private readonly Action<byte[]> _release;
-    private readonly ImageInfo _info;
+    private bool _pinned;
+    private IntPtr _pointer;
 
-    internal FrameWriter(ImageInfo info, byte[] bytes, Action<byte[]> release)
+    internal FrameWriter(ImageInfo info, PixelStorage storage)
     {
-        _info = info;
-        _bytes = bytes;
-        _release = release;
+        Info = info;
+        _storage = storage;
+    }
+
+    /// <summary>目标图像尺寸与布局。</summary>
+    public ImageInfo Info { get; }
+
+    /// <summary>行跨度（字节），像素紧密排列无行填充。</summary>
+    public int Stride => Info.Stride;
+
+    /// <summary>
+    /// 可写内存首地址，供原生代码直接写入；在<see cref="Publish"/>或<see cref="Dispose"/>之前有效。
+    /// 发布后不得再通过该地址写入。
+    /// </summary>
+    public IntPtr Pointer
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var storage = Writable();
+                if (!_pinned)
+                {
+                    _pointer = storage.Pin();
+                    _pinned = true;
+                }
+
+                return _pointer;
+            }
+        }
     }
 
     /// <summary>将输入字节复制到当前独占槽位。</summary>
@@ -34,7 +67,7 @@ public sealed class FrameWriter : IDisposable
             offset < 0
             || sourceOffset < 0
             || count < 0
-            || (long)offset + count > _info.ByteLength
+            || (long)offset + count > Info.ByteLength
             || (long)sourceOffset + count > source.Length
         )
         {
@@ -43,26 +76,21 @@ public sealed class FrameWriter : IDisposable
 
         lock (_gate)
         {
-            Buffer.BlockCopy(
-                source,
-                sourceOffset,
-                Writable(),
-                offset,
-                count
-            );
+            Writable().CopyFrom(source, sourceOffset, offset, count);
         }
     }
 
     /// <summary>不复制像素，将当前槽位移交为只读图像；只能成功调用一次。</summary>
-    /// <returns>拥有该槽位的统一图像源，由调用方释放；显示和处理可内部Retain，最后一个租约结束后才回池。</returns>
+    /// <returns>拥有该槽位的统一图像源，由调用方释放；显示和处理可内部Retain，最后一个租约结束后才回收。</returns>
     public IImageSource Publish()
     {
         lock (_gate)
         {
-            var bytes = Writable();
+            var storage = Writable();
             // 先完成只读源的创建，再交出写句柄；创建失败时仍能由writer.Dispose归还槽位。
-            var source = new MemoryImageSource(_info, new Storage(bytes, _release));
-            _bytes = null;
+            var source = new MemoryImageSource(Info, storage);
+            Unpin(storage);
+            _storage = null;
             _published = true;
             return source;
         }
@@ -71,27 +99,38 @@ public sealed class FrameWriter : IDisposable
     /// <summary>归还尚未发布的槽位；已发布图像有独立生命周期，不受此调用影响。</summary>
     public void Dispose()
     {
-        byte[]? old;
+        PixelStorage? old;
         lock (_gate)
         {
-            old = _bytes;
-            _bytes = null;
+            old = _storage;
+            _storage = null;
+            if (old != null)
+            {
+                Unpin(old);
+            }
         }
 
-        if (old != null)
+        old?.Release();
+    }
+
+    private void Unpin(PixelStorage storage)
+    {
+        if (_pinned)
         {
-            _release(old);
+            storage.Unpin();
+            _pinned = false;
+            _pointer = IntPtr.Zero;
         }
     }
 
     /// <summary>在锁内取得仍可写的槽位；已发布与已释放分别报告，避免把"已移交"误报为"已释放"。</summary>
-    private byte[] Writable()
+    private PixelStorage Writable()
     {
         if (_published)
         {
             throw new InvalidOperationException("帧已发布为只读图像，不能再写入或重复发布。");
         }
 
-        return _bytes ?? throw new ObjectDisposedException(nameof(FrameWriter));
+        return _storage ?? throw new ObjectDisposedException(nameof(FrameWriter));
     }
 }

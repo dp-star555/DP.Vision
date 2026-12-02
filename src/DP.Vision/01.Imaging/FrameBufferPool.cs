@@ -82,7 +82,7 @@ public sealed class FrameBufferPool : IDisposable
             Array.Clear(bytes, 0, bytes.Length);
         }
 
-        writer = new FrameWriter(Info, bytes, Return);
+        writer = new FrameWriter(Info, new ManagedPixelStorage(bytes, Return));
         return true;
     }
 

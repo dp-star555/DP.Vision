@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using DP.Vision.Algorithms;
 using OpenCvSharp;
 
@@ -18,7 +17,7 @@ internal static class CvPixels
         return new Rect(b.X, b.Y, b.Width, b.Height);
     }
 
-    /// <summary>复制为同布局Mat；仅支持Gray8与Bgr24。</summary>
+    /// <summary>借用为同布局只读Mat（零拷贝）；仅支持Gray8与Bgr24。返回的Mat不得写入，Dispose时结束借用。</summary>
     internal static Mat Mat(IImageSource frame)
     {
         if (frame.Info.Layout != EPixelLayout.Gray8 && frame.Info.Layout != EPixelLayout.Bgr24)
@@ -26,27 +25,89 @@ internal static class CvPixels
             throw new NotSupportedException("This implementation supports Gray8 and Bgr24.");
         }
 
-        return Raw(frame);
+        return Borrow(frame);
     }
 
-    /// <summary>复制并转换为Gray8 Mat；调用方须先用Supports排除Gray16。</summary>
+    /// <summary>
+    /// 取得Gray8 Mat：Gray8直接借用（零拷贝、只读）；彩色借用后转换为新的灰度Mat。调用方须先用Supports排除Gray16。
+    /// 返回的Mat一律按只读对待。
+    /// </summary>
     internal static Mat Gray(IImageSource image)
     {
         var info = image.Info;
-        var raw = Raw(image);
         if (info.Layout == EPixelLayout.Gray8)
         {
-            return raw;
+            return Borrow(image);
         }
 
-        using (raw)
+        using var raw = Borrow(image);
+        var mode =
+            info.Layout == EPixelLayout.Bgr24 ? ColorConversionCodes.BGR2GRAY
+            : info.Layout == EPixelLayout.Rgb24 ? ColorConversionCodes.RGB2GRAY
+            : info.Layout == EPixelLayout.Bgra32 ? ColorConversionCodes.BGRA2GRAY
+            : ColorConversionCodes.RGBA2GRAY;
+        return Convert(raw, mode);
+    }
+
+    /// <summary>
+    /// 借用中立图像内存为只读Mat，不复制像素。8位布局按每像素字节数取通道数；Gray16为CV_16UC1。
+    /// </summary>
+    internal static Mat Borrow(IImageSource image)
+    {
+        var lease = image.AcquirePixels();
+        try
         {
-            var mode =
-                info.Layout == EPixelLayout.Bgr24 ? ColorConversionCodes.BGR2GRAY
-                : info.Layout == EPixelLayout.Rgb24 ? ColorConversionCodes.RGB2GRAY
-                : info.Layout == EPixelLayout.Bgra32 ? ColorConversionCodes.BGRA2GRAY
-                : ColorConversionCodes.RGBA2GRAY;
-            return Convert(raw, mode);
+            var type =
+                lease.Info.Layout == EPixelLayout.Gray16
+                    ? MatType.CV_16UC1
+                    : MatType.CV_8UC(lease.Info.BytesPerPixel);
+            return new LeasedMat(lease, type);
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 为一张新的中立图像准备输出：像素在缓冲池里，返回的Mat直接指向它，让OpenCV把结果写进来，
+    /// 随后用<see cref="Publish"/>发布，全程不复制。
+    /// </summary>
+    internal static Mat Output(ImageInfo info, out FrameWriter writer)
+    {
+        writer = VisionImage.CreateWriter(info, clear: false);
+        try
+        {
+            return OpenCvSharp.Mat.FromPixelData(info.Height, info.Width, MatType.CV_8UC(info.BytesPerPixel), writer.Pointer, info.Stride);
+        }
+        catch
+        {
+            writer.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 发布<see cref="Output"/>准备的结果。若OpenCV因尺寸或类型不符重新分配了目标Mat，
+    /// 结果不在缓冲区里：此时校验尺寸后复制一次。
+    /// </summary>
+    internal static IImageSource Publish(FrameWriter writer, Mat output)
+    {
+        using (writer)
+        {
+            if (output.Data != writer.Pointer)
+            {
+                var info = writer.Info;
+                if (output.Rows != info.Height || output.Cols != info.Width || output.Type() != MatType.CV_8UC(info.BytesPerPixel))
+                {
+                    throw new InvalidOperationException("OpenCV output does not match the prepared image.");
+                }
+
+                CopyRows(output, writer.Pointer, info.Stride, info.Height);
+            }
+
+            return writer.Publish();
         }
     }
 
@@ -56,6 +117,7 @@ internal static class CvPixels
         return image.Channels() == 1 ? image.Clone() : Convert(image, ColorConversionCodes.BGR2GRAY);
     }
 
+    /// <summary>把OpenCV结果复制为中立图像：一次逐行复制进缓冲池，不经过中间托管数组。</summary>
     internal static IImageSource Buffer(Mat image)
     {
         var info = new ImageInfo(
@@ -63,13 +125,25 @@ internal static class CvPixels
             image.Rows,
             image.Channels() == 1 ? EPixelLayout.Gray8 : EPixelLayout.Bgr24
         );
-        var bytes = new byte[info.ByteLength];
-        for (int y = 0; y < info.Height; y++)
+        using var writer = VisionImage.CreateWriter(info, clear: false);
+        CopyRows(image, writer.Pointer, info.Stride, info.Height);
+        return writer.Publish();
+    }
+
+    private static unsafe void CopyRows(Mat image, IntPtr destination, int stride, int rows)
+    {
+        byte* to = (byte*)destination;
+        if (image.IsContinuous())
         {
-            Marshal.Copy(image.Ptr(y), bytes, y * info.Stride, info.Stride);
+            long total = (long)stride * rows;
+            System.Buffer.MemoryCopy((void*)image.Data, to, total, total);
+            return;
         }
 
-        return VisionImage.CopyFrom(info, bytes);
+        for (int y = 0; y < rows; y++)
+        {
+            System.Buffer.MemoryCopy((void*)image.Ptr(y), to + (long)y * stride, stride, stride);
+        }
     }
 
     internal static Mat Ink(Mat gray, int threshold)
@@ -138,25 +212,6 @@ internal static class CvPixels
         catch
         {
             output.Dispose();
-            throw;
-        }
-    }
-
-    /// <summary>把紧密排列的原像素复制进新的8位Mat，通道数等于每像素字节数。</summary>
-    private static Mat Raw(IImageSource image)
-    {
-        var info = image.Info;
-        var bytes = new byte[info.ByteLength];
-        image.CopyTo(0, bytes, 0, bytes.Length);
-        var mat = new Mat(info.Height, info.Width, MatType.CV_8UC(info.BytesPerPixel));
-        try
-        {
-            Marshal.Copy(bytes, 0, mat.Data, bytes.Length);
-            return mat;
-        }
-        catch
-        {
-            mat.Dispose();
             throw;
         }
     }
