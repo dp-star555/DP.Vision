@@ -25,7 +25,7 @@ public sealed class ZxingBarcodeDecoder : IMaskedBarcodeReader
         return new BarcodeReadResult(Decode(frame, bounds, regionMask, token));
     }
 
-    private IReadOnlyList<BarcodeObservation> Decode(
+    private unsafe IReadOnlyList<BarcodeObservation> Decode(
         IImageSource frame,
         PixelRect bounds,
         RegionGeometry? regionMask,
@@ -54,13 +54,15 @@ public sealed class ZxingBarcodeDecoder : IMaskedBarcodeReader
             throw new ArgumentException("Mask must be nonempty and inside the original image.", nameof(regionMask));
         }
 
-        var pixels = new byte[frame.Info.ByteLength];
-        frame.CopyTo(0, pixels, 0, pixels.Length);
+        // 借用原图内存，只读取搜索范围内的像素，不复制整图。
         var gray = new byte[bounds.Width * bounds.Height];
         if (regionMask != null) for (int i = 0; i < gray.Length; i++) gray[i] = 255;
         int channels = frame.Info.Layout == EPixelLayout.Gray8 ? 1 : 3;
         int runIndex = 0;
         bool intersects = false;
+        using (var lease = frame.AcquirePixels())
+        {
+        byte* pixels = (byte*)lease.Pointer;
         for (int y = 0; y < bounds.Height; y++)
         {
             token.ThrowIfCancellationRequested();
@@ -89,6 +91,7 @@ public sealed class ZxingBarcodeDecoder : IMaskedBarcodeReader
                             >> 8
                         );
             }
+        }
         }
         if (regionMask != null && !intersects)
             throw new ArgumentException("Mask and search bounds do not intersect.", nameof(regionMask));

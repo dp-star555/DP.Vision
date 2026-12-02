@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--
       Basler.Pylon.NET.x64 自带的 build/Basler.Pylon.NET.x64.targets 只在 $(Platform)=='x64' 时
       才把 lib/native/Basler.Pylon.dll 加为引用；而 $(Platform) 由解决方案配置映射决定，

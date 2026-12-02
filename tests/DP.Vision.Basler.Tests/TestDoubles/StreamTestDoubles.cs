@@ -327,6 +327,14 @@ internal sealed class FakeGrabFrame : IBaslerGrabFrame
     }
 
     /// <inheritdoc/>
+    public void ConvertInto(IntPtr destination, long length, string targetPixelFormat)
+    {
+        System.Runtime.InteropServices.Marshal.Copy(_pixels, 0, destination, (int)Math.Min(_pixels.Length, length));
+        Converted = true;
+        TargetPixelFormat = targetPixelFormat;
+    }
+
+    /// <inheritdoc/>
     public void Dispose() => DisposeCount++;
 }
 

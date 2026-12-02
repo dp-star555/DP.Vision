@@ -351,6 +351,28 @@ internal sealed class FakeHalconGrabFrame : IHalconGrabFrame
     }
 
     /// <inheritdoc/>
+    public void CopyChannelInto(int channel, IntPtr destination, int length)
+    {
+        if (destination == IntPtr.Zero)
+            throw new ArgumentNullException(nameof(destination));
+
+        var bytesPerPixel = PixelTypeName == "uint2" ? 2 : 1;
+        var expected = checked(Width * Height * bytesPerPixel);
+        if (length != expected)
+        {
+            throw new ArgumentException(
+                $"目标长度必须等于 Width*Height*每像素字节数（{expected}），实得 {length}。",
+                nameof(length));
+        }
+
+        if (channel != 0 || _channels.Length != 1)
+            throw new ArgumentOutOfRangeException(nameof(channel));
+
+        System.Runtime.InteropServices.Marshal.Copy(_channels[0], 0, destination, length);
+        ((List<int>)CopyLengths).Add(length);
+    }
+
+    /// <inheritdoc/>
     public void Dispose() => DisposeCount++;
 }
 

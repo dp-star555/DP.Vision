@@ -128,7 +128,7 @@ public interface ICaliperMeasurer
 public sealed class CaliperMeasurer : ICaliperMeasurer
 {
     /// <inheritdoc/>
-    public CaliperResult Measure(ImageFrame frame, CaliperOptions options, CancellationToken token = default)
+    public unsafe CaliperResult Measure(ImageFrame frame, CaliperOptions options, CancellationToken token = default)
     {
         if (frame == null || options == null) throw new ArgumentNullException(nameof(frame));
         token.ThrowIfCancellationRequested();
@@ -143,7 +143,9 @@ public sealed class CaliperMeasurer : ICaliperMeasurer
                 double x = p.X - dy * options.HalfWidth * options.BandSampleStep * sign, y = p.Y + dx * options.HalfWidth * options.BandSampleStep * sign;
                 if (x < .5 || y < .5 || x > info.Width - .5 || y > info.Height - .5) throw new ArgumentException("Caliper band extends outside sampleable pixel centers.");
             }
-        var pixels = new byte[info.ByteLength]; frame.Image.CopyTo(0, pixels, 0, pixels.Length);
+        // 借用原图内存直接采样，只读取卡尺带经过的像素，不复制整图。
+        using var lease = frame.Image.AcquirePixels();
+        byte* pixels = (byte*)lease.Pointer;
         int count = (int)Math.Ceiling(length) + 1; double step = length / (count - 1);
         var profile = new double[count]; var gradient = new double[count];
         for (int i = 0; i < count; i++)
@@ -179,7 +181,7 @@ public sealed class CaliperMeasurer : ICaliperMeasurer
         return new CaliperResult(frame.FrameId, options, step, profile, edges.OrderBy(e => e.Distance));
     }
 
-    private static double Sample(byte[] pixels, int width, int height, double x, double y)
+    private static unsafe double Sample(byte* pixels, int width, int height, double x, double y)
     {
         x = Math.Max(0, Math.Min(width - 1, x - .5)); y = Math.Max(0, Math.Min(height - 1, y - .5));
         int ix = (int)Math.Floor(x), iy = (int)Math.Floor(y), nx = Math.Min(width - 1, ix + 1), ny = Math.Min(height - 1, iy + 1);

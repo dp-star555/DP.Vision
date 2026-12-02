@@ -135,6 +135,33 @@ public sealed class TemplateModelResourceTests
         Assert.IsTrue(points.All(p => p.X >= 24 && p.X <= 40 && p.Y >= 14 && p.Y <= 30));
     }
 
+    /// <summary>模板制作与匹配的平滑写进独立缓冲：借用的样图和场景像素保持不变。</summary>
+    [TestMethod]
+    public async Task BlurKernel_DoesNotModifySharedSourceImages()
+    {
+        using var image = Image(16, 16, (x, y) => (byte)(x is >= 4 and < 12 && y is >= 4 and < 12 ? 230 : (x * 7 + y * 3) % 40));
+        using var source = new ImageFrame("source", image);
+        var before = Pixels(image);
+        var definition = new VisionTemplateDefinition { SourceWidth = 16, SourceHeight = 16, Width = 16, Height = 16 };
+        var settings = new Dictionary<string, string> { ["blurKernel"] = "3", ["minimumAngle"] = "0", ["maximumAngle"] = "0", ["minimumScale"] = "1", ["maximumScale"] = "1" };
+        var build = await new OpenCvTemplateModelBuilder("opencv.template-pose-model").BuildAsync(new VisionTemplateBuildRequest(source, definition, null, settings));
+        CollectionAssert.AreEqual(before, Pixels(image));
+        using var resource = await new OpenCvTemplateModelFactory(true).PreparePreviewAsync(build);
+        var matcher = (IPreparedVisionTemplateMatcher)resource.Instance;
+        using var sceneImage = Image(32, 32, (x, y) => (byte)(x is >= 12 and < 20 && y is >= 10 and < 18 ? 230 : (x * 7 + y * 3) % 40));
+        using var scene = new ImageFrame("scene", sceneImage);
+        var sceneBefore = Pixels(sceneImage);
+        matcher.Match(scene, new PixelBounds(0, 0, 32, 32), new TemplatePoseOptions(0d, 0d, 1d, 1d, .5));
+        CollectionAssert.AreEqual(sceneBefore, Pixels(sceneImage));
+    }
+
+    private static byte[] Pixels(IImageSource image)
+    {
+        var bytes = new byte[image.Info.ByteLength];
+        image.CopyTo(0, bytes, 0, bytes.Length);
+        return bytes;
+    }
+
     private static IImageSource Image(int width, int height, Func<int, int, byte> value) => VisionImage.CopyFrom(new ImageInfo(width, height, EPixelLayout.Gray8),
         Enumerable.Range(0, width * height).Select(i => value(i % width, i / width)).ToArray());
     private static VisionAlgorithmRequest Request(string key, string path, string id = "opencv.template-model") => new VisionAlgorithmRequest(key, typeof(IPreparedVisionTemplateMatcher),

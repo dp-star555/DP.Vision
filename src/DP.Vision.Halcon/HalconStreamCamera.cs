@@ -155,6 +155,33 @@ internal sealed class HObjectGrabFrame : IHalconGrabFrame
     }
 
     /// <inheritdoc/>
+    public unsafe void CopyChannelInto(int channel, IntPtr destination, int length)
+    {
+        if (destination == IntPtr.Zero)
+            throw new ArgumentNullException(nameof(destination));
+        if (_disposed != 0)
+            throw new ObjectDisposedException(nameof(HObjectGrabFrame));
+
+        var bytesPerPixel = PixelTypeName == "uint2" ? 2 : 1;
+        var expected = checked(Width * Height * bytesPerPixel);
+        if (length != expected)
+        {
+            throw new ArgumentException(
+                $"目标长度必须等于 Width*Height*每像素字节数（{expected}），实得 {length}。",
+                nameof(length));
+        }
+
+        if (ChannelCount != 1 || channel != 0)
+            throw new ArgumentOutOfRangeException(nameof(channel), "原生目标只用于单通道图像的通道 0。");
+
+        HOperatorSet.GetImagePointer1(_image, out var pointer, out var type, out var width, out var height);
+        using (pointer) using (type) using (width) using (height)
+        {
+            Buffer.MemoryCopy((void*)pointer.IP, (void*)destination, length, length);
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>只有通过 <see cref="Own"/> 创建的视图才真的释放底层图像。</remarks>
     public void Dispose()
     {

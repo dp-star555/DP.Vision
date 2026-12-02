@@ -50,12 +50,13 @@ internal static class BaslerNeutralFrames
                 + $"布局 {conversion.Layout} 需要 {info.ByteLength} 字节。这表示格式映射表有误，已拒绝发布该帧。");
         }
 
-        var pixels = new byte[info.ByteLength];
+        // pylon 直接把转换结果写进中立图像缓冲池里的写入方：一次落地，不经过整图托管数组。
+        using var writer = VisionImage.CreateWriter(info, clear: false);
         var stopwatch = Stopwatch.StartNew();
-        grab.ConvertInto(pixels, conversion.TargetPixelFormat);
+        grab.ConvertInto(writer.Pointer, info.ByteLength, conversion.TargetPixelFormat);
         stopwatch.Stop();
         return (
-            VisionImage.CopyFrom(info, pixels),
+            writer.Publish(),
             new VisionPixelTransferObservation(stopwatch.Elapsed, info.ByteLength));
     }
 }
