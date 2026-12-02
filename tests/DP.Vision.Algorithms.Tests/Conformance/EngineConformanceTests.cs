@@ -44,3 +44,19 @@ public sealed class ManagedCaliperMeasurerConformanceTests : CaliperMeasurerConf
     /// <inheritdoc/>
     protected override ICaliperMeasurer Create() => new CaliperMeasurer();
 }
+
+/// <summary>托管 N 点标定一致性。</summary>
+[TestClass]
+public sealed class ManagedPointCalibratorConformanceTests : PointCalibratorConformance
+{
+    /// <inheritdoc/>
+    protected override IPointCalibrator Create() => new PointCalibrator();
+}
+
+/// <summary>OpenCV N 点标定一致性。</summary>
+[TestClass]
+public sealed class OpenCvPointCalibratorConformanceTests : PointCalibratorConformance
+{
+    /// <inheritdoc/>
+    protected override IPointCalibrator Create() => new OpenCvPointCalibrator();
+}

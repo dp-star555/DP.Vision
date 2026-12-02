@@ -112,7 +112,7 @@ public sealed class VisionTemplateBuild
 }
 
 /// <summary>引擎登记配套制作能力；打开属性页面不会调用它。</summary>
-[VisionCapability("location.template-build", "定位", "模板制作")]
+[VisionCapability("location.template-build", VisionDomains.Location, "模板制作")]
 public interface IVisionTemplateBuilder
 {
     /// <summary>生成模型和可重建快照，失败不发布资源。</summary>
@@ -157,7 +157,7 @@ public interface IVisionAlgorithmResourceInspector
 }
 
 /// <summary>运行前准备好的模板匹配，原生模型留在引擎内部。</summary>
-[VisionCapability("location.template-model", "定位", "模板模型匹配")]
+[VisionCapability("location.template-model", VisionDomains.Location, "模板模型匹配")]
 public interface IPreparedVisionTemplateMatcher
 {
     /// <summary>返回独立参考定义副本，不能修改引擎内部状态。</summary>

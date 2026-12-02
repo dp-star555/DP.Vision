@@ -17,6 +17,7 @@ HALCON 算子引擎：模板匹配（NCC、尺度形状）、异常检测（深�
 | `halcon.blob` | 阈值、掩码、4/8 连通、面积筛选 | 连通性临时设置 `neighborhood` 系统参数（加锁并恢复）；特征由中立 `BlobObservation` 计算 |
 | `halcon.edges` | 边缘线圆测量 | Sobel 幅值系数首次使用时用已知阶跃标定，换算契约 L1 阈值；拟合统一走 `EdgeMeasurementResult.FromPoints` |
 | `halcon.caliper` | 亚像素卡尺 | 角度取反换成 HALCON 逆时针；坐标 +0.5；距离、间距抑制与排序按契约重算 |
+| `halcon.calibration-points` | N 点标定 | 相似不含镜像，源 Y 取反再求一次取较优；透视用 gold_standard |
 
 这些实现目前只在云端做过编译检查，需要在装有 HALCON 的 Windows 上运行一致性测试验收。
 

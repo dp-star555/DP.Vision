@@ -3,7 +3,7 @@ using System.Threading;
 namespace DP.Vision.Algorithms;
 
 /// <summary>平移模板定位契约，不支持旋转/尺度搜索，不冒充通用形状定位。</summary>
-[VisionCapability("location.template", "定位", "平移模板定位")]
+[VisionCapability("location.template", VisionDomains.Location, "平移模板定位")]
 public interface ITemplateLocator
 {
     /// <summary>在搜索矩形中匹配模板矩形；范围不可越界，模板不可比搜索区大。</summary>

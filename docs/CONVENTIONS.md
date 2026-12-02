@@ -40,6 +40,11 @@
 - **拟合**：边缘点统一交给 `EdgeMeasurementResult.FromPoints`：线为正交最小二乘，圆为代数最小二乘。引擎只负责提取边缘点。
 - **卡尺**：沿 Start→End 采样，带宽内求均值；梯度单位为灰度/像素，Rising 为沿采样方向由暗到亮；边缘按距离排序，最小间距内只保留梯度最强的一个。
 
+## 标定
+
+- **N 点标定**：在所选模型下最小化目标坐标中的残差平方和。相似允许镜像（取残差较小的一支），仿射为线性最小二乘，透视为非线性最小二乘。点数不足或共线抛 `InvalidOperationException`，不自动剔除离群点。
+- 矩阵行优先、`H[8] = 1`；残差、RMS 统一由 `PlaneCalibration.FromMatrix` 计算。
+
 ## 分数与结果
 
 - 分数在 0..1 之间，但含义由各引擎定义，不同引擎的分数不能直接比较，阈值需分别确认。
@@ -58,5 +63,6 @@
 | Blob | `BlobAnalyzerConformance` | OpenCV、HALCON |
 | 边缘测量 | `EdgeMeasurerConformance` | OpenCV、HALCON |
 | 卡尺 | `CaliperMeasurerConformance` | 托管、HALCON |
+| N 点标定 | `PointCalibratorConformance` | 托管、OpenCV、HALCON |
 
 HALCON 的派生类只在装配 HALCON SDK 的构建中运行，没有 SDK 时显示为跳过。

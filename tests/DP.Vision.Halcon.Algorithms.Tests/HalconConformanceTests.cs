@@ -57,3 +57,11 @@ public sealed class HalconCaliperMeasurerConformanceTests : CaliperMeasurerConfo
     /// <inheritdoc/>
     protected override ICaliperMeasurer Create() => HalconConformance.Engine<ICaliperMeasurer>(() => new HalconCaliperMeasurer());
 }
+
+/// <summary>HALCON N 点标定一致性。</summary>
+[TestClass]
+public sealed class HalconPointCalibratorConformanceTests : PointCalibratorConformance
+{
+    /// <inheritdoc/>
+    protected override IPointCalibrator Create() => HalconConformance.Engine<IPointCalibrator>(() => new HalconPointCalibrator());
+}

@@ -3,7 +3,7 @@ using System.Threading;
 namespace DP.Vision.Algorithms;
 
 /// <summary>带坐标归属的基础几何测量。</summary>
-[VisionCapability("measurement.geometry", "测量", "几何直线与距离")]
+[VisionCapability("measurement.geometry", VisionDomains.Measurement, "几何直线与距离")]
 public interface IGeometryMeasurer
 {
     /// <summary>用同帧、同坐标来源的两点生成直线。</summary>

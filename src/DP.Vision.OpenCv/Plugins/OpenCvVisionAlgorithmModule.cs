@@ -44,6 +44,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
                 VisionAlgorithmFactory<IVisionTemplateBuilder>.Stateless(() => new OpenCvPyramidTemplateBuilder(factory.ImplementationId, kind), () => _ = OpenCvSharp.Cv2.GetVersionString())));
         }
         Add<ITranslationRegistrar>(registrations, "translation", () => new OpenCvTranslationRegistrar());
+        Add<IPointCalibrator>(registrations, "calibration-points", () => new OpenCvPointCalibrator());
         Add<ICharacterSegmenter>(registrations, "character-segment", () => new OpenCvCharacterSegmenter(), "glyph-candidates");
         Add<IGlyphComparer>(registrations, "glyph-compare", () => new OpenCvGlyphComparer());
         Add<ITextLinePreprocessor>(registrations, "text-preprocess", () => new OpenCvTextLinePreprocessor());

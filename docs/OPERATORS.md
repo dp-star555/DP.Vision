@@ -1,6 +1,21 @@
 # 算子与坐标系
 
-按能力列出当前的中立契约和实现。契约用通用含义定义，引擎差异由实现层兼容；带数学定义的参数由 `NeutralContractConformanceTests` 验收。
+按能力列出当前的中立契约和实现。契约用通用含义定义，引擎差异由实现层兼容，约定见 [CONVENTIONS.md](CONVENTIONS.md)，由 `tests/Conformance` 的一致性测试验收。
+
+## 能力与域
+
+每个能力归入七个域之一（`VisionDomains`，即 `VisionCapability` 的分类）。域只用于分类和显示，持久化身份是能力 Id，调整域不影响已保存的配置。`VisionDomainTests` 保证每个能力都有域、每个域都有能力。
+
+| 域 | 能力（持久化 Id 与名称） |
+|---|---|
+| 图像 | `image.preprocess` 图像预处理；`image.read` 图像文件读取 |
+| 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.process` 区域处理 |
+| 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
+| 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
+| 标定 | `calibration.points` N点标定 |
+| 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
+| 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`text.quality` 文字质量 |
+
 
 ### 模板定位与坐标系
 
@@ -25,6 +40,7 @@
 
 同一能力的各引擎实现都必须通过`tests/Conformance`下的一致性测试，约定见[CONVENTIONS.md](CONVENTIONS.md)。
 - `IRobustLineFitter` / `RobustLineFitter`：确定性RANSAC＋正交TLS，内点索引/RMS和退化拒绝。
+- `IPointCalibrator` / `PointCalibrator`、`OpenCvPointCalibrator`、`HalconPointCalibrator`：平面 N 点标定，相似（允许镜像）、仿射、透视三种模型，目标坐标残差最小二乘；`PlaneCalibration` 保存 3×3 矩阵、逐点残差、RMS 和最大误差，可正反变换，`FromMatrix` 可从保存的矩阵恢复。旧的 `CalibrationSolver.SolveAffine` 保留给坐标系构建使用。
 - `IRobustCircleFitter` / `RobustCircleFitter`：确定性三点RANSAC，内点代数拟合后几何细化，输出圆心、半径、内点和RMS；共线或证据不足明确报错。Workflow的“找线”“找圆”由多把卡尺加鲁棒拟合组成。
 - `BarcodeObservation.Location`：码的近似位置（引擎定位点平均值），`Bounds`为搜索范围；读码实现填入定位点（OpenCV为QR四角，HALCON为码区域四角），供按位置排序。
 - `ITemplatePoseLocator` / `OpenCvTemplatePoseLocator`：显式角度/尺度上下限，OpenCV按步长采样并包含端点，使用有效模板掩码，输出独立姿态正反变换；HALCON资源模型直接使用原生范围搜索。旧候选列表接口已删除。

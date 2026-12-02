@@ -101,7 +101,7 @@ public enum ERegionKernel
 }
 
 /// <summary>中立阈值和精确Region处理。</summary>
-[VisionCapability("region.process", "区域", "区域处理")]
+[VisionCapability("region.process", VisionDomains.Region, "区域处理")]
 public interface IRegionProcessor
 {
     /// <summary>8位灰度闭区间分割；彩色显式按标准灰度转换，Gray16拒绝隐式降位深。</summary>

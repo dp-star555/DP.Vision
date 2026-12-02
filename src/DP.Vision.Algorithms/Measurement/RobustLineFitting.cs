@@ -56,7 +56,7 @@ public sealed class RobustLineResult : IVisionDisplayFact
 }
 
 /// <summary>确定性、有预算的RANSAC直线拟合能力。</summary>
-[VisionCapability("measurement.robust-line", "测量", "鲁棒直线拟合")]
+[VisionCapability("measurement.robust-line", VisionDomains.Measurement, "鲁棒直线拟合")]
 public interface IRobustLineFitter
 {
     /// <summary>两点采样RANSAC后正交TLS重拟合；拒绝重合、证据不足和不收敛的内点集合。</summary>
