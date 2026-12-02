@@ -70,7 +70,17 @@ public sealed class SolutionDependencyBoundaryTests
         (HalconAlgorithms, "DP.Vision.OpenCv", Engines),
         (HalconAlgorithms, "DP.Vision.Algorithms.Managed", Engines),
         (Managed, "DP.Vision.OpenCv", Engines),
-        (PPOcr, "DP.Vision.OpenCv", Engines)
+        (PPOcr, "DP.Vision.OpenCv", Engines),
+
+        // 工具层只组合契约里的算子，引擎由调用方注入：不引用任何引擎、SDK 或采集。
+        (Tools, "DP.Vision.Algorithms.Managed", ToolLayer),
+        (Tools, "DP.Vision.OpenCv", ToolLayer),
+        (Tools, "DP.Vision.Halcon", ToolLayer),
+        (Tools, "DP.Vision.PPOcr", ToolLayer),
+        (Tools, "OpenCvSharp", ToolLayer),
+        (Tools, "halcon", ToolLayer),
+        (Tools, "DP.Vision.Acquisition", SeparateLines),
+        (Tools, "DP.WorkFlow", "DP.Vision 不认识 Workflow。")
     };
 
     private const string Abstractions = "src/DP.Vision.Acquisition.Abstractions/DP.Vision.Acquisition.Abstractions.csproj";
@@ -81,6 +91,8 @@ public sealed class SolutionDependencyBoundaryTests
     private const string OpenCv = "src/DP.Vision.OpenCv/DP.Vision.OpenCv.csproj";
     private const string HalconAlgorithms = "src/DP.Vision.Halcon.Algorithms/DP.Vision.Halcon.Algorithms.csproj";
     private const string PPOcr = "src/DP.Vision.PPOcr.Onnx/DP.Vision.PPOcr.Onnx.csproj";
+    private const string Tools = "src/DP.Vision.Tools/DP.Vision.Tools.csproj";
+    private const string ToolLayer = "工具层只组合算子契约，具体引擎由调用方注入；引用某个引擎会让工具绑死在它上面。";
     private const string SeparateLines = "采集与算子互不依赖：只用相机的宿主不被拖上算子引擎，只跑算子的宿主不被拖上相机 SDK。";
     private const string NoVendorInContracts = "契约层不绑定厂商 SDK，否则所有实现和宿主都被迫部署该 SDK。";
     private const string Engines = "引擎之间互不引用，换掉或不部署某个引擎不影响其他引擎。";

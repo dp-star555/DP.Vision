@@ -15,6 +15,7 @@
 |---|---|---|
 | `src/DP.Vision` | net48 / net8.0 | 图像布局/只读租约/有界缓冲池、ROI/Region/XLD几何、图层、帧身份、预览邮箱、分块规划、LRU、显示LOD |
 | `src/DP.Vision.Algorithms` | net48 / net8.0 | 算子中立契约：Blob/颜色、测量/定位、标定及既有业务算法的接口与数据类型；**不含实现** |
+| `src/DP.Vision.Tools` | net48 / net8.0 | 工具层：由算子组合的完整工具（找线、找圆、找矩形、弧形卡尺、边缘对），负责卡尺排布、图外裁剪、边缘选择、忽略点拟合与显示；只依赖算子契约，引擎由调用方注入。DP.WorkFlow 节点对应这一层 |
 | `src/DP.Vision.Algorithms.Managed` | net48 / net8.0 | 纯C#算子实现（卡尺、鲁棒直线/圆、几何距离、颜色、Blob筛选、字符比对、文字质检组合），与OpenCV/HALCON引擎同级；命名空间沿用 `DP.Vision.Algorithms` |
 | `src/DP.Plugins.Runtime` | net48 / net8.0 | 采集、算法和 Workflow 共用的包加载会话、共享契约、包级依赖解析与诊断 |
 | `src/DP.Vision.Algorithms.Runtime` | net48 / net8.0 | 算法目录、类型化工厂准备、资源租约、共享与并发调度 |
@@ -44,12 +45,14 @@ DP.Vision（图像、几何；不依赖任何上层和SDK）
  │    └─ 相机驱动：Basler（pylon）、Halcon（HALCON采集），均引用 Acquisition.Drivers
  ├─ DP.Vision.Algorithms（算子契约，不含实现）
  │    ├─ Algorithms.Runtime（目录、准备、租约）
- │    └─ 算子引擎：Algorithms.Managed、OpenCv、Halcon.Algorithms、PPOcr.Onnx
+ │    ├─ 算子引擎：Algorithms.Managed、OpenCv、Halcon.Algorithms、PPOcr.Onnx
+ │    └─ Tools（工具层：组合算子，只引用契约）
  └─ DP.Vision.UI → Winform / WPF
 ```
 
 - 采集和算子是两条互不依赖的线：相机驱动不引用算子契约，算子引擎不引用采集契约。
 - 契约层不引用任何厂商SDK；各引擎之间互不引用，换掉或不部署某个引擎不影响其他引擎。
+- 算子层与工具层分开：算子是引擎实现的原子能力；工具由算子组合，负责排布、筛选、拟合和显示，只引用契约，不引用任何引擎。
 - 这些规则由 `SolutionDependencyBoundaryTests`（工程声明）和 `ContractAssemblyTests`（契约程序集不含实现）守住。
 
 ## 坐标约定

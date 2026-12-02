@@ -48,3 +48,12 @@
 
 这些算子已接入Workflow节点与双宿主（Workflow 2026-10-06起不再提供基于`IEdgeMeasurer`的边缘线圆测量节点和基于`ITemplateLocator`的平移定位节点，接口仍保留在算法库）。节点参数用到的枚举在取值上标注 `[Description]` 中文标签，供属性面板显示。用法和准确边界见[算子说明](../../DP.WorkFlow/docs/nodes/vision-operators.md)。相机实机工作延期，不以合成边缘测试冒充现场精度验收。
 - 分析使用8位输入，越界/Gray16明确拒绝；测量和模板定位只接受声明的矩形范围，不自动取任意ROI外接框或降位深。
+
+## 工具层
+
+`DP.Vision.Tools` 由算子组合出完整工具，只引用契约，具体引擎由调用方注入（例如 `new VisionShapeFinder(caliper, lineFitter, circleFitter)`，任何引擎的 `ICaliperMeasurer`、`IRobustLineFitter`、`IRobustCircleFitter` 都可以）。DP.WorkFlow 的节点对应这一层，节点只负责参数、ROI 与坐标系换算。
+
+- `VisionCaliperLayout`：按搜索框、期望圆、期望矩形排布卡尺（原图像素、弧度）。
+- `VisionShapeFinder`：找线、找圆、找矩形；部分超出图像的卡尺只测图内部分并计数，按首个/最强/末个取边或边缘对，带"忽略点数"鲁棒拟合，相邻边求交得矩形角点。
+- `VisionLineCaliper`、`VisionArcCaliper`、`VisionSectorCaliper`：直线、圆弧、圆环扇形卡尺，剖面找边规则与 `CaliperMeasurer` 一致；`VisionCaliperMeasurement.WithEdgeMode` 配对边缘对并给出宽度。
+- 采样直接借用原图像素，不复制整图。

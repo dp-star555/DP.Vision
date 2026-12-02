@@ -45,7 +45,8 @@
 | `DP.Vision.OpenCv` | `Imaging`、`Surfaces`、`Codes/Linear`、`Codes/Qr`及文字相关目录 |
 | `DP.Vision.PPOcr.Onnx` | `Recognition`、`Detection`（模型任务，不引用 OpenCV） |
 | `DP.Vision.Halcon.Algorithms` | `Codes`、`Location`、`Anomaly` |
-| `DP.Vision.Algorithms.Managed` | `Measurement`、`Blobs`、`Color`、`Text`、`Plugins`（与契约同命名空间） |
+| `DP.Vision.Algorithms.Managed` | `Measurement`、`Blobs`、`Color`、`Calibration`、`Text`、`Plugins`（与契约同命名空间） |
+| `DP.Vision.Tools` | `Caliper`（直线/弧形卡尺、边缘对）、`Shapes`（卡尺排布、找线/找圆/找矩形）；命名空间 `DP.Vision.Tools` |
 | `DP.Vision.Winform`、`DP.Vision.WPF` | `Canvas`及其内部渲染辅助类型 |
 
 不设置一个不断膨胀的全局`Enums`或`Models`目录；枚举和数据模型与所服务的功能放在一起。
