@@ -1,8 +1,8 @@
 # 算法插件使用与扩展
 
-2026-10-03新增[节点内模板制作与资源匹配](../DP.WorkFlow/docs/nodes/vision-template-authoring.md)：OpenCV登记配套制作入口和两个模型匹配实现；模板清单管理中立参考定义与引擎私有文件。旧图像绑定模式保留，新资源在运行前捕获内容并使用共享串行租约。不同修订的相同内容可共享，模型像素身份与坐标语义分开。WinForms/WPF通过匹配节点PropertyGrid的模板按钮弹出独立制作模型，应用时发布不可变版本；HALCON匹配尚未实施。下文早期数量和验证数字为历史记录。
+2026-10-03新增[节点内模板制作与资源匹配](../../DP.WorkFlow/docs/nodes/vision-template-authoring.md)：OpenCV登记配套制作入口和两个模型匹配实现；模板清单管理中立参考定义与引擎私有文件。旧图像绑定模式保留，新资源在运行前捕获内容并使用共享串行租约。不同修订的相同内容可共享，模型像素身份与坐标语义分开。WinForms/WPF通过匹配节点PropertyGrid的模板按钮弹出独立制作模型，应用时发布不可变版本；HALCON匹配尚未实施。下文早期数量和验证数字为历史记录。
 
-2026-10-02。基础设施、原有13个算法节点、结构化诊断、资源路径、显式配置升级已接入。独立条码、水平单行OCR及几何8节点包已投放两套示例，合计29种视觉节点。纯托管几何契约IGeometryMeasurer由managed.geometry提供；平移和姿态定位统一提供IVisionCoordinateResult，点/直线/距离证据保存帧与坐标来源。见[几何测量说明](../DP.WorkFlow/docs/nodes/vision-geometry-measurement.md)和[人工复核](../DP.WorkFlow/docs/plugins/vision-plugin-review.md)。原有其余6节点为相机/目录采集或直接几何运算。
+2026-10-02。基础设施、原有13个算法节点、结构化诊断、资源路径、显式配置升级已接入。独立条码、水平单行OCR及几何8节点包已投放两套示例，合计29种视觉节点。纯托管几何契约IGeometryMeasurer由managed.geometry提供；平移和姿态定位统一提供IVisionCoordinateResult，点/直线/距离证据保存帧与坐标来源。见[几何测量说明](../../DP.WorkFlow/docs/nodes/vision-geometry-measurement.md)和[人工复核](../../DP.WorkFlow/docs/plugins/vision-plugin-review.md)。原有其余6节点为相机/目录采集或直接几何运算。
 
 ## 部署目录
 
