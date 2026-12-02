@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFrameworks>net48;net8.0</TargetFrameworks>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- 相机驱动公共基础库：只依赖采集契约，供 Basler、HALCON 及第三方驱动直接引用，随驱动插件一起部署。 -->
+        <ProjectReference Include="../DP.Vision.Acquisition.Abstractions/DP.Vision.Acquisition.Abstractions.csproj" />
+    </ItemGroup>
+</Project>

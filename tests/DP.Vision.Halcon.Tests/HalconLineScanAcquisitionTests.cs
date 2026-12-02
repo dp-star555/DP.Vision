@@ -31,8 +31,9 @@ public sealed class HalconLineScanAcquisitionTests
             + "\"connection\":{\"openOnApplicationStart\":true,\"transferStart\":\"PerRequest\"},"
             + "\"deviceSettings\":{\"interfaceName\":\"GigEVision2\",\"deviceName\":\"cam-top\",\"serialNumber\":\"DEMO0001\"}}"
             + "]");
+        // 本用例验证配置投影而非SDK部署；固定SDK已部署，避免结果随机器是否装HALCON而变。
         var catalog = new VisionAcquisitionTypeCatalogComposer()
-            .Compose(new IVisionAcquisitionDriverModule[] { new HalconAcquisitionDriverModule() });
+            .Compose(new IVisionAcquisitionDriverModule[] { new HalconAcquisitionDriverModule(() => true) });
 
         var composition = new VisionAcquisitionMachineConfigurationComposer().Compose(catalog, definitions);
 

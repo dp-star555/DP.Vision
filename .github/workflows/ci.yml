@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    # net48 tests, WinForms/WPF and the -windows targets need a Windows runner.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build and test (both frameworks, all test projects)
+        shell: pwsh
+        # HALCON and Basler SDKs are not installed here: their code paths are covered by test doubles,
+        # and the real-device checks stay in the full verify.ps1 run on a workstation.
+        run: ./verify.ps1 -SkipSmoke -OutputDirectory artifacts/ci

@@ -216,6 +216,12 @@
           "Microsoft.Bcl.AsyncInterfaces": "[8.0.0, )"
         }
       },
+      "dp.vision.acquisition.drivers": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )"
+        }
+      },
       "dp.vision.acquisition.management": {
         "type": "Project",
         "dependencies": {
@@ -384,6 +390,12 @@
         "dependencies": {
           "DP.Vision": "[0.1.0-preview.2, )",
           "Microsoft.Bcl.AsyncInterfaces": "[8.0.0, )"
+        }
+      },
+      "dp.vision.acquisition.drivers": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.acquisition.management": {

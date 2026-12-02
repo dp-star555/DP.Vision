@@ -15,10 +15,15 @@ public enum EEdgeModel
 /// <summary>边缘提取与拟合参数，不隐式删除离群点。</summary>
 public sealed class EdgeMeasurementOptions
 {
-    /// <summary>创建Canny阈值与最小证据要求。</summary>
+    /// <summary>
+    /// 创建边缘强度的滞后阈值与最小证据要求。
+    /// 边缘强度定义为8位灰度上3×3 Sobel梯度的L1幅值|Gx|+|Gy|（理想阶跃边缘的强度约为灰度差的4倍）；
+    /// 经非极大值抑制后，强度不低于高阈值的点作为种子，与种子相连且不低于低阈值的点一并保留。
+    /// 使用其它梯度算子或幅值尺度的引擎必须自行换算到这一定义。
+    /// </summary>
     /// <param name="model">拟合模型。</param>
-    /// <param name="lowThreshold">Canny低阈值。</param>
-    /// <param name="highThreshold">Canny高阈值，不低于低阈值。</param>
+    /// <param name="lowThreshold">边缘强度低阈值。</param>
+    /// <param name="highThreshold">边缘强度高阈值，不低于低阈值。</param>
     /// <param name="minimumPoints">至少三个边缘点。</param>
     public EdgeMeasurementOptions(EEdgeModel model, double lowThreshold = 50, double highThreshold = 100, int minimumPoints = 6)
     {
@@ -29,9 +34,9 @@ public sealed class EdgeMeasurementOptions
     }
     /// <summary>拟合模型。</summary>
     public EEdgeModel Model { get; }
-    /// <summary>低阈值。</summary>
+    /// <summary>边缘强度低阈值（3×3 Sobel L1幅值）。</summary>
     public double LowThreshold { get; }
-    /// <summary>高阈值。</summary>
+    /// <summary>边缘强度高阈值（3×3 Sobel L1幅值）。</summary>
     public double HighThreshold { get; }
     /// <summary>最小证据数量。</summary>
     public int MinimumPoints { get; }
