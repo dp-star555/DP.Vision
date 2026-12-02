@@ -284,7 +284,7 @@ public sealed class OpenCvPyramidTemplateBuilder : IVisionTemplateBuilder
         for (int i = 0; i < n; i++)
         {
             var e = chosen[i];
-            level.Qx[i] = (float)(e.X + .5 - level.CenterX); level.Qy[i] = (float)(e.Y + .5 - level.CenterY); level.Ux[i] = e.Ux; level.Uy[i] = e.Uy;
+            level.Qx[i] = (float)(e.X + .5 + e.Sx - level.CenterX); level.Qy[i] = (float)(e.Y + .5 + e.Sy - level.CenterY); level.Ux[i] = e.Ux; level.Uy[i] = e.Uy;
         }
         return level;
     }
@@ -295,9 +295,12 @@ internal static class OpenCvShapeFeatures
 {
     internal readonly struct Edge
     {
-        internal Edge(int x, int y, float magnitude, float ux, float uy) { X = x; Y = y; Magnitude = magnitude; Ux = ux; Uy = uy; }
+        internal Edge(int x, int y, float magnitude, float ux, float uy, float sx = 0, float sy = 0) { X = x; Y = y; Magnitude = magnitude; Ux = ux; Uy = uy; Sx = sx; Sy = sy; }
         internal int X { get; }
         internal int Y { get; }
+        /// <summary>亚像素边缘位置相对像素中心的偏移。</summary>
+        internal float Sx { get; }
+        internal float Sy { get; }
         internal float Magnitude { get; }
         internal float Ux { get; }
         internal float Uy { get; }
@@ -334,8 +337,14 @@ internal static class OpenCvShapeFeatures
             double angle = Math.Atan2(fy[i], fx[i]); if (angle < 0) angle += Math.PI;
             int sector = (int)Math.Round(angle / (Math.PI / 4)) % 4;
             int step = sector switch { 0 => 1, 1 => w + 1, 2 => w, _ => w - 1 };
-            if (m < mag[i - step] || m <= mag[i + step]) continue;
-            result.Add(new Edge(x, y, m, fx[i] / m, fy[i] / m));
+            float before = mag[i - step], after = mag[i + step];
+            if (m < before || m <= after) continue;
+            // 沿量化方向对幅值做抛物线插值得到亚像素边缘；台阶边缘两侧像素幅值相等时落在两像素交界，
+            // 不能取像素中心，否则模型点整体偏半个像素，最小二乘精化会把这个偏差带进位姿。
+            double denominator = before - 2 * m + after;
+            double t = denominator < 0 ? Math.Max(-.5, Math.Min(.5, (before - after) / (2 * denominator))) : 0;
+            var (dx, dy) = sector switch { 0 => (1, 0), 1 => (1, 1), 2 => (0, 1), _ => (-1, 1) };
+            result.Add(new Edge(x, y, m, fx[i] / m, fy[i] / m, (float)(t * dx), (float)(t * dy)));
         }
         return result;
     }

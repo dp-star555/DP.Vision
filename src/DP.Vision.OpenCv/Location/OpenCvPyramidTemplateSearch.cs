@@ -285,7 +285,19 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             found[i] = list;
             return map;
         }, _ => { });
-        var candidates = Suppress(found.Where(l => l != null).SelectMany(l => l), peakRadius, k);
+        var peaks = found.Where(l => l != null).SelectMany(l => l).ToList();
+        // NCC顶层分数的分母用外接框方差近似，旋转后掩码角落与框内方差不同，近似值随角度系统性偏移；
+        // 同一位置的不同角度会在下面的位置NMS中合并，只留近似分最高的角度，之后的精化只扫±一个步长，偏差无法纠回。
+        // 所以合并前对有希望的顶层候选用精确掩码NCC重算分数（只在顶层小图上，窗口±1像素）。
+        if (!plan.Coarse && peaks.Count > 0)
+        {
+            var exact = new PyramidCandidate[peaks.Count];
+            Parallel.For(0, peaks.Count, parallel, i => exact[i] = Rescore(state, plan, top, peaks[i]));
+            peaks = exact.ToList();
+        }
+        // NCC：同一位置附近相差两个顶层步长以上的角度/尺度假设各自保留，交给下层用精确分数决出，不在顶层一锤定音。
+        var candidates = plan.Coarse ? Suppress(peaks, peakRadius, k)
+            : Suppress(peaks, peakRadius, k, 2 * plan.AngleStep[top], 2 * plan.ScaleStep[top]);
         // 顶层分数只用于排序：明显弱于最佳（低于其75%）的候选几乎不可能在精化后反超，丢弃以免逐个精化；多个相同目标分数相近，不受影响。
         if (candidates.Count > 1) { float cut = .75f * candidates[0].Score; candidates = candidates.Where(c => c.Score >= cut).ToList(); }
         if (candidates.Count == 0) return candidates;
@@ -310,6 +322,19 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         return candidates;
     }
 
+    /// <summary>在候选所在层用精确窗口分数（±1像素内最大）替换近似分数；位置不动，留给下层精化。</summary>
+    private PyramidCandidate Rescore(SearchState state, OpenCvPyramidPlan plan, int level, PyramidCandidate c)
+    {
+        var pose = OpenCvPyramidPlan.Bounds(plan, level, c.Angle, c.Scale, c.Lo, c.Hi);
+        int u0 = (int)Math.Round(c.X - pose.Width / 2d), v0 = (int)Math.Round(c.Y - pose.Height / 2d);
+        var map = Window(state, level, pose, u0, v0, 1);
+        float best = 0; int index = -1;
+        for (int q = 0; q < map.Length; q++) if (!float.IsNaN(map[q]) && map[q] > best) { best = map[q]; index = q; }
+        if (index < 0) { c.Score = 0; return c; }
+        c.Score = best;
+        return c;
+    }
+
     /// <summary>
     /// 本层局部精化：先在原尺度下扫描±上层半个取样间距，再在最佳角度下扫描尺度（可分离搜索，组合数为两轴之和而非乘积），
     /// 每个组合在预测位置±r窗口内取最大；最终层用角度、尺度剖面和位置邻域做抛物线亚像素。
@@ -319,8 +344,10 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         var angles = Local(c.Angle, rangeA, plan.Spacing(true, level), c.Lo, c.Hi, plan.FixedAngle);
         var scales = Local(c.Scale, rangeS, plan.Spacing(false, level), plan.MinimumScale, plan.MaximumScale, plan.FixedScale);
         int side = 2 * r + 1;
-        var cache = new Dictionary<(int, int), (float Score, int Index, float[] Map, PyramidPose Pose, int U0, int V0)>();
-        (float Score, int Index, float[] Map, PyramidPose Pose, int U0, int V0) Evaluate(int i, int j)
+        var cache = new Dictionary<(int, int), (float Score, double Peak, int Index, float[] Map, PyramidPose Pose, int U0, int V0)>();
+        // 最终层比较各角度/尺度用亚像素峰高（整像素最大值加上x、y两向抛物线顶点的增量）：
+        // 整像素最大值受目标亚像素位置影响，偏差会混进角度、尺度剖面，使角度抛物线顶点系统性偏移。
+        (float Score, double Peak, int Index, float[] Map, PyramidPose Pose, int U0, int V0) Evaluate(int i, int j)
         {
             if (cache.TryGetValue((i, j), out var hit)) return hit;
             var pose = OpenCvPyramidPlan.Bounds(plan, level, angles[i], scales[j], c.Lo, c.Hi);
@@ -328,13 +355,22 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             var map = Window(state, level, pose, u0, v0, r);
             float m = float.NegativeInfinity; int mi = -1;
             for (int q = 0; q < map.Length; q++) if (!float.IsNaN(map[q]) && map[q] > m) { m = map[q]; mi = q; }
-            return cache[(i, j)] = (m, mi, map, pose, u0, v0);
+            double peak = m;
+            if (final && mi >= 0)
+            {
+                int mx = mi % side, my = mi / side;
+                float At(int x, int y) => x < 0 || y < 0 || x >= side || y >= side ? float.NaN : map[y * side + x];
+                peak += Rise(At(mx - 1, my), m, At(mx + 1, my)) + Rise(At(mx, my - 1), m, At(mx, my + 1));
+            }
+            return cache[(i, j)] = (m, peak, mi, map, pose, u0, v0);
         }
         int Nearest(double[] values, double v) { int best = 0; for (int q = 1; q < values.Length; q++) if (Math.Abs(values[q] - v) < Math.Abs(values[best] - v)) best = q; return best; }
         int j0 = Nearest(scales, c.Scale), bi = 0;
-        for (int i = 1; i < angles.Length; i++) if (Evaluate(i, j0).Score > Evaluate(bi, j0).Score) bi = i;
+        for (int i = 1; i < angles.Length; i++) if (Evaluate(i, j0).Peak > Evaluate(bi, j0).Peak) bi = i;
         int bj = j0;
-        for (int j = 0; j < scales.Length; j++) if (Evaluate(bi, j).Score > Evaluate(bi, bj).Score) bj = j;
+        for (int j = 0; j < scales.Length; j++) if (Evaluate(bi, j).Peak > Evaluate(bi, bj).Peak) bj = j;
+        // 最终层尺度变了再按新尺度复扫一遍角度：角度与尺度的相关峰并不完全可分离，只扫一轮会把角度偏差留在结果里。
+        if (final && bj != j0) for (int i = 0; i < angles.Length; i++) if (Evaluate(i, bj).Peak > Evaluate(bi, bj).Peak) bi = i;
         var best = Evaluate(bi, bj);
         if (best.Index < 0) return null;
         int bu = best.U0 - r + best.Index % side, bv = best.V0 - r + best.Index / side;
@@ -344,12 +380,12 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             int mx = best.Index % side, my = best.Index / side;
             float At(int x, int y) => x < 0 || y < 0 || x >= side || y >= side ? float.NaN : best.Map[y * side + x];
             dx = Vertex(At(mx - 1, my), best.Score, At(mx + 1, my)); dy = Vertex(At(mx, my - 1), best.Score, At(mx, my + 1));
-            if (bi > 0 && bi < angles.Length - 1) angle += Vertex(Evaluate(bi - 1, j0).Score, Evaluate(bi, j0).Score, Evaluate(bi + 1, j0).Score) * (angles[bi + 1] - angles[bi - 1]) / 2;
-            if (bj > 0 && bj < scales.Length - 1) scale += Vertex(Evaluate(bi, bj - 1).Score, best.Score, Evaluate(bi, bj + 1).Score) * (scales[bj + 1] - scales[bj - 1]) / 2;
+            if (bi > 0 && bi < angles.Length - 1) angle += Vertex((float)Evaluate(bi - 1, bj).Peak, (float)best.Peak, (float)Evaluate(bi + 1, bj).Peak) * (angles[bi + 1] - angles[bi - 1]) / 2;
+            if (bj > 0 && bj < scales.Length - 1) scale += Vertex((float)Evaluate(bi, bj - 1).Peak, (float)best.Peak, (float)Evaluate(bi, bj + 1).Peak) * (scales[bj + 1] - scales[bj - 1]) / 2;
         }
         return new PyramidCandidate
         {
-            X = bu + best.Pose.Width / 2d + dx, Y = bv + best.Pose.Height / 2d + dy, Angle = angle, Scale = scale, Lo = c.Lo, Hi = c.Hi, Score = best.Score,
+            X = bu + best.Pose.Width / 2d + dx, Y = bv + best.Pose.Height / 2d + dy, Angle = angle, Scale = scale, Lo = c.Lo, Hi = c.Hi, Score = final ? (float)Math.Min(1, best.Peak) : best.Score,
             U = bu, V = bv, Width = best.Pose.Width, Height = best.Pose.Height
         };
     }
@@ -368,6 +404,16 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         }
         if (values.Count == 0) values.Add(Math.Max(lo, Math.Min(hi, center)));
         return values.ToArray();
+    }
+
+    /// <summary>三点抛物线顶点高出中点的量；不成峰时为0。</summary>
+    private static double Rise(float left, float center, float right)
+    {
+        if (float.IsNaN(left) || float.IsNaN(right) || float.IsInfinity(left) || float.IsInfinity(right)) return 0;
+        double denominator = left - 2d * center + right;
+        if (denominator >= -1e-9) return 0;
+        double t = Math.Max(-.5, Math.Min(.5, (left - right) / (2 * denominator)));
+        return (right - left) / 2 * t + denominator / 2 * t * t;
     }
 
     /// <summary>三点抛物线顶点相对中点的偏移，限制在±0.5。</summary>
@@ -396,14 +442,25 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         return result;
     }
 
-    /// <summary>按分数降序做中心距离NMS，最多保留count个。</summary>
-    internal static List<PyramidCandidate> Suppress(IEnumerable<PyramidCandidate> candidates, double radius, int count)
+    /// <summary>
+    /// 按分数从高到低的非极大抑制，最多保留count个位置。给出角度/尺度间距时，只有位置、角度、尺度都相近的候选才算重复，
+    /// 同一位置上的不同角度/尺度假设都保留，但只占一个位置名额，不挤掉其它目标。
+    /// </summary>
+    internal static List<PyramidCandidate> Suppress(IEnumerable<PyramidCandidate> candidates, double radius, int count,
+        double angleSpacing = double.PositiveInfinity, double scaleSpacing = double.PositiveInfinity)
     {
-        var kept = new List<PyramidCandidate>(); double r2 = radius * radius;
+        var kept = new List<PyramidCandidate>(); double r2 = radius * radius; int places = 0;
         foreach (var c in candidates.OrderByDescending(c => c.Score))
         {
-            if (kept.Count >= count) break;
-            if (kept.Any(o => (o.X - c.X) * (o.X - c.X) + (o.Y - c.Y) * (o.Y - c.Y) < r2)) continue;
+            bool near = false, duplicate = false;
+            foreach (var o in kept)
+            {
+                if ((o.X - c.X) * (o.X - c.X) + (o.Y - c.Y) * (o.Y - c.Y) >= r2) continue;
+                near = true;
+                if (Math.Abs(Math.IEEERemainder(o.Angle - c.Angle, 2 * Math.PI)) < angleSpacing && Math.Abs(o.Scale - c.Scale) < scaleSpacing) { duplicate = true; break; }
+            }
+            if (duplicate) continue;
+            if (!near) { if (places >= count) continue; places++; }
             kept.Add(c);
         }
         return kept;

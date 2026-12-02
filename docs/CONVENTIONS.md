@@ -64,5 +64,9 @@
 | 边缘测量 | `EdgeMeasurerConformance` | OpenCV、HALCON |
 | 卡尺 | `CaliperMeasurerConformance` | 托管、HALCON |
 | N 点标定 | `PointCalibratorConformance` | 托管、OpenCV、HALCON |
+| 模板匹配 | `TemplateMatcherConformance` | OpenCV（平方差、平方差位姿、金字塔 NCC、金字塔形状）、HALCON（NCC、形状） |
+| 读码 | `BarcodeReaderConformance` | OpenCV（QR）、HALCON |
+
+模板匹配验收的是参考点（模板定义的原点在原图中的位置）和角度（原图坐标中顺时针为正），分数只要求“完全匹配高于、空图低于”引擎自己声明的最小分数；灰度相关类引擎的角度精度低于形状类，允许误差由派生类如实声明。读码验收文本、格式、码在原图中的位置、0/90/180/270° 旋转、搜索范围外不解码和掩码限制。
 
 HALCON 的派生类只在装配 HALCON SDK 的构建中运行，没有 SDK 时显示为跳过。
