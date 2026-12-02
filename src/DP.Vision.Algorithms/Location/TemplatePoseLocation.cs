@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace DP.Vision.Algorithms;
 
-/// <summary>角度和尺度的搜索区间；原生引擎直接搜索，采样引擎按步长离散化。</summary>
+/// <summary>角度和尺度的搜索区间、分辨率要求与候选上限；各引擎按自身方式搜索，但都必须满足这些语义。</summary>
 public sealed class TemplatePoseOptions
 {
     /// <summary>创建搜索区间并验证参数。</summary>
@@ -14,9 +14,9 @@ public sealed class TemplatePoseOptions
     /// <param name="maximumAngleRadians">角度上限；跨度不超过一周，允许区间跨越±π。</param>
     /// <param name="minimumScale">最小尺度，0.1至10。</param><param name="maximumScale">最大尺度。</param>
     /// <param name="minimumScore">引擎定义的最小分数，0..1，非概率；不同引擎不能直接比较。</param><param name="maximumWork">引擎工作预算，最多20亿；像素比较或候选ROI验证。</param>
-    /// <param name="angleStepRadians">采样引擎的角度步长；HALCON原生搜索不使用此参数。</param>
-    /// <param name="scaleStep">采样引擎的尺度步长；HALCON原生搜索不使用此参数。</param>
-    /// <param name="maximumCandidates">原生搜索引擎最多返回的候选数（按分数从高到低），1..1024；采样引擎逐位置比较，不使用此参数。</param>
+    /// <param name="angleStepRadians">角度分辨率要求，弧度：最细一层的角度采样间隔不得大于此值；引擎自身更细时自然满足。</param>
+    /// <param name="scaleStep">尺度分辨率要求：最细一层的尺度采样间隔不得大于此值；引擎自身更细时自然满足。</param>
+    /// <param name="maximumCandidates">最多返回的候选数（按分数从高到低），1..1024；只返回单个最佳结果的引擎自然满足。</param>
     public TemplatePoseOptions(double minimumAngleRadians, double maximumAngleRadians, double minimumScale = 1, double maximumScale = 1,
         double minimumScore = .9, long maximumWork = 200000000, double angleStepRadians = Math.PI / 180, double scaleStep = .01, int maximumCandidates = 32)
     {
@@ -32,7 +32,7 @@ public sealed class TemplatePoseOptions
         MinimumScale = minimumScale; MaximumScale = maximumScale; MinimumScore = minimumScore; MaximumWork = maximumWork;
         AngleStepRadians = angleStepRadians; ScaleStep = scaleStep; MaximumCandidates = maximumCandidates;
     }
-    /// <summary>原生搜索引擎最多返回的候选数；只需前几个最高分候选来检查模板是否完整落在搜索区域内。</summary>
+    /// <summary>最多返回的候选数；只需前几个最高分候选来检查模板是否完整落在搜索区域内。</summary>
     public int MaximumCandidates { get; }
     /// <summary>顺时针角度下限。</summary>
     public double MinimumAngleRadians { get; }
@@ -42,9 +42,9 @@ public sealed class TemplatePoseOptions
     public double MinimumScale { get; }
     /// <summary>尺度上限。</summary>
     public double MaximumScale { get; }
-    /// <summary>采样引擎的角度步长。</summary>
+    /// <summary>角度分辨率要求（最细层采样间隔上限），弧度。</summary>
     public double AngleStepRadians { get; }
-    /// <summary>采样引擎的尺度步长。</summary>
+    /// <summary>尺度分辨率要求（最细层采样间隔上限）。</summary>
     public double ScaleStep { get; }
     /// <summary>将搜索区间拆成[-π,π]内的一至两个连续区间，保留跨界范围及整周搜索。</summary>
     /// <returns>顺时针弧度的起止区间。</returns>

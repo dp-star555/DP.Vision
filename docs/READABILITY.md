@@ -1,6 +1,6 @@
 # 代码排版与中文注释
 
-本文记录全量注释整理批次。后续已完成单类型拆文件、功能目录及枚举E前缀整理，最新文件入口和测试数字见[STRUCTURE.md](STRUCTURE.md)及[VALIDATION.md](VALIDATION.md)。
+本文记录全量注释整理批次。后续已完成单类型拆文件、功能目录及枚举E前缀整理，目录规范见[STRUCTURE.md](STRUCTURE.md)。
 
 ## 全量整理范围
 

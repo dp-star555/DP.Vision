@@ -284,7 +284,7 @@ internal sealed class FakeHalconStreamCamera : IHalconStreamCamera
 /// <summary>
 /// 可控的假设备帧。像素由测试给出，通道排布与真实实现一致（0 红、1 绿、2 蓝）。
 /// <para>
-/// <see cref="CopyChannelInto"/> 复刻真实实现的目标缓冲长度校验：这样"中立层是否给出正确大小的缓冲"
+/// <see cref="CopyChannelInto(int, byte[])"/> 复刻真实实现的目标缓冲长度校验：这样"中立层是否给出正确大小的缓冲"
 /// 在没有 SDK 的机器上也能被咬住，而不是只在现场才暴露。
 /// </para>
 /// </summary>

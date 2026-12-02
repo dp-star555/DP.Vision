@@ -1,4 +1,4 @@
-param([string]$OutputDirectory, [switch]$NoRestore)
+param([string]$OutputDirectory, [switch]$NoRestore, [switch]$SkipSmoke)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
@@ -9,14 +9,14 @@ try {
     [string[]]$restoreArguments = if ($NoRestore) { @('--no-restore') } else { @() }
     dotnet build DP.Vision.sln -c Release --nologo @restoreArguments
     if($LASTEXITCODE -ne 0){throw 'Build failed.'}
-    dotnet test tests/DP.Vision.Tests -c Release --no-build --nologo
-    if($LASTEXITCODE -ne 0){throw 'Portable tests failed.'}
-    dotnet test tests/DP.Vision.Algorithms.Tests -c Release --no-build --nologo
-    if($LASTEXITCODE -ne 0){throw 'Independent algorithm tests failed.'}
-    dotnet test tests/DP.Vision.Halcon.Tests -c Release --no-build --nologo
-    if($LASTEXITCODE -ne 0){throw 'HALCON boundary tests failed.'}
-    dotnet test tests/DP.Vision.Halcon.Algorithms.Tests -c Release --no-build --nologo
-    if($LASTEXITCODE -ne 0){throw 'HALCON algorithm tests failed.'}
+    # Run every test project under tests/ so new ones are picked up automatically.
+    $testProjects = Get-ChildItem tests -Filter *.Tests.csproj -Recurse | Sort-Object FullName
+    if($testProjects.Count -eq 0){throw 'No test projects found.'}
+    foreach($project in $testProjects){
+        dotnet test $project.FullName -c Release --no-build --nologo
+        if($LASTEXITCODE -ne 0){throw "Tests failed: $($project.Name)"}
+    }
+    if($SkipSmoke){Write-Output "PASS: build and $($testProjects.Count) test projects (smoke skipped)."; return}
     & tools/DP.Vision.Probe/bin/Release/net48/DP.Vision.Probe.exe (Join-Path $OutputDirectory 'net48')
     if($LASTEXITCODE -ne 0){throw 'net48 native probe failed.'}
     dotnet tools/DP.Vision.Probe/bin/Release/net8.0-windows/DP.Vision.Probe.dll (Join-Path $OutputDirectory 'net8')

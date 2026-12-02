@@ -4,18 +4,8 @@ using System.Threading.Tasks;
 
 namespace DP.Vision.Acquisition.Drivers;
 
-/// <summary>驱动内部的持续取流会话在设备生命周期里需要被观察的状态。</summary>
-internal interface IStreamingDeviceSession : IVisionAcquisitionStream
-{
-    /// <summary>接收是否已经结束（正常停止或故障结束）。</summary>
-    bool Stopped { get; }
-
-    /// <summary>结束原因；正常停止时为空。</summary>
-    string? Failure { get; }
-}
-
 /// <summary>
-/// 相机驱动设备适配器共用的生命周期规则，以源码链接方式编入各驱动程序集，不属于公共契约。
+/// 相机驱动设备适配器共用的生命周期规则；Basler、HALCON 与第三方驱动直接引用本程序集复用。
 /// <para>
 /// 主动单次采集与外部回调持续取流共用<b>同一个已连接相机</b>：相机在第一次使用时打开一次，
 /// 之后跨采集请求与跨布防复用，只有设备被释放时才关闭；因此一台物理设备上只存在一条取流通道，两种模式不能同时进行。
@@ -23,7 +13,7 @@ internal interface IStreamingDeviceSession : IVisionAcquisitionStream
 /// </summary>
 /// <typeparam name="TCamera">驱动私有的长连接相机。</typeparam>
 /// <typeparam name="TSession">驱动私有的持续取流会话。</typeparam>
-internal sealed class StreamingDeviceCore<TCamera, TSession>
+public sealed class StreamingDeviceCore<TCamera, TSession>
     where TCamera : class, IDisposable
     where TSession : class, IStreamingDeviceSession
 {
@@ -161,17 +151,5 @@ internal sealed class StreamingDeviceCore<TCamera, TSession>
         if (session is not null)
             await session.DisposeAsync().ConfigureAwait(false);
         camera?.Dispose();
-    }
-}
-
-/// <summary>驱动设备适配器共用的小工具。</summary>
-internal static class StreamingDevices
-{
-    /// <summary>把请求超时换算为SDK需要的正整数毫秒。</summary>
-    /// <param name="timeout">请求超时。</param>
-    /// <returns>1至int.MaxValue毫秒。</returns>
-    public static int ToTimeoutMilliseconds(TimeSpan timeout)
-    {
-        return (int)Math.Min(int.MaxValue, Math.Max(1, Math.Ceiling(timeout.TotalMilliseconds)));
     }
 }

@@ -1,6 +1,6 @@
 # 文件、类型与功能目录规范
 
-本规范同时用于`DP.Vision`和`DP.LabelInspection`。完整类型入口见[源码索引](SOURCE_INDEX.md)和[标签源码索引](../DP.LabelInspection/SOURCE_INDEX.md)。
+本规范同时用于`DP.Vision`和`DP.LabelInspection`。类型入口直接按功能目录查找源码（手工维护的源码索引已删除，容易与代码脱节）。
 
 ## 一份文件对应一个类型实现
 

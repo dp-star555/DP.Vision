@@ -11,7 +11,7 @@ namespace DP.Vision.Acquisition.Tests;
 
 /// <summary>
 /// 外部回调缓冲源（<see cref="EVisionAcquisitionMode.BufferedExternal"/>）的运行时行为，
-/// 对应实施基线 <c>ACQUISITION_RUNTIME_V1.md</c> §14 第 2–10、12、14、17、18 项。
+/// 对应采集深化 V1 实施基线（原 ACQUISITION_RUNTIME_V1.md §14，已归入 git 历史）第 2–10、12、14、17、18 项。
 /// <para>
 /// 全部通过公共 API 驱动：布防、逐帧推动回调、领取、诊断。帧的推送完全由测试触发，
 /// 不使用计时器，因此结果确定可复现。

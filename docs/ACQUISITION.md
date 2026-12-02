@@ -7,15 +7,7 @@
 > 最后更新：2026-09-22 · 基线 `DP.Vision.sln` 构建 **0 警告 0 错误**、
 > 测试 **1218 例 0 失败**（6 个测试工程 × 双 TFM = 12 运行条目）。
 
-## 文档地图
-
-| 文档 | 性质 | 用途 |
-|---|---|---|
-| **本文** | **现状** | 当前形态、不变式、验收状态、待办 |
-| [ACQUISITION_CONNECTION_V2_STATUS.md](ACQUISITION_CONNECTION_V2_STATUS.md) | 阶段记录 | V2-0..V2-9、V2-11 的逐阶段提交号、测试证据与偏离 |
-| [ACQUISITION_RUNTIME_V1.md](ACQUISITION_RUNTIME_V1.md) | 设计 + 阶段记录 | 采集深化 V1（两种采集模式、帧窗口、故障语义） |
-| [ACQUISITION_CONNECTION_V2_PLAN.md](ACQUISITION_CONNECTION_V2_PLAN.md) | **归档计划** | V2 的原始设计决策，已被 STATUS 取代 |
-| `../DP.WorkFlow/docs/vision-acquisition-providers.md` | **归档设计** | 多厂商 Provider 化改造的动机、目标形状与验收矩阵 |
+本文是采集的唯一现状入口。V1/V2 的方案与逐阶段实施记录已删除（见 git 历史），仍然有效的决定提炼在 [设计决定摘要](DESIGN_DECISIONS.md#采集)。
 
 ## 1. 当前形态
 
@@ -118,7 +110,7 @@ DP.Vision.Winform  ·  DP.Vision.WPF    宿主外壳（WinForms / WPF 各一）
 
 ### 3.3 采集连接架构 V2 — 已完成
 
-V2-0..V2-9、V2-11 全部完成，逐阶段证据见 [STATUS](ACQUISITION_CONNECTION_V2_STATUS.md)。
+V2-0..V2-9、V2-11 全部完成（逐阶段证据见 git 历史）。
 包含：类型目录与自动 Module 发现、机器相机定义与不可变 Composition、应用级连接生命周期、
 TransferPolicy 与 Epoch 解耦、面阵/线扫双节点模型、两家 Provider 迁移、首个线扫/采集卡 Adapter、
 采集管理界面与审计。

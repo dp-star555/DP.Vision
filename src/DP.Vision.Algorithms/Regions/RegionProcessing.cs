@@ -89,7 +89,10 @@ public enum ERegionKernel
     /// <summary>方形。</summary>
     [Description("矩形")]
     Rectangle,
-    /// <summary>OpenCV离散椭圆。</summary>
+    /// <summary>
+    /// 离散圆盘：半径r时核为(2r+1)×(2r+1)，相对中心第dy行（|dy|≤r）包含|dx|≤round(r·√(1−(dy/r)²))的像素。
+    /// 各引擎必须构造出同一形状，不得直接套用自身的"圆形/椭圆"结构元素。
+    /// </summary>
     [Description("椭圆")]
     Ellipse,
     /// <summary>十字。</summary>

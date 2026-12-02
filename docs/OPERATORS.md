@@ -1,0 +1,32 @@
+# 算子与坐标系
+
+按能力列出当前的中立契约和实现。契约用通用含义定义，引擎差异由实现层兼容；带数学定义的参数由 `NeutralContractConformanceTests` 验收。
+
+### 模板定位与坐标系
+
+`DP.Vision.Algorithms/Coordinates` 将稳定业务定义VisionCoordinateDefinition与本帧映射VisionCoordinateSystem分开。VisionCoordinateBuilder支持姿态、双点、交线、父坐标、矩阵和标定点对。模板匹配只输出位姿测量值TemplatePoseResult（中心、角度°、缩放、模板参考点及方向，角度顺时针为正），不产生坐标系；坐标系由下游构建，TemplateReference.Bind把模板参考签名并入坐标定义，模板变化时下游ROI会被拒绝。连续ROI精确转换并在本帧栅格化，Region保留原图游程。没有全局可变矩阵或上一帧回退。Workflow接入及限制见[业务坐标与ROI随动](../../DP.WorkFlow/docs/nodes/vision-coordinate-systems.md)。
+
+### 文件与区域分析
+
+2026-10-02增加VisionPoint、VisionLine、IGeometryMeasurer/GeometryMeasurer，支持生成直线、点点/点线/线线距离及有限线段模式。测量在所选原图或业务局部空间计算，支持一般仿射；单位为image-px/reference-px或明确标定的mm。卡尺、拟合及模板父搜索需要相似变换。Workflow几何及坐标包9节点和双平台示例见[几何测量与复核](../../DP.WorkFlow/docs/nodes/vision-geometry-measurement.md)。
+
+- `ImageFrame`：图像内容身份与独立租约，图像修改必须换身份。
+- `VisionImage.RequireGray8` / `VisionImage.ToGray8`：模板匹配（OpenCV/HALCON）、卡尺、边缘测量、阈值分割和Blob只接受Gray8，其它格式抛出NotSupportedException，不做隐式转换；需要时调用ToGray8把彩色按亮度显式转换（Gray16需指定增益，不在此转换）。
+- `IImageFileReader` / `OpenCvImageFileReader`：真实文件解码，保持Gray8/BGR/BGRA/Gray16。
+- `IBlobAnalyzer` / `OpenCvBlobAnalyzer`：灰度闭区间、4/8连通、面积过滤，返回原图精确Region及像素中心质心；正常空结果成功。
+- `IColorAnalyzer` / `RgbColorAnalyzer`：明确RGB通道均值，Gray8复制三通道，Alpha不加权；不做产品判定。
+- `InspectionMask`：精确包含/排除组合；Blob/颜色可在矩形内使用Region掩码，保留孔洞。
+- `IEdgeMeasurer` / `OpenCvEdgeMeasurer`：按边缘强度（3×3 Sobel L1 幅值）滞后阈值提取边缘点，再做正交线/代数圆拟合，不宣称亚像素卡尺。
+- `ITemplateLocator` / `OpenCvTemplateLocator`：固定方向/尺度的平移定位，明确分数与正常空结果。
+- `IImagePreprocessor` / `OpenCvImagePreprocessor`：显式灰度、反相、Gaussian/中值、固定增益/偏置及Gray16→Gray8。
+- `IRegionProcessor` / `OpenCvRegionProcessor`：闭区间分割、精确掩码、零背景形态学与四连通背景填孔。
+- `BlobObservation.Features` / `BlobSelector`：栅格周长、圆度、面积矩等效椭圆及确定性筛选；可按面积、质心X/Y（绑定坐标系时按业务坐标）、圆度排序，`BlobAnalysisResult.First`为排序首个。
+- `ICaliperMeasurer` / `CaliperMeasurer`：双线性带采样、灰度剖面、梯度峰抛物线亚像素插值及极性/间距控制。
+- `IRobustLineFitter` / `RobustLineFitter`：确定性RANSAC＋正交TLS，内点索引/RMS和退化拒绝。
+- `IRobustCircleFitter` / `RobustCircleFitter`：确定性三点RANSAC，内点代数拟合后几何细化，输出圆心、半径、内点和RMS；共线或证据不足明确报错。Workflow的“找线”“找圆”由多把卡尺加鲁棒拟合组成。
+- `BarcodeObservation.Location`：码的近似位置（引擎定位点平均值），`Bounds`为搜索范围；读码实现填入定位点（OpenCV为QR四角，HALCON为码区域四角），供按位置排序。
+- `ITemplatePoseLocator` / `OpenCvTemplatePoseLocator`：显式角度/尺度上下限，OpenCV按步长采样并包含端点，使用有效模板掩码，输出独立姿态正反变换；HALCON资源模型直接使用原生范围搜索。旧候选列表接口已删除。
+- 模板资源匹配：OpenCV提供形状匹配（梯度方向·金字塔）、灰度NCC（金字塔）和旧平方差三种方式；金字塔引擎按位姿假设计预算、自适应步长、粗到精并行搜索与亚像素精化，见 [TEMPLATE_MATCHING.md](TEMPLATE_MATCHING.md)。
+
+这些算子已接入Workflow节点与双宿主（Workflow 2026-10-06起不再提供基于`IEdgeMeasurer`的边缘线圆测量节点和基于`ITemplateLocator`的平移定位节点，接口仍保留在算法库）。节点参数用到的枚举在取值上标注 `[Description]` 中文标签，供属性面板显示。用法和准确边界见[算子说明](../../DP.WorkFlow/docs/nodes/vision-operators.md)。相机实机工作延期，不以合成边缘测试冒充现场精度验收。
+- 分析使用8位输入，越界/Gray16明确拒绝；测量和模板定位只接受声明的矩形范围，不自动取任意ROI外接框或降位深。
