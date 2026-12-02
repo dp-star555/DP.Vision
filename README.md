@@ -54,7 +54,8 @@
 | 工程 | 目标 | 内容 |
 |---|---|---|
 | `src/DP.Vision` | netstandard2.0 | 图像布局/只读租约/有界缓冲池、ROI/Region/XLD几何、图层、帧身份、预览邮箱、分块规划、LRU、显示LOD |
-| `src/DP.Vision.Algorithms` | netstandard2.0 | 中立采集、Blob/颜色、测量/定位、标定及既有业务算法契约 |
+| `src/DP.Vision.Algorithms` | netstandard2.0 | 算子中立契约：Blob/颜色、测量/定位、标定及既有业务算法的接口与数据类型；**不含实现** |
+| `src/DP.Vision.Algorithms.Managed` | netstandard2.0 | 纯C#算子实现（卡尺、鲁棒直线/圆、几何距离、颜色、Blob筛选、字符比对、文字质检组合），与OpenCV/HALCON引擎同级；命名空间沿用 `DP.Vision.Algorithms` |
 | `src/DP.Plugins.Runtime` | netstandard2.0 / net8.0 | 采集、算法和 Workflow 共用的包加载会话、共享契约、包级依赖解析与诊断 |
 | `src/DP.Vision.Algorithms.Runtime` | netstandard2.0 | 算法目录、类型化工厂准备、资源租约、共享与并发调度 |
 | `src/DP.Vision.Acquisition.Abstractions` | netstandard2.0 | 采集公共契约：DriverModule/设备/逻辑源/请求/结果/错误、可选健康报告；只引用 `DP.Vision` |
@@ -62,12 +63,30 @@
 | `src/DP.Vision.Acquisition.Management` | netstandard2.0 | 采集配置/发现/监控快照与呈现模型（`AcquisitionManagementPresenter`）；**不引用任何 UI 套件** |
 | `src/DP.Vision.Acquisition.WinForms` | net48 / net8.0-windows | 采集会话视图 `AcquisitionManagementControl`；**只依赖 Management** |
 | `src/DP.Vision.OpenCv` | net48 / net8.0-windows，x64 | 文件、Blob、测量、定位及既有业务算法的真实OpenCV实现 |
-| `src/DP.Vision.Halcon` | net48 / net8.0-windows，x64 | 独立SDK采集、中立像素复制，以及NCC/尺度形状模板引擎；可选SDK构建；采集和算法入口共用同一包 |
+| `src/DP.Vision.Halcon` | net48 / net8.0-windows，x64 | HALCON 相机采集（面阵/线扫）和中立像素复制；可选SDK构建；**只引用采集契约** |
+| `src/DP.Vision.Halcon.Algorithms` | net48 / net8.0-windows，x64 | HALCON 算子引擎：NCC/尺度形状模板匹配、深度异常检测与变差模型；可选SDK构建；**只引用算法契约**，与相机驱动分开部署 |
 | `src/DP.Vision.Basler` | net48 / net8.0-windows，x64 | Basler pylon 相机采集（官方 NuGet 包 `Basler.Pylon.NET.x64`，免费）；显式像素格式映射；作为采集 Driver Module 被目录扫描发现 |
 | `src/DP.Vision.UI` | netstandard2.0 | ROI编辑、画布接口、共享结果浏览会话与呈现器 |
 | `src/DP.Vision.Winform` | net48 / net8.0-windows，x64 | `VisionCanvasControl`及`ResultBrowserControl`，GDI+ |
 | `src/DP.Vision.WPF` | net48 / net8.0-windows，x64 | `VisionCanvasControl`及`ResultBrowserControl`，WriteableBitmap/原生DrawingContext |
 | `samples/DP.Vision.Demo` | 两框架 | 可运行的WinForms/WPF示例，分层、拾取、LOD开关、4MP/8K/16K演示 |
+
+### 依赖方向
+
+```text
+DP.Vision（图像、几何；不依赖任何上层和SDK）
+ ├─ DP.Vision.Acquisition.Abstractions（采集契约）
+ │    ├─ Acquisition.Runtime → Management → Acquisition.WinForms
+ │    └─ 相机驱动：Basler（pylon）、Halcon（HALCON采集）
+ ├─ DP.Vision.Algorithms（算子契约，不含实现）
+ │    ├─ Algorithms.Runtime（目录、准备、租约）
+ │    └─ 算子引擎：Algorithms.Managed、OpenCv、Halcon.Algorithms、Zxing、PPOcr.Onnx
+ └─ DP.Vision.UI → Winform / WPF
+```
+
+- 采集和算子是两条互不依赖的线：相机驱动不引用算子契约，算子引擎不引用采集契约。
+- 契约层不引用任何厂商SDK；各引擎之间互不引用，换掉或不部署某个引擎不影响其他引擎。
+- 这些规则由 `SolutionDependencyBoundaryTests`（工程声明）和 `ContractAssemblyTests`（契约程序集不含实现）守住。
 
 ROI定义、编辑器、编辑文档和`IVisionCanvas`已移至共享UI层 **DP.Vision.UI**，WinForms/WPF共同引用。底座保留Region、轮廓、图像与纯几何栅格化，不再依赖编辑对象；确认的ROI可通过`ToRegion`生成独立后台快照。详见 [ROI_EDITOR.md](ROI_EDITOR.md)。
 
@@ -191,7 +210,7 @@ dotnet samples/DP.Vision.Demo/bin/Release/net8.0-windows/DP.Vision.Demo.dll --wp
 见[VALIDATION.md](VALIDATION.md)、[PERFORMANCE.md](PERFORMANCE.md)。
 
 - 共享模块每框架115项测试，算法每框架69项测试，两框架通过。
-- 采集Provider：`DP.Vision.Acquisition.Tests`、`DP.Vision.Halcon.Tests`、`DP.Vision.Basler.Tests`、`DP.Vision.Acquisition.Integration.Tests` 两框架合计838项通过（每框架419：采集198 / HALCON 127 / Basler 91 / 集成3），覆盖契约边界、组合/路由/并发、插件目录加载、插件包自包含厂商依赖、两个真实Provider并存、Basler像素格式映射与绑定选择器、缺运行时诊断、工程级依赖边界。**不含真实相机出图验收。**
+- 采集Provider：`DP.Vision.Acquisition.Tests`、`DP.Vision.Halcon.Tests`（HALCON算子测试已移至 `DP.Vision.Halcon.Algorithms.Tests`）、`DP.Vision.Basler.Tests`、`DP.Vision.Acquisition.Integration.Tests` 两框架合计838项通过（每框架419：采集198 / HALCON 127 / Basler 91 / 集成3），覆盖契约边界、组合/路由/并发、插件目录加载、插件包自包含厂商依赖、两个真实Provider并存、Basler像素格式映射与绑定选择器、缺运行时诊断、工程级依赖边界。**不含真实相机出图验收。**
 - 原生WinForms/WPF×net48/net8：图层/孔洞/分离岛/XLD、缩放平移、旧帧拒绝、6种像素格式、8K/16K分块缓存探针通过。
 - WPF分块细缝经过失败复现与修复，均匀像素边界检查通过。
 - ROI编辑：WinForms实际Windows消息检查；WPF统一指针接口＋原生渲染/Dispatcher检查。WPF物理输入在本机命中其他窗口，因此未标记为物理鼠标路由已验证。两框架Demo工具栏烟测通过。

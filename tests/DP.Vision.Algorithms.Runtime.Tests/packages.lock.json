@@ -203,6 +203,12 @@
           "DP.Vision": "[0.1.0-preview.2, )"
         }
       },
+      "dp.vision.algorithms.managed": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+        }
+      },
       "dp.vision.algorithms.runtime": {
         "type": "Project",
         "dependencies": {
@@ -395,6 +401,12 @@
         "type": "Project",
         "dependencies": {
           "DP.Vision": "[0.1.0-preview.2, )"
+        }
+      },
+      "dp.vision.algorithms.managed": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.algorithms.runtime": {

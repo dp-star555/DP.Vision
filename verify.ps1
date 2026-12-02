@@ -15,6 +15,8 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Independent algorithm tests failed.'}
     dotnet test tests/DP.Vision.Halcon.Tests -c Release --no-build --nologo
     if($LASTEXITCODE -ne 0){throw 'HALCON boundary tests failed.'}
+    dotnet test tests/DP.Vision.Halcon.Algorithms.Tests -c Release --no-build --nologo
+    if($LASTEXITCODE -ne 0){throw 'HALCON algorithm tests failed.'}
     & tools/DP.Vision.Probe/bin/Release/net48/DP.Vision.Probe.exe (Join-Path $OutputDirectory 'net48')
     if($LASTEXITCODE -ne 0){throw 'net48 native probe failed.'}
     dotnet tools/DP.Vision.Probe/bin/Release/net8.0-windows/DP.Vision.Probe.dll (Join-Path $OutputDirectory 'net8')

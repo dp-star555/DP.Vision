@@ -10,7 +10,8 @@
 应用目录/
   DP.Plugins.Runtime.dll
   DP.Vision.dll
-  DP.Vision.Algorithms.dll
+  DP.Vision.Algorithms.dll            # 只有契约
+  DP.Vision.Algorithms.Managed.dll    # 内置纯C#实现，宿主直接传入 ManagedVisionAlgorithmModule
   DP.Vision.Algorithms.Runtime.dll
   plugins/
     contracts/                        # 新能力的共享接口 DLL

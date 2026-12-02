@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DP.Vision.Algorithms.Runtime/DP.Vision.Algorithms.Runtime.csproj" />
     <ProjectReference Include="../../src/DP.Vision.OpenCv/DP.Vision.OpenCv.csproj" />
+    <ProjectReference Include="../../src/DP.Vision.Algorithms.Managed/DP.Vision.Algorithms.Managed.csproj" />
     <ProjectReference Include="../../src/DP.Vision.Zxing/DP.Vision.Zxing.csproj" />
     <PackageReference Include="MSTest.TestFramework" Version="4.1.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.1.0" />

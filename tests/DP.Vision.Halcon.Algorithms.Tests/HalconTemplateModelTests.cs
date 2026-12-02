@@ -8,7 +8,7 @@ using DP.Vision.Algorithms;
 using DP.Plugins;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace DP.Vision.Halcon.Tests;
+namespace DP.Vision.Halcon.Algorithms.Tests;
 
 /// <summary>真实原生模型的制作、重载、坐标及精确ROI测试，不使用相机。</summary>
 [TestClass]
@@ -58,11 +58,10 @@ public sealed class HalconTemplateModelTests
         // 使用实际已装配程序集目录，支持常规bin与独立--artifacts-path，不猜配置名。
         var output = Path.GetDirectoryName(typeof(HalconVisionAlgorithmModule).Assembly.Location)!;
         var root = Path.Combine(AppContext.BaseDirectory, "PluginTestRuns", Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
-        foreach (var file in Directory.GetFiles(output, "*.dll").Where(p => Path.GetFileName(p) == "DP.Vision.Halcon.dll" || Path.GetFileName(p) == "halcondotnet.dll")) File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
-        var deps = Path.Combine(output, "DP.Vision.Halcon.deps.json");
+        foreach (var file in Directory.GetFiles(output, "*.dll").Where(p => Path.GetFileName(p) == "DP.Vision.Halcon.Algorithms.dll" || Path.GetFileName(p) == "halcondotnet.dll")) File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
+        var deps = Path.Combine(output, "DP.Vision.Halcon.Algorithms.deps.json");
         if (File.Exists(deps)) File.Copy(deps, Path.Combine(root, Path.GetFileName(deps)));
         var session = new PluginLoadSession();
-        session.RegisterSharedAssembly(typeof(DP.Vision.Acquisition.IVisionAcquisitionDriverModule).Assembly);
         var catalog = new VisionAlgorithmModuleLoader(session).Load(root);
         Assert.AreEqual(0, catalog.Diagnostics.Count, string.Join("；", catalog.Diagnostics.Select(d => d.Reason)));
         Assert.AreEqual(6, catalog.Implementations.Count);
@@ -70,9 +69,9 @@ public sealed class HalconTemplateModelTests
         Assert.IsTrue(catalog.GetRequired(HalconAnomalyImplementation.VariationId).Factory is IAnomalyImplementation);
         Assert.AreEqual(typeof(IPreparedVisionTemplateMatcher), catalog.GetRequired("halcon.template-ncc-model").ContractType);
         Assert.IsTrue(catalog.GetRequired("halcon.template-shape-model").Factory is IVisionTemplatePreviewFactory);
-        var cameras = session.Discover<DP.Vision.Acquisition.IVisionAcquisitionDriverModule>(root);
-        Assert.AreEqual(1, cameras.Modules.Count, string.Join("；", cameras.Failures.Select(d => d.Reason)));
-        Assert.AreEqual(0, cameras.Failures.Count);
+        // 算子包与相机驱动包分开部署：算子程序集不引用任何采集程序集。
+        Assert.IsFalse(typeof(HalconVisionAlgorithmModule).Assembly.GetReferencedAssemblies()
+            .Any(a => a.Name!.StartsWith("DP.Vision.Acquisition", StringComparison.Ordinal)));
         // 加载会话持有包到宿主结束；已加载DLL不在这里尝试删除。
     }
 #if HALCON_SDK
