@@ -65,7 +65,7 @@
         }
       }
     },
-    "net8.0-windows7.0": {
+    "net8.0": {
       "OpenCvSharp4": {
         "type": "Direct",
         "requested": "[4.10.0.20240616, )",

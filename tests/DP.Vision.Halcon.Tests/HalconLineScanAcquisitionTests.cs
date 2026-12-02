@@ -3,7 +3,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DP.Vision.Acquisition;
-using DP.Vision.Algorithms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DP.Vision.Halcon.Tests;

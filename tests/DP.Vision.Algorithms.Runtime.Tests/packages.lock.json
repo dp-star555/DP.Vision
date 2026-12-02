@@ -186,11 +186,6 @@
         "resolved": "4.5.0",
         "contentHash": "okurQJO6NRE/apDIP23ajJ0hpiNmJ+f0BwOlB/cSqTLQlw5upkf+5+96+iG2Jw40G1fCVCyPz/FhIABUjMR+RQ=="
       },
-      "ZXing.Net": {
-        "type": "Transitive",
-        "resolved": "0.16.11",
-        "contentHash": "OZfAVu88hl87BffQ+rlWCj/vLvAhhCK4QnFaoveeF/MY8SjHNSYBQ3qyUEWlPKNgBQGh1syXhCDg10vUnCsqkg=="
-      },
       "dp.plugins.runtime": {
         "type": "Project"
       },
@@ -201,6 +196,12 @@
         "type": "Project",
         "dependencies": {
           "DP.Vision": "[0.1.0-preview.2, )"
+        }
+      },
+      "dp.vision.algorithms.managed": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.algorithms.runtime": {
@@ -216,13 +217,6 @@
           "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "OpenCvSharp4": "[4.10.0.20240616, )",
           "OpenCvSharp4.runtime.win": "[4.10.0.20240616, )"
-        }
-      },
-      "dp.vision.zxing": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
-          "ZXing.Net": "[0.16.11, )"
         }
       }
     },
@@ -380,11 +374,6 @@
         "resolved": "6.0.0",
         "contentHash": "/iUeP3tq1S0XdNNoMz5C9twLSrM/TH+qElHkXWaPvuNOt+99G75NrV0OS2EqHx5wMN7popYjpc8oTjC1y16DLg=="
       },
-      "ZXing.Net": {
-        "type": "Transitive",
-        "resolved": "0.16.11",
-        "contentHash": "OZfAVu88hl87BffQ+rlWCj/vLvAhhCK4QnFaoveeF/MY8SjHNSYBQ3qyUEWlPKNgBQGh1syXhCDg10vUnCsqkg=="
-      },
       "dp.plugins.runtime": {
         "type": "Project"
       },
@@ -395,6 +384,12 @@
         "type": "Project",
         "dependencies": {
           "DP.Vision": "[0.1.0-preview.2, )"
+        }
+      },
+      "dp.vision.algorithms.managed": {
+        "type": "Project",
+        "dependencies": {
+          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.algorithms.runtime": {
@@ -410,13 +405,6 @@
           "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "OpenCvSharp4": "[4.10.0.20240616, )",
           "OpenCvSharp4.runtime.win": "[4.10.0.20240616, )"
-        }
-      },
-      "dp.vision.zxing": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
-          "ZXing.Net": "[0.16.11, )"
         }
       }
     }
