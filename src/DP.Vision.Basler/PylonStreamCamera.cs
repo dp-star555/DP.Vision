@@ -77,6 +77,16 @@ internal sealed class PylonGrabFrame : IBaslerGrabFrame
     }
 
     /// <inheritdoc/>
+    public void ConvertInto(IntPtr destination, long length, string targetPixelFormat)
+    {
+        if (destination == IntPtr.Zero)
+            throw new ArgumentNullException(nameof(destination));
+
+        var converter = new PixelDataConverter { OutputPixelFormat = ParsePixelType(targetPixelFormat) };
+        converter.Convert(destination, length, _grabResult);
+    }
+
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_ownsGrabResult)

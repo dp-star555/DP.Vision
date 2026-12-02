@@ -1,26 +1,27 @@
 using System;
+using System.Runtime.InteropServices;
 
 namespace DP.Vision;
 
 /// <summary>
-/// 内存图像源：只读图像租约，按需生成显示图块。多个句柄共享同一份<see cref="Storage"/>，
+/// 内存图像源：只读图像租约，按需生成显示图块。多个句柄共享同一份<see cref="PixelStorage"/>（托管数组、缓冲池非托管块或接管的外部内存），
 /// Dispose只释放当前句柄，不影响其他Retain句柄；不向外暴露可修改的底层数组。
 /// </summary>
-internal sealed class MemoryImageSource : IImageSource
+internal sealed class MemoryImageSource : IImageSource, IPixelMemorySource
 {
     private readonly object _gate = new object();
-    private Storage? _storage;
+    private PixelStorage? _storage;
 
     /// <summary>接管一份租约计数已包含本句柄的存储，不复制像素。</summary>
     /// <param name="info">与存储数组匹配的紧密布局。</param>
     /// <param name="storage">共享存储；本句柄释放时减少其租约计数。</param>
-    internal MemoryImageSource(ImageInfo info, Storage storage)
+    internal MemoryImageSource(ImageInfo info, PixelStorage storage)
     {
         Info = info;
         _storage = storage;
     }
 
-    /// <summary>复制调用方数据；调用方随后修改输入数组不会改变本图像。</summary>
+    /// <summary>复制调用方数据到缓冲池的非托管块；调用方随后修改输入数组不会改变本图像。</summary>
     /// <param name="info">原图尺寸及像素布局。</param>
     /// <param name="pixels">待复制的像素数组，长度必须等于info.ByteLength。</param>
     /// <returns>拥有独立数据的只读租约，由调用方释放。</returns>
@@ -36,7 +37,19 @@ internal sealed class MemoryImageSource : IImageSource
             throw new ArgumentException("Pixel length mismatch.", nameof(pixels));
         }
 
-        return Owned(info, (byte[])pixels.Clone());
+        // 复制进可复用的非托管块，而不是新建托管大数组：避免大对象堆分配与GC停顿。
+        var storage = NativePixelStorage.RentPooled(info.ByteLength);
+        try
+        {
+            storage.CopyFrom(pixels, 0, 0, pixels.Length);
+        }
+        catch
+        {
+            storage.Release();
+            throw;
+        }
+
+        return new MemoryImageSource(info, storage);
     }
 
     /// <summary>接管内部已验证的数组，不复制；外部不得再持有可写引用。</summary>
@@ -45,7 +58,7 @@ internal sealed class MemoryImageSource : IImageSource
     /// <returns>初始租约计数为1的新句柄。</returns>
     internal static MemoryImageSource Owned(ImageInfo info, byte[] bytes)
     {
-        return new MemoryImageSource(info, new Storage(bytes, null));
+        return new MemoryImageSource(info, new ManagedPixelStorage(bytes, null));
     }
 
     /// <inheritdoc/>
@@ -63,6 +76,40 @@ internal sealed class MemoryImageSource : IImageSource
         }
     }
 
+    /// <summary>只读借出像素内存（零拷贝）；借用期间本图像存储不会被回收。</summary>
+    /// <returns>必须Dispose的借用。</returns>
+    public PixelLease AcquirePixels()
+    {
+        PixelStorage storage;
+        lock (_gate)
+        {
+            storage = Alive();
+            storage.Add();
+        }
+
+        IntPtr pointer;
+        try
+        {
+            pointer = storage.Pin();
+        }
+        catch
+        {
+            storage.Release();
+            throw;
+        }
+
+        return new PixelLease(
+            Info,
+            pointer,
+            true,
+            () =>
+            {
+                storage.Unpin();
+                storage.Release();
+            }
+        );
+    }
+
     /// <summary>
     /// 校验参数后，从保留的原图按规则网格生成一块独立小图。level为0时复制原分辨率图块；
     /// level大于0时跳行、跳列取样，使同尺寸小图表示更大的原图范围。
@@ -73,7 +120,7 @@ internal sealed class MemoryImageSource : IImageSource
     /// <param name="tileSize">输出图块的常规边长，范围16–1024，单位为输出像素；图像边缘不足时返回较小图块。</param>
     /// <returns>拥有新数组和独立初始租约的小图，由调用方Dispose；保留原像素布局，不携带原图放置坐标。</returns>
     /// <remarks>每次读取生成新图块，不在本对象内缓存；低分辨率间隔采样可能跳过细小笔画或缺陷。</remarks>
-    public IImageSource ReadTile(int level, int tileX, int tileY, int tileSize)
+    public unsafe IImageSource ReadTile(int level, int tileX, int tileY, int tileSize)
     {
         if (level < 0 || level > 20 || tileX < 0 || tileY < 0 || tileSize < 16 || tileSize > 1024)
         {
@@ -108,7 +155,10 @@ internal sealed class MemoryImageSource : IImageSource
         lock (_gate)
         {
             // 保证本句柄在复制期间不会被Dispose，并检查它是否仍然有效。
-            var source = Alive().Bytes;
+            var storage = Alive();
+            var source = (byte*)storage.Pin();
+            try
+            {
             int bytesPerPixel = info.BytesPerPixel;
             for (int row = 0; row < info.Height; row++)
             {
@@ -121,7 +171,7 @@ internal sealed class MemoryImageSource : IImageSource
                 {
                     // 不缩小时，本行需要的像素连续，直接复制一条小图行。
                     // 下一次循环重新定位原图下一行，跳过原图中不属于该图块的部分。
-                    Buffer.BlockCopy(source, from, result, to, info.Stride);
+                    Marshal.Copy((IntPtr)(source + from), result, to, info.Stride);
                 }
                 else if (bytesPerPixel == 1)
                 {
@@ -145,6 +195,11 @@ internal sealed class MemoryImageSource : IImageSource
                         }
                     }
                 }
+            }
+            }
+            finally
+            {
+                storage.Unpin();
             }
         }
 
@@ -177,14 +232,14 @@ internal sealed class MemoryImageSource : IImageSource
 
         lock (_gate)
         {
-            Buffer.BlockCopy(Alive().Bytes, sourceOffset, destination, destinationOffset, count);
+            Alive().CopyTo(sourceOffset, destination, destinationOffset, count);
         }
     }
 
     /// <summary>幂等释放当前租约；当前读操作结束后才允许底层存储回池。</summary>
     public void Dispose()
     {
-        Storage? old;
+        PixelStorage? old;
         lock (_gate)
         {
             old = _storage;
@@ -194,7 +249,7 @@ internal sealed class MemoryImageSource : IImageSource
         old?.Release();
     }
 
-    private Storage Alive()
+    private PixelStorage Alive()
     {
         return _storage ?? throw new ObjectDisposedException(nameof(MemoryImageSource));
     }

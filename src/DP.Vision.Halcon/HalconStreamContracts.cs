@@ -45,6 +45,15 @@ internal interface IHalconGrabFrame : IDisposable
     /// <param name="channel">通道下标；单通道图像只接受 0。</param>
     /// <param name="destination">目标缓冲。</param>
     void CopyChannelInto(int channel, byte[] destination);
+
+    /// <summary>
+    /// 把单通道图像的原始像素整块复制到一块原生内存（例如中立图像缓冲池里的写入方），
+    /// 不经过中间托管数组。只用于单通道；长度规则同 <see cref="CopyChannelInto(int, byte[])"/>。
+    /// </summary>
+    /// <param name="channel">通道下标；只接受 0。</param>
+    /// <param name="destination">目标首地址，至少 <paramref name="length"/> 字节可写。</param>
+    /// <param name="length">字节数，必须等于 <c>Width * Height * 每像素字节数</c>。</param>
+    void CopyChannelInto(int channel, IntPtr destination, int length);
 }
 
 /// <summary>

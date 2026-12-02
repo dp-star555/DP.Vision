@@ -4,7 +4,7 @@ using DP.Vision.Algorithms;
 using DP.Vision.Halcon;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace DP.Vision.Halcon.Tests;
+namespace DP.Vision.Halcon.Algorithms.Tests;
 
 /// <summary>HALCON真实原生模型通过公共资产/运行实例契约训练、保存、重载与检测。</summary>
 [TestClass]

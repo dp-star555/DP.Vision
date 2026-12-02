@@ -208,6 +208,9 @@
         "resolved": "4.5.0",
         "contentHash": "okurQJO6NRE/apDIP23ajJ0hpiNmJ+f0BwOlB/cSqTLQlw5upkf+5+96+iG2Jw40G1fCVCyPz/FhIABUjMR+RQ=="
       },
+      "dp.plugins.runtime": {
+        "type": "Project"
+      },
       "dp.vision": {
         "type": "Project"
       },
@@ -221,14 +224,9 @@
       "dp.vision.acquisition.runtime": {
         "type": "Project",
         "dependencies": {
+          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
-        }
-      },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.basler": {
@@ -244,7 +242,6 @@
         "type": "Project",
         "dependencies": {
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
         }
       }
@@ -394,6 +391,9 @@
         "resolved": "8.0.5",
         "contentHash": "0f1B50Ss7rqxXiaBJyzUu9bWFOO2/zSlifZ/UNMdiIpDYe4cY4LQQicP4nirK1OS31I43rn062UIJ1Q9bpmHpg=="
       },
+      "dp.plugins.runtime": {
+        "type": "Project"
+      },
       "dp.vision": {
         "type": "Project"
       },
@@ -407,14 +407,9 @@
       "dp.vision.acquisition.runtime": {
         "type": "Project",
         "dependencies": {
+          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
-        }
-      },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
         }
       },
       "dp.vision.basler": {
@@ -430,7 +425,6 @@
         "type": "Project",
         "dependencies": {
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
         }
       }

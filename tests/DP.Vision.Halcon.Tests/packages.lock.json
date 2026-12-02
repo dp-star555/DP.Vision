@@ -224,24 +224,10 @@
           "System.Text.Json": "[8.0.5, )"
         }
       },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
-        }
-      },
-      "dp.vision.algorithms.runtime": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
-        }
-      },
       "dp.vision.halcon": {
         "type": "Project",
         "dependencies": {
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
         }
       }
@@ -407,24 +393,10 @@
           "System.Text.Json": "[8.0.5, )"
         }
       },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
-        }
-      },
-      "dp.vision.algorithms.runtime": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
-        }
-      },
       "dp.vision.halcon": {
         "type": "Project",
         "dependencies": {
           "DP.Vision.Acquisition.Abstractions": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
           "System.Text.Json": "[8.0.5, )"
         }
       }

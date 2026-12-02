@@ -13,7 +13,7 @@ public static class AffineImageResampler
     /// <param name="height">输出高度。</param>
     /// <param name="token">协作式取消令牌。</param>
     /// <returns>调用方负责释放的独立图像租约。</returns>
-    public static IImageSource Nearest(IImageSource source, CoordinateMatrix2D outputToSource,
+    public static unsafe IImageSource Nearest(IImageSource source, CoordinateMatrix2D outputToSource,
         int width, int height, CancellationToken token = default)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
@@ -25,9 +25,10 @@ public static class AffineImageResampler
             throw new NotSupportedException("Affine nearest-neighbor sampling supports Gray8 and Bgr24.");
         token.ThrowIfCancellationRequested();
         int channels = info.BytesPerPixel;
-        var pixels = new byte[info.ByteLength];
-        source.CopyTo(0, pixels, 0, pixels.Length);
-        var output = new byte[checked(width * height * channels)];
+        // 借用原图内存、结果直接写进缓冲池里的新图，不复制整图。
+        using var lease = source.AcquirePixels();
+        using var writer = VisionImage.CreateWriter(new ImageInfo(width, height, info.Layout), clear: false);
+        byte* pixels = (byte*)lease.Pointer, output = (byte*)writer.Pointer;
         for (int y = 0; y < height; y++)
         {
             token.ThrowIfCancellationRequested();
@@ -38,11 +39,11 @@ public static class AffineImageResampler
                 if (point.X < 0 || point.Y < 0 || point.X >= info.Width || point.Y >= info.Height)
                     throw new ArgumentException("Affine output extends beyond the source image.", nameof(outputToSource));
                 int sx = (int)Math.Floor(point.X), sy = (int)Math.Floor(point.Y);
-                Buffer.BlockCopy(pixels, (sy * info.Width + sx) * channels, output,
-                    (y * width + x) * channels, channels);
+                byte* from = pixels + ((long)sy * info.Width + sx) * channels, to = output + ((long)y * width + x) * channels;
+                for (int c = 0; c < channels; c++) to[c] = from[c];
             }
         }
         token.ThrowIfCancellationRequested();
-        return VisionImage.CopyFrom(new ImageInfo(width, height, info.Layout), output);
+        return writer.Publish();
     }
 }

@@ -18,8 +18,12 @@ public enum EVisionLineDistanceMode
 /// <summary>带单位空间、原图最近点及来源的距离证据；不是产品判定。</summary>
 public sealed class GeometricDistanceResult : IVisionGeometryFact, IVisionDisplayFact
 {
-    internal GeometricDistanceResult(VisionPoint a, VisionPoint b, EVisionCoordinateSpace space, EVisionLineDistanceMode mode, EVisionDistanceKind kind)
+    /// <summary>由两个最近点创建距离证据，距离按所选坐标空间计算；因为结果类型属于中立契约，任何引擎（托管、OpenCV、HALCON）都可以构造。</summary>
+    /// <param name="a">第一对象上的最近点。</param><param name="b">第二对象上的最近点。</param><param name="space">坐标空间。</param>
+    /// <param name="mode">直线距离模式。</param><param name="kind">距离种类。</param>
+    public GeometricDistanceResult(VisionPoint a, VisionPoint b, EVisionCoordinateSpace space, EVisionLineDistanceMode mode, EVisionDistanceKind kind)
     {
+        if (a == null) throw new ArgumentNullException(nameof(a)); if (b == null) throw new ArgumentNullException(nameof(b));
         A = a; B = b; Space = space; Mode = mode; Kind = kind;
         var pa = a.Position(space); var pb = b.Position(space);
         Distance = Math.Sqrt(Math.Pow(pa.X - pb.X, 2) + Math.Pow(pa.Y - pb.Y, 2));

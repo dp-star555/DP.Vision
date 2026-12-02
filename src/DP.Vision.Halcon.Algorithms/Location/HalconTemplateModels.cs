@@ -24,6 +24,9 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             registrations.Add(new VisionAlgorithmDescriptor(implementation.ImplementationId, "HALCON", "1", implementation,
                 features: new[] { "cpu", "normal-only-training", "native-model-asset", "pixel-anomaly-map" }));
         }
+        registrations.Add(new VisionAlgorithmDescriptor(HalconBarcodeReader.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IBarcodeReader>.Stateless(() => new HalconBarcodeReader(), HalconTemplateNative.CheckEnvironment),
+            features: new[] { "masked", "linear", "qr", "data-matrix", "pdf417" }));
         foreach (bool shape in new[] { false, true })
         {
             var factory = new HalconTemplateModelFactory(shape);

@@ -71,7 +71,8 @@ internal static class HalconNeutralFrames
         if (info.ByteLength > maximumBytes)
             throw new InvalidOperationException("HALCON image exceeds the configured pixel copy budget.");
 
-        var bytes = new byte[info.ByteLength];
+        // 像素直接落进中立图像缓冲池里的写入方：灰度一次整块复制，彩色一次交错，不再经过整图托管数组。
+        using var writer = VisionImage.CreateWriter(info, clear: false);
         var stopwatch = Stopwatch.StartNew();
         if (layout == EPixelLayout.Bgr24)
         {
@@ -86,28 +87,32 @@ internal static class HalconNeutralFrames
             frame.CopyChannelInto(2, blue);
 
             // HALCON 三个通道是分离平面，中立布局要求 BGR 交错。
-            for (var y = 0; y < frame.Height; y++)
+            unsafe
             {
-                token.ThrowIfCancellationRequested();
-                for (var x = 0; x < frame.Width; x++)
+                var bytes = (byte*)writer.Pointer;
+                for (var y = 0; y < frame.Height; y++)
                 {
-                    var index = (y * frame.Width) + x;
-                    bytes[(index * 3) + 0] = blue[index];
-                    bytes[(index * 3) + 1] = green[index];
-                    bytes[(index * 3) + 2] = red[index];
+                    token.ThrowIfCancellationRequested();
+                    for (var x = 0; x < frame.Width; x++)
+                    {
+                        var index = (y * frame.Width) + x;
+                        bytes[(index * 3) + 0] = blue[index];
+                        bytes[(index * 3) + 1] = green[index];
+                        bytes[(index * 3) + 2] = red[index];
+                    }
                 }
             }
         }
         else
         {
             // 灰度按整块搬运：uint2 的字节序由 HALCON 决定，这里不做重排。
-            frame.CopyChannelInto(0, bytes);
+            frame.CopyChannelInto(0, writer.Pointer, info.ByteLength);
             token.ThrowIfCancellationRequested();
         }
 
         stopwatch.Stop();
         return (
-            VisionImage.CopyFrom(info, bytes),
+            writer.Publish(),
             new VisionPixelTransferObservation(stopwatch.Elapsed, info.ByteLength));
     }
 

@@ -88,12 +88,6 @@
           "DP.Vision": "[0.1.0-preview.2, )",
           "Microsoft.Bcl.AsyncInterfaces": "[8.0.0, )"
         }
-      },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
-        }
       }
     },
     "net8.0-windows7.0": {
@@ -116,12 +110,6 @@
         "dependencies": {
           "DP.Vision": "[0.1.0-preview.2, )",
           "Microsoft.Bcl.AsyncInterfaces": "[8.0.0, )"
-        }
-      },
-      "dp.vision.algorithms": {
-        "type": "Project",
-        "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
         }
       }
     }

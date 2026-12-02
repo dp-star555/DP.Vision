@@ -30,7 +30,6 @@
         }
       }
     },
-    ".NETFramework,Version=v4.8/win-x64": {},
     "net8.0-windows7.0": {
       "dp.vision": {
         "type": "Project"
@@ -53,7 +52,6 @@
           "DP.Vision.UI": "[0.1.0-preview.2, )"
         }
       }
-    },
-    "net8.0-windows7.0/win-x64": {}
+    }
   }
 }

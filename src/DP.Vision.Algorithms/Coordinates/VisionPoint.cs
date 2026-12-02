@@ -61,7 +61,9 @@ public sealed class VisionPoint : IVisionGeometryFact, IVisionDisplayFact
         if (double.IsNaN(point.X) || double.IsInfinity(point.X) || double.IsNaN(point.Y) || double.IsInfinity(point.Y)
             || Math.Abs(point.X) > 1e9 || Math.Abs(point.Y) > 1e9) throw new ArgumentException("视觉坐标必须有限且不超过正负十亿。");
     }
-    internal static bool SameCoordinates(VisionCoordinateSystem? a, VisionCoordinateSystem? b) =>
+    /// <summary>两个坐标来源是否等价（同帧、同定义、同变换）；未绑定与未绑定视为等价。</summary>
+    /// <param name="a">第一来源。</param><param name="b">第二来源。</param><returns>等价时为真。</returns>
+    public static bool SameCoordinates(VisionCoordinateSystem? a, VisionCoordinateSystem? b) =>
         ReferenceEquals(a, b) || a != null && b != null && a.FrameId == b.FrameId
         && a.CoordinateSystemId == b.CoordinateSystemId && a.Definition.Signature == b.Definition.Signature
         && a.ImageWidth == b.ImageWidth && a.ImageHeight == b.ImageHeight

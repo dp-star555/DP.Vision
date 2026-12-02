@@ -44,6 +44,12 @@ internal interface IBaslerGrabFrame : IDisposable
     /// <param name="targetPixelFormat">pylon 目标格式名。</param>
     void ConvertInto(byte[] destination, string targetPixelFormat);
 
+    /// <summary>把像素转换并直接写入一块原生内存（例如中立图像缓冲池里的写入方），不经过中间托管数组。</summary>
+    /// <param name="destination">目标首地址。</param>
+    /// <param name="length">目标可写字节数；由调用方按中立布局给出。</param>
+    /// <param name="targetPixelFormat">pylon 目标格式名。</param>
+    void ConvertInto(IntPtr destination, long length, string targetPixelFormat);
+
     /// <summary>声明本帧不再使用；实现决定是否真的释放底层缓冲。</summary>
     new void Dispose();
 }
