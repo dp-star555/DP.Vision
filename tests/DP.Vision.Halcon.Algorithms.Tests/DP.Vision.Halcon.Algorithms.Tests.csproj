@@ -14,4 +14,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(HalconDotNetPath)')"><Reference Include="halcondotnet" HintPath="$(HalconDotNetPath)" Private="true" /></ItemGroup>
+  <ItemGroup>
+    <!-- 引擎无关的一致性测试基类，每个引擎在本工程里写派生类接入。 -->
+    <Compile Include="../Conformance/*.cs" Link="Conformance/Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

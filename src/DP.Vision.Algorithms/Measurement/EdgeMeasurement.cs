@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace DP.Vision.Algorithms;
@@ -60,6 +61,50 @@ public sealed class EdgeMeasurementResult
             throw new ArgumentException("Invalid measurement facts.");
         FrameId = frameId; Model = model; A = a; B = b; Radius = radius; RmsError = rms; PointCount = pointCount;
     }
+    /// <summary>
+    /// 按契约规定的拟合方法把边缘点变成测量事实：线为正交最小二乘，端点取点在拟合方向上的投影极值；
+    /// 圆为代数最小二乘圆心，半径取到圆心距离的均值，RMS为径向残差。各引擎只负责提取边缘点，拟合统一走这里，
+    /// 保证同一组点在任何引擎下得到同一结果。
+    /// </summary>
+    /// <param name="frameId">输入身份。</param><param name="model">拟合模型。</param>
+    /// <param name="points">原图像素边界坐标下的边缘点。</param><param name="minimumPoints">最少点数。</param><param name="token">取消。</param>
+    /// <returns>测量事实；点数不足或直线方向不唯一时抛出 <see cref="InvalidOperationException"/>。</returns>
+    public static EdgeMeasurementResult FromPoints(string frameId, EEdgeModel model, IReadOnlyList<Coordinate2D> points, int minimumPoints, CancellationToken token = default)
+    {
+        if (points == null) throw new ArgumentNullException(nameof(points));
+        if (points.Count < Math.Max(3, minimumPoints)) throw new InvalidOperationException("Insufficient edge evidence for measurement.");
+        if (model == EEdgeModel.Circle)
+        {
+            var center = CalibrationSolver.FitRotationCenter(points, token);
+            double radius = 0;
+            foreach (var p in points) radius += Distance(p, center);
+            radius /= points.Count;
+            double squared = 0;
+            foreach (var p in points) { double d = Distance(p, center) - radius; squared += d * d; }
+            token.ThrowIfCancellationRequested();
+            return new EdgeMeasurementResult(frameId, model, new PointD(center.X, center.Y), new PointD(center.X + radius, center.Y), radius, Math.Sqrt(squared / points.Count), points.Count);
+        }
+        double mx = 0, my = 0;
+        foreach (var p in points) { mx += p.X; my += p.Y; }
+        mx /= points.Count; my /= points.Count;
+        double xx = 0, yy = 0, xy = 0;
+        foreach (var p in points) { double x = p.X - mx, y = p.Y - my; xx += x * x; yy += y * y; xy += x * y; }
+        double separation = Math.Sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
+        if (separation <= 1e-10 * (xx + yy)) throw new InvalidOperationException("Edge cloud has no unique line direction.");
+        double angle = .5 * Math.Atan2(2 * xy, xx - yy), dx = Math.Cos(angle), dy = Math.Sin(angle);
+        double min = double.PositiveInfinity, max = double.NegativeInfinity, residual = 0;
+        foreach (var p in points)
+        {
+            token.ThrowIfCancellationRequested();
+            double t = (p.X - mx) * dx + (p.Y - my) * dy;
+            min = Math.Min(min, t); max = Math.Max(max, t);
+            double d = -(p.X - mx) * dy + (p.Y - my) * dx; residual += d * d;
+        }
+        return new EdgeMeasurementResult(frameId, model, new PointD(mx + min * dx, my + min * dy), new PointD(mx + max * dx, my + max * dy), 0, Math.Sqrt(residual / points.Count), points.Count);
+    }
+
+    private static double Distance(Coordinate2D p, Coordinate2D c) => Math.Sqrt((p.X - c.X) * (p.X - c.X) + (p.Y - c.Y) * (p.Y - c.Y));
+
     /// <summary>测量范围的定位来源；既有点保持原图坐标。</summary>
     public VisionCoordinateSystem? CoordinateSystem { get; private set; }
     /// <summary>端点或圆心，保留帧及定位来源。</summary>
