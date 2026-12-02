@@ -26,6 +26,8 @@ source.CopyTo(0, bytes, 0, bytes.Length);
 
 图像源不提供通用裁剪入口。算法内部自行处理ROI及所需像素；窗口显示局部范围由视口和图块规划负责，不要求客户先裁图。
 
+像素借用（`AcquirePixels`）、写入方（`VisionImage.CreateWriter`）、外部内存接管（`VisionImage.Adopt`）和泄漏诊断见 [IMAGE_MEMORY.md](IMAGE_MEMORY.md)。
+
 ## 显示分支
 
 `SetImage(source, frameId, sequence, overlay)`和`PostImage(...)`是`DP.Vision.UI`中的扩展方法：内部创建临时预览包、调用原生画布并释放临时租约。客户不必同时管理源和预览包。

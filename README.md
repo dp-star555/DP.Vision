@@ -95,6 +95,8 @@ HALCON/旧CanvasGeometry的XLD整数坐标表示像素中心；适配时Column/R
 
 ## 图像缓冲的实际用法
 
+像素在节点间零拷贝借用、缓冲池复用以及内存泄漏诊断（`VisionMemory`）见 [IMAGE_MEMORY.md](IMAGE_MEMORY.md)。
+
 客户统一使用`IImageSource`：通过`VisionImage.CopyFrom`、文件读取器或`FrameWriter.Publish`取得源。`Retain()`保留独立生命周期，不复制原图；`Dispose()`只释放自己的使用权。`ImageBuffer`和`MemoryImageSource`已转为内部实现，不再由客户创建。完整规则及迁移说明见[统一图像源](UNIFIED_IMAGE_SOURCE.md)。
 
 `FrameBufferPool`按固定分辨率/布局限定槽位数和字节预算，懒分配、复用。`FrameWriter.Publish()`把写权限永久移交给只读图像，发布后再写会抛异常。算法/画布任何一方仍持有租约，槽位都不会被重用。
