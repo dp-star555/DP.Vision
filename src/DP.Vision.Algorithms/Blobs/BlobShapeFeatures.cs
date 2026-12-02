@@ -102,7 +102,7 @@ public enum EBlobSortKey
 }
 
 /// <summary>Blob事实选择能力。</summary>
-[VisionCapability("pixel.blob-select", "像素处理", "连通域筛选")]
+[VisionCapability("pixel.blob-select", VisionDomains.Region, "连通域筛选")]
 public interface IBlobSelector
 {
     /// <summary>选择已有事实并按选项排序（不排序时保持输入顺序），保持FrameId，空选集正常完成。</summary>

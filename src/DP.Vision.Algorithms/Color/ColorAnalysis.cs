@@ -43,7 +43,7 @@ public sealed class ColorAnalysisResult
 }
 
 /// <summary>矩形范围RGB编码值统计；Gray8按R=G=B处理，Alpha不参与加权。</summary>
-[VisionCapability("pixel.color", "像素处理", "RGB颜色统计")]
+[VisionCapability("pixel.color", VisionDomains.Inspection, "RGB颜色统计")]
 public interface IColorAnalyzer
 {
     /// <summary>借用图像统计颜色，不支持Gray16且不隐式降位深。</summary>

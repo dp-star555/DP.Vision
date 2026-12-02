@@ -50,7 +50,7 @@ public sealed class RobustCircleResult
 }
 
 /// <summary>确定性、有预算的RANSAC圆拟合能力。</summary>
-[VisionCapability("measurement.robust-circle", "测量", "鲁棒圆拟合")]
+[VisionCapability("measurement.robust-circle", VisionDomains.Measurement, "鲁棒圆拟合")]
 public interface IRobustCircleFitter
 {
     /// <summary>三点采样RANSAC后对内点代数拟合并几何细化；拒绝共线、证据不足和不收敛的内点集合。</summary>

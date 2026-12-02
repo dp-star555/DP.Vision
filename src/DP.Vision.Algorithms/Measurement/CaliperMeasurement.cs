@@ -123,7 +123,7 @@ public sealed class CaliperResult : IVisionDisplayFact
 }
 
 /// <summary>独立采样带卡尺。</summary>
-[VisionCapability("measurement.caliper", "测量", "亚像素卡尺")]
+[VisionCapability("measurement.caliper", VisionDomains.Measurement, "亚像素卡尺")]
 public interface ICaliperMeasurer
 {
     /// <summary>仅接受Gray8，不隐式滤波、裁剪或转换位深。</summary>

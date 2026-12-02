@@ -7,7 +7,7 @@ using System.Threading;
 namespace DP.Vision.Algorithms;
 
 /// <summary>异常推理实现；登记不加载模型/许可，原生对象只由返回的实例持有。</summary>
-[VisionCapability("anomaly.model", "异常检测", "厂商模型资产运行")]
+[VisionCapability("anomaly.model", VisionDomains.Inspection, "厂商模型资产运行")]
 public interface IAnomalyImplementation
 {
     /// <summary>稳定实现身份。</summary>

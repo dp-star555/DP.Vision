@@ -147,7 +147,7 @@ public sealed class EdgeMeasurementResult
 }
 
 /// <summary>从原图矩形中的实际边缘拟合线/圆，证据不足或退化时抛出明确错误。</summary>
-[VisionCapability("measurement.edges", "测量", "边缘线圆测量")]
+[VisionCapability("measurement.edges", VisionDomains.Measurement, "边缘线圆测量")]
 public interface IEdgeMeasurer
 {
     /// <summary>借用原图完成测量。</summary>

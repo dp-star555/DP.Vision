@@ -204,7 +204,7 @@ public sealed class TemplatePoseResult : IVisionGeometryFact, IVisionDisplayFact
 }
 
 /// <summary>按角度和尺度区间搜索模板位置。</summary>
-[VisionCapability("location.template-pose", "定位", "旋转尺度模板定位")]
+[VisionCapability("location.template-pose", VisionDomains.Location, "旋转尺度模板定位")]
 public interface ITemplatePoseLocator
 {
     /// <summary>借用图像和模板；8位灰度或显式灰度转换的彩色，拒绝Gray16。</summary>

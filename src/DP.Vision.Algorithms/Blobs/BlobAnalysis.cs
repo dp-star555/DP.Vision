@@ -105,7 +105,7 @@ public sealed class BlobAnalysisResult : IVisionDisplayFact
 }
 
 /// <summary>只读原图的连通域分析能力。</summary>
-[VisionCapability("pixel.blob", "像素处理", "连通域分析")]
+[VisionCapability("pixel.blob", VisionDomains.Region, "连通域分析")]
 public interface IBlobAnalyzer
 {
     /// <summary>分析矩形范围；不支持的像素格式或范围明确抛错，不自动裁剪。</summary>

@@ -37,6 +37,8 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IEdgeMeasurer>.Stateless(() => new HalconEdgeMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "masked", "line", "circle" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconCaliperMeasurer.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<ICaliperMeasurer>.Stateless(() => new HalconCaliperMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "subpixel" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconPointCalibrator.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IPointCalibrator>.Stateless(() => new HalconPointCalibrator(), HalconPixels.CheckEnvironment)));
         foreach (bool shape in new[] { false, true })
         {
             var factory = new HalconTemplateModelFactory(shape);
