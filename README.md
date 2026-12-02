@@ -96,6 +96,7 @@ dotnet samples/DP.Vision.Demo/bin/Release/net8.0-windows/DP.Vision.Demo.dll --wp
 | 文档 | 内容 |
 |---|---|
 | [设计决定摘要](docs/DESIGN_DECISIONS.md) | 仍然有效的设计决定、未解决问题、尚未验证的范围 |
+| [中立约定](docs/CONVENTIONS.md) | 坐标、像素、结构元素、区域与边缘语义、失败语义、一致性测试 |
 | [算子与坐标系](docs/OPERATORS.md) | 当前算子契约与实现清单、坐标系构建 |
 | [算法插件](docs/ALGORITHM_PLUGINS.md) | 插件部署、装配、实现选择、新节点接入 |
 | [模板匹配](docs/TEMPLATE_MATCHING.md) | OpenCV 形状/NCC 金字塔匹配引擎 |

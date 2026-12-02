@@ -13,15 +13,17 @@
 - `ImageFrame`：图像内容身份与独立租约，图像修改必须换身份。
 - `VisionImage.RequireGray8` / `VisionImage.ToGray8`：模板匹配（OpenCV/HALCON）、卡尺、边缘测量、阈值分割和Blob只接受Gray8，其它格式抛出NotSupportedException，不做隐式转换；需要时调用ToGray8把彩色按亮度显式转换（Gray16需指定增益，不在此转换）。
 - `IImageFileReader` / `OpenCvImageFileReader`：真实文件解码，保持Gray8/BGR/BGRA/Gray16。
-- `IBlobAnalyzer` / `OpenCvBlobAnalyzer`：灰度闭区间、4/8连通、面积过滤，返回原图精确Region及像素中心质心；正常空结果成功。
+- `IBlobAnalyzer` / `OpenCvBlobAnalyzer`、`HalconBlobAnalyzer`：灰度闭区间、4/8连通、面积过滤，返回原图精确Region及像素中心质心；正常空结果成功。
 - `IColorAnalyzer` / `RgbColorAnalyzer`：明确RGB通道均值，Gray8复制三通道，Alpha不加权；不做产品判定。
 - `InspectionMask`：精确包含/排除组合；Blob/颜色可在矩形内使用Region掩码，保留孔洞。
-- `IEdgeMeasurer` / `OpenCvEdgeMeasurer`：按边缘强度（3×3 Sobel L1 幅值）滞后阈值提取边缘点，再做正交线/代数圆拟合，不宣称亚像素卡尺。
+- `IEdgeMeasurer` / `OpenCvEdgeMeasurer`、`HalconEdgeMeasurer`：按边缘强度（3×3 Sobel L1 幅值）滞后阈值提取边缘点，再统一由`EdgeMeasurementResult.FromPoints`做正交线/代数圆拟合，不宣称亚像素卡尺。
 - `ITemplateLocator` / `OpenCvTemplateLocator`：固定方向/尺度的平移定位，明确分数与正常空结果。
-- `IImagePreprocessor` / `OpenCvImagePreprocessor`：显式灰度、反相、Gaussian/中值、固定增益/偏置及Gray16→Gray8。
-- `IRegionProcessor` / `OpenCvRegionProcessor`：闭区间分割、精确掩码、零背景形态学与四连通背景填孔。
+- `IImagePreprocessor` / `OpenCvImagePreprocessor`、`HalconImagePreprocessor`：显式灰度、反相、Gaussian/中值、固定增益/偏置及Gray16→Gray8。
+- `IRegionProcessor` / `OpenCvRegionProcessor`、`HalconRegionProcessor`：闭区间分割、精确掩码、零背景形态学与四连通背景填孔。
 - `BlobObservation.Features` / `BlobSelector`：栅格周长、圆度、面积矩等效椭圆及确定性筛选；可按面积、质心X/Y（绑定坐标系时按业务坐标）、圆度排序，`BlobAnalysisResult.First`为排序首个。
-- `ICaliperMeasurer` / `CaliperMeasurer`：双线性带采样、灰度剖面、梯度峰抛物线亚像素插值及极性/间距控制。
+- `ICaliperMeasurer` / `CaliperMeasurer`：双线性带采样、灰度剖面、梯度峰抛物线亚像素插值及极性/间距控制。`HalconCaliperMeasurer`用HALCON测量矩形（measure_pos，sigma 0.4）给出边缘，距离、极性、间距抑制和排序遵守同一契约；剖面采样数由HALCON决定。
+
+同一能力的各引擎实现都必须通过`tests/Conformance`下的一致性测试，约定见[CONVENTIONS.md](CONVENTIONS.md)。
 - `IRobustLineFitter` / `RobustLineFitter`：确定性RANSAC＋正交TLS，内点索引/RMS和退化拒绝。
 - `IRobustCircleFitter` / `RobustCircleFitter`：确定性三点RANSAC，内点代数拟合后几何细化，输出圆心、半径、内点和RMS；共线或证据不足明确报错。Workflow的“找线”“找圆”由多把卡尺加鲁棒拟合组成。
 - `BarcodeObservation.Location`：码的近似位置（引擎定位点平均值），`Bounds`为搜索范围；读码实现填入定位点（OpenCV为QR四角，HALCON为码区域四角），供按位置排序。

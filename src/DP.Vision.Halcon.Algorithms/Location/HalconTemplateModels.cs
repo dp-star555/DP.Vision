@@ -27,6 +27,16 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
         registrations.Add(new VisionAlgorithmDescriptor(HalconBarcodeReader.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IBarcodeReader>.Stateless(() => new HalconBarcodeReader(), HalconTemplateNative.CheckEnvironment),
             features: new[] { "masked", "linear", "qr", "data-matrix", "pdf417" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImagePreprocessor.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImagePreprocessor>.Stateless(() => new HalconImagePreprocessor(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconRegionProcessor.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IRegionProcessor>.Stateless(() => new HalconRegionProcessor(), HalconPixels.CheckEnvironment), features: new[] { "masked" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconBlobAnalyzer.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IBlobAnalyzer>.Stateless(() => new HalconBlobAnalyzer(), HalconPixels.CheckEnvironment), features: new[] { "masked" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconEdgeMeasurer.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IEdgeMeasurer>.Stateless(() => new HalconEdgeMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "masked", "line", "circle" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconCaliperMeasurer.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<ICaliperMeasurer>.Stateless(() => new HalconCaliperMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "subpixel" }));
         foreach (bool shape in new[] { false, true })
         {
             var factory = new HalconTemplateModelFactory(shape);

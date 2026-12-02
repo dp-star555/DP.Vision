@@ -1,10 +1,24 @@
 # DP.Vision.Halcon.Algorithms
 
-HALCON 算子引擎：模板匹配（NCC、尺度形状）和异常检测（深度异常检测 `halcon.anomaly-detection`、变差模型 `halcon.variation`）。只引用算法契约，不引用采集；HALCON 相机驱动在独立的 [`DP.Vision.Halcon`](../DP.Vision.Halcon/README.md)，两者可以分别部署。
+HALCON 算子引擎：模板匹配（NCC、尺度形状）、异常检测（深度异常检测 `halcon.anomaly-detection`、变差模型 `halcon.variation`）、读码，以及像素与测量基础算子的第二实现。只引用算法契约，不引用采集；HALCON 相机驱动在独立的 [`DP.Vision.Halcon`](../DP.Vision.Halcon/README.md)，两者可以分别部署。
 
 ## 构建
 
 目标 `net48;net8.0-windows`，x64。与相机驱动相同，通过 `HALCONROOT/bin/dotnet35/halcondotnet.dll` 或显式 MSBuild `HalconDotNetPath` 引用本机合法安装的 SDK。没有 SDK 也可构建，发现阶段只登记描述；显式制作或准备时报不可用。
+
+## 像素与测量基础算子
+
+与 OpenCV/托管实现同一套中立契约（[CONVENTIONS.md](../../docs/CONVENTIONS.md)），通过同一套一致性测试（`tests/DP.Vision.Halcon.Algorithms.Tests/HalconConformanceTests.cs`，无 SDK 时显示为跳过）。
+
+| 实现 | 能力 | 与 HALCON 原生行为的差异如何兼容 |
+|---|---|---|
+| `halcon.preprocess` | 灰度、反相、Gaussian、中值、增益偏置、Gray16→Gray8 | 边界先按契约补边再调用原生滤波；灰度转换直接用契约公式；Gaussian 用契约核做整数卷积掩码 |
+| `halcon.region` | 阈值、膨胀/腐蚀/开/闭、填孔 | 结构元素按契约逐行构造；结果显式裁回画布；填孔按 4 连通定义在游程上完成 |
+| `halcon.blob` | 阈值、掩码、4/8 连通、面积筛选 | 连通性临时设置 `neighborhood` 系统参数（加锁并恢复）；特征由中立 `BlobObservation` 计算 |
+| `halcon.edges` | 边缘线圆测量 | Sobel 幅值系数首次使用时用已知阶跃标定，换算契约 L1 阈值；拟合统一走 `EdgeMeasurementResult.FromPoints` |
+| `halcon.caliper` | 亚像素卡尺 | 角度取反换成 HALCON 逆时针；坐标 +0.5；距离、间距抑制与排序按契约重算 |
+
+这些实现目前只在云端做过编译检查，需要在装有 HALCON 的 Windows 上运行一致性测试验收。
 
 ## 模板匹配
 
