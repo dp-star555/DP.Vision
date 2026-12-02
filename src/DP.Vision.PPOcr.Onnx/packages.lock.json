@@ -60,7 +60,7 @@
         }
       }
     },
-    "net8.0-windows7.0": {
+    "net8.0": {
       "Microsoft.ML.OnnxRuntime": {
         "type": "Direct",
         "requested": "[1.28.0, )",

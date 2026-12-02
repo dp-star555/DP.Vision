@@ -36,7 +36,7 @@
 - `ICaliperMeasurer` / `CaliperMeasurer`：双线性带采样、灰度剖面、梯度峰抛物线亚像素插值及极性/间距控制。
 - `IRobustLineFitter` / `RobustLineFitter`：确定性RANSAC＋正交TLS，内点索引/RMS和退化拒绝。
 - `IRobustCircleFitter` / `RobustCircleFitter`：确定性三点RANSAC，内点代数拟合后几何细化，输出圆心、半径、内点和RMS；共线或证据不足明确报错。Workflow的“找线”“找圆”由多把卡尺加鲁棒拟合组成。
-- `BarcodeObservation.Location`：码的近似位置（引擎定位点平均值），`Bounds`为搜索范围；ZXing填入定位点，供按位置排序。
+- `BarcodeObservation.Location`：码的近似位置（引擎定位点平均值），`Bounds`为搜索范围；读码实现填入定位点（OpenCV为QR四角，HALCON为码区域四角），供按位置排序。
 - `ITemplatePoseLocator` / `OpenCvTemplatePoseLocator`：显式角度/尺度上下限，OpenCV按步长采样并包含端点，使用有效模板掩码，输出独立姿态正反变换；HALCON资源模型直接使用原生范围搜索。旧候选列表接口已删除。
 - 模板资源匹配：OpenCV提供形状匹配（梯度方向·金字塔）、灰度NCC（金字塔）和旧平方差三种方式；金字塔引擎按位姿假设计预算、自适应步长、粗到精并行搜索与亚像素精化，见 [TEMPLATE_MATCHING.md](TEMPLATE_MATCHING.md)。
 
@@ -53,23 +53,38 @@
 
 | 工程 | 目标 | 内容 |
 |---|---|---|
-| `src/DP.Vision` | netstandard2.0 | 图像布局/只读租约/有界缓冲池、ROI/Region/XLD几何、图层、帧身份、预览邮箱、分块规划、LRU、显示LOD |
-| `src/DP.Vision.Algorithms` | netstandard2.0 | 算子中立契约：Blob/颜色、测量/定位、标定及既有业务算法的接口与数据类型；**不含实现** |
-| `src/DP.Vision.Algorithms.Managed` | netstandard2.0 | 纯C#算子实现（卡尺、鲁棒直线/圆、几何距离、颜色、Blob筛选、字符比对、文字质检组合），与OpenCV/HALCON引擎同级；命名空间沿用 `DP.Vision.Algorithms` |
-| `src/DP.Plugins.Runtime` | netstandard2.0 / net8.0 | 采集、算法和 Workflow 共用的包加载会话、共享契约、包级依赖解析与诊断 |
-| `src/DP.Vision.Algorithms.Runtime` | netstandard2.0 | 算法目录、类型化工厂准备、资源租约、共享与并发调度 |
-| `src/DP.Vision.Acquisition.Abstractions` | netstandard2.0 | 采集公共契约：DriverModule/设备/逻辑源/请求/结果/错误、可选健康报告；只引用 `DP.Vision` |
-| `src/DP.Vision.Acquisition.Runtime` | netstandard2.0 | 不可变Provider组合、机器级逻辑源绑定、设备生命周期与按ResourceKey互斥、Driver Module 目录扫描与加载 |
-| `src/DP.Vision.Acquisition.Management` | netstandard2.0 | 采集配置/发现/监控快照与呈现模型（`AcquisitionManagementPresenter`）；**不引用任何 UI 套件** |
+| `src/DP.Vision` | net48 / net8.0 | 图像布局/只读租约/有界缓冲池、ROI/Region/XLD几何、图层、帧身份、预览邮箱、分块规划、LRU、显示LOD |
+| `src/DP.Vision.Algorithms` | net48 / net8.0 | 算子中立契约：Blob/颜色、测量/定位、标定及既有业务算法的接口与数据类型；**不含实现** |
+| `src/DP.Vision.Algorithms.Managed` | net48 / net8.0 | 纯C#算子实现（卡尺、鲁棒直线/圆、几何距离、颜色、Blob筛选、字符比对、文字质检组合），与OpenCV/HALCON引擎同级；命名空间沿用 `DP.Vision.Algorithms` |
+| `src/DP.Plugins.Runtime` | net48 / net8.0 | 采集、算法和 Workflow 共用的包加载会话、共享契约、包级依赖解析与诊断 |
+| `src/DP.Vision.Algorithms.Runtime` | net48 / net8.0 | 算法目录、类型化工厂准备、资源租约、共享与并发调度 |
+| `src/DP.Vision.Acquisition.Abstractions` | net48 / net8.0 | 采集公共契约：DriverModule/设备/逻辑源/请求/结果/错误、可选健康报告；只引用 `DP.Vision` |
+| `src/DP.Vision.Acquisition.Runtime` | net48 / net8.0 | 不可变Provider组合、机器级逻辑源绑定、设备生命周期与按ResourceKey互斥、Driver Module 目录扫描与加载 |
+| `src/DP.Vision.Acquisition.Management` | net48 / net8.0 | 采集配置/发现/监控快照与呈现模型（`AcquisitionManagementPresenter`）；**不引用任何 UI 套件** |
 | `src/DP.Vision.Acquisition.WinForms` | net48 / net8.0-windows | 采集会话视图 `AcquisitionManagementControl`；**只依赖 Management** |
-| `src/DP.Vision.OpenCv` | net48 / net8.0-windows，x64 | 文件、Blob、测量、定位及既有业务算法的真实OpenCV实现 |
+| `src/DP.Vision.OpenCv` | net48 / net8.0，x64 | 文件、Blob、测量、定位及既有业务算法的真实OpenCV实现 |
 | `src/DP.Vision.Halcon` | net48 / net8.0-windows，x64 | HALCON 相机采集（面阵/线扫）和中立像素复制；可选SDK构建；**只引用采集契约** |
 | `src/DP.Vision.Halcon.Algorithms` | net48 / net8.0-windows，x64 | HALCON 算子引擎：NCC/尺度形状模板匹配、深度异常检测与变差模型；可选SDK构建；**只引用算法契约**，与相机驱动分开部署 |
 | `src/DP.Vision.Basler` | net48 / net8.0-windows，x64 | Basler pylon 相机采集（官方 NuGet 包 `Basler.Pylon.NET.x64`，免费）；显式像素格式映射；作为采集 Driver Module 被目录扫描发现 |
-| `src/DP.Vision.UI` | netstandard2.0 | ROI编辑、画布接口、共享结果浏览会话与呈现器 |
+| `src/DP.Vision.UI` | net48 / net8.0 | ROI编辑、画布接口、共享结果浏览会话与呈现器 |
 | `src/DP.Vision.Winform` | net48 / net8.0-windows，x64 | `VisionCanvasControl`及`ResultBrowserControl`，GDI+ |
 | `src/DP.Vision.WPF` | net48 / net8.0-windows，x64 | `VisionCanvasControl`及`ResultBrowserControl`，WriteableBitmap/原生DrawingContext |
 | `samples/DP.Vision.Demo` | 两框架 | 可运行的WinForms/WPF示例，分层、拾取、LOD开关、4MP/8K/16K演示 |
+
+### 目标框架
+
+不依赖 Windows 的工程统一为 `net48;net8.0`（原 netstandard2.0），OpenCV 和 PP-OCR 引擎也改为 `net8.0`；只有相机驱动（Basler、HALCON 采集）、HALCON 算子、WinForms/WPF 依赖 Windows，保持 `net48;net8.0-windows`。
+
+### 读码
+
+ZXing 引擎已删除，条码契约 `IBarcodeReader` / `IMaskedBarcodeReader` 保留，由两个引擎实现：
+
+| 实现 | 码制 | 说明 |
+|---|---|---|
+| `opencv.qr-code` | QR Code | 无需额外授权；附带实测模块网格，可直接交给 QR 印刷质量检查 |
+| `halcon.code` | 一维码（自动识别码制）、QR Code、Data Matrix ECC 200、PDF417 | 需要 HALCON 运行环境和许可；不提供 QR 模块网格 |
+
+两者的码制名称统一（`CODE_128`、`EAN_13`、`QR_CODE`、`DATA_MATRIX` 等），和印刷质量检查使用的名称一致。
 
 ### 依赖方向
 
@@ -80,7 +95,7 @@ DP.Vision（图像、几何；不依赖任何上层和SDK）
  │    └─ 相机驱动：Basler（pylon）、Halcon（HALCON采集）
  ├─ DP.Vision.Algorithms（算子契约，不含实现）
  │    ├─ Algorithms.Runtime（目录、准备、租约）
- │    └─ 算子引擎：Algorithms.Managed、OpenCv、Halcon.Algorithms、Zxing、PPOcr.Onnx
+ │    └─ 算子引擎：Algorithms.Managed、OpenCv、Halcon.Algorithms、PPOcr.Onnx
  └─ DP.Vision.UI → Winform / WPF
 ```
 

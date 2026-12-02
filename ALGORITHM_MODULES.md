@@ -7,7 +7,7 @@
 ## 1. 两个独立维度
 
 - **能力类型**：形态学、分割、文字读取、字符外观、匹配、条码读取、条码/QR质量等。类型定义调用方使用的中立契约。
-- **算法基座**：OpenCV、HALCON、ONNX Runtime、ZXing等。基座提供其中部分契约的实现，不承诺每个基座都支持所有能力。
+- **算法基座**：OpenCV、HALCON、ONNX Runtime等。基座提供其中部分契约的实现，不承诺每个基座都支持所有能力。
 
 先按实际需求划分命名空间和模块，不为每一个算子建立独立DLL，也不提前建立所有“基座×类型”的空项目。
 
@@ -21,7 +21,6 @@
 | `DP.Vision.Algorithms.Managed`（已实现） | 纯C#实现（卡尺、鲁棒拟合、几何距离、颜色、Blob筛选、字符比对、文字质检组合） | 只引用算法契约；与其他引擎同级，契约工程不放实现 |
 | `DP.Vision.Halcon.Algorithms`（已实现） | HALCON模板匹配与异常检测实现及其适配 | 引用算法契约和HALCON；不引用采集；运行库、平台与许可证要求限定在此侧。HALCON相机驱动在独立的 `DP.Vision.Halcon` |
 | `DP.Vision.PPOcr.Onnx`（已实现） | PP-OCRv4 检测与识别的模型校验、推理与证据返回 | 引用算法契约和OnnxRuntime；不引用OpenCV、标签业务 |
-| `DP.Vision.Zxing`（已实现） | 适用码制的读取实现 | 引用算法契约和ZXing；不冒充印刷质检实现 |
 | `DP.Vision.Winform` / `DP.Vision.WPF`（已有） | 原生显示和ROI交互 | 不因新增算法而被迫引用OpenCV、HALCON或标签业务 |
 
 初期在 `DP.Vision.Algorithms` 内按 `Morphology`、`Segmentation`、`Text`、`Matching`、`Barcodes` 等命名空间组织。随着独立发布及依赖需求实际出现，可拆成 `DP.Vision.Morphology`、`DP.Vision.Text`、`DP.Vision.Barcodes` 等能力工程；对应实现可进一步拆成 `DP.Vision.OpenCv.Morphology`、`DP.Vision.Halcon.Barcodes` 等。能力包不反向引用基座包。

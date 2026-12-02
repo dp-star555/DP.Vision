@@ -126,7 +126,8 @@
 | `VisionCanvasControl` | [src/DP.Vision.Winform/Canvas/VisionCanvasControl.cs](src/DP.Vision.Winform/Canvas/VisionCanvasControl.cs) |
 | `VisionCanvasControl.Tile` | [src/DP.Vision.WPF/Canvas/VisionCanvasControl.cs](src/DP.Vision.WPF/Canvas/VisionCanvasControl.cs) |
 | `VisionCanvasControl` | [src/DP.Vision.WPF/Canvas/VisionCanvasControl.cs](src/DP.Vision.WPF/Canvas/VisionCanvasControl.cs) |
-| `ZxingBarcodeDecoder` | [src/DP.Vision.Zxing/Codes/ZxingBarcodeDecoder.cs](src/DP.Vision.Zxing/Codes/ZxingBarcodeDecoder.cs) |
+| `OpenCvQrCodeReader` | [src/DP.Vision.OpenCv/Codes/Qr/OpenCvQrCodeReader.cs](src/DP.Vision.OpenCv/Codes/Qr/OpenCvQrCodeReader.cs) |
+| `HalconBarcodeReader` | [src/DP.Vision.Halcon.Algorithms/Codes/HalconBarcodeReader.cs](src/DP.Vision.Halcon.Algorithms/Codes/HalconBarcodeReader.cs) |
 | `CanvasFrame` | [src/DP.Vision/Display/CanvasFrame.cs](src/DP.Vision/Display/CanvasFrame.cs) |
 | `CanvasLayer` | [src/DP.Vision/Display/CanvasLayer.cs](src/DP.Vision/Display/CanvasLayer.cs) |
 | `CanvasOptions` | [src/DP.Vision/Display/CanvasOptions.cs](src/DP.Vision/Display/CanvasOptions.cs) |

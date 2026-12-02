@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using DP.Vision.Algorithms;
 using DP.Vision.OpenCv;
-using DP.Vision.Zxing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DP.Vision.Algorithms.Runtime.Tests;
@@ -35,11 +34,11 @@ public sealed class AlgorithmRuntimeTests
     [TestMethod]
     public void EngineCatalog_IsMetadataOnly_WithTwoPatchImplementations()
     {
-        var catalog = VisionAlgorithmCatalog.Compose(new IVisionAlgorithmModule[] { new OpenCvVisionAlgorithmModule(), new ZxingVisionAlgorithmModule(), new ManagedVisionAlgorithmModule() });
+        var catalog = VisionAlgorithmCatalog.Compose(new IVisionAlgorithmModule[] { new OpenCvVisionAlgorithmModule(), new ManagedVisionAlgorithmModule() });
         Assert.AreEqual(0, catalog.Diagnostics.Count);
         Assert.AreEqual(2, catalog.Implementations.Count(d => d.ContractType == typeof(IPatchAnomalyDetector)));
         Assert.AreEqual(1, catalog.Implementations.Count(d => d.CapabilityId == "code.read"));
-        CollectionAssert.Contains(catalog.GetRequired("zxing.code").Features.ToArray(), "masked");
+        CollectionAssert.Contains(catalog.GetRequired("opencv.qr-code").Features.ToArray(), "masked");
     }
 
     /// <summary>失败模块原子撤销，身份冲突的两个贡献都不可用。</summary>

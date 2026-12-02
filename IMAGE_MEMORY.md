@@ -30,7 +30,7 @@ var p = himage.GetImagePointer1(out var type, out var w, out var h);
 using var image = VisionImage.Adopt(info, p, himage.Dispose);
 ```
 
-库内部：`CvPixels.Gray/Mat/Borrow` 返回借用的只读 `LeasedMat`；预处理、仿射等输出直接写进 `CreateWriter`；卡尺、ZXing 直接读借用的内存；HALCON 单通道、Basler 采集帧一次写进缓冲池。HALCON 彩色是平面存储，仍需一次交错。
+库内部：`CvPixels.Gray/Mat/Borrow` 返回借用的只读 `LeasedMat`；预处理、仿射等输出直接写进 `CreateWriter`；卡尺、读码直接读借用的内存；HALCON 单通道、Basler 采集帧一次写进缓冲池。HALCON 彩色是平面存储，仍需一次交错。
 
 ## 规则
 

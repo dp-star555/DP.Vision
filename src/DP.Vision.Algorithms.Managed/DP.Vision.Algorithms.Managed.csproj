@@ -3,7 +3,7 @@
          与其他引擎工程同级：只引用算法契约，契约工程里不放实现。
          命名空间沿用 DP.Vision.Algorithms，调用方只需加引用，不用改 using。 -->
     <PropertyGroup>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RootNamespace>DP.Vision.Algorithms</RootNamespace>
     </PropertyGroup>

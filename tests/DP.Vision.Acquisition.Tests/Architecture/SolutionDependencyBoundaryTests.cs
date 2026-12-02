@@ -51,7 +51,6 @@ public sealed class SolutionDependencyBoundaryTests
         (Managed, "DP.Vision.Acquisition", SeparateLines),
         (OpenCv, "DP.Vision.Acquisition", SeparateLines),
         (HalconAlgorithms, "DP.Vision.Acquisition", SeparateLines),
-        (Zxing, "DP.Vision.Acquisition", SeparateLines),
         (PPOcr, "DP.Vision.Acquisition", SeparateLines),
 
         // 契约层不绑定任何厂商 SDK；SDK 只出现在各自的实现工程里。
@@ -71,7 +70,6 @@ public sealed class SolutionDependencyBoundaryTests
         (HalconAlgorithms, "DP.Vision.OpenCv", Engines),
         (HalconAlgorithms, "DP.Vision.Algorithms.Managed", Engines),
         (Managed, "DP.Vision.OpenCv", Engines),
-        (Zxing, "DP.Vision.OpenCv", Engines),
         (PPOcr, "DP.Vision.OpenCv", Engines)
     };
 
@@ -82,7 +80,6 @@ public sealed class SolutionDependencyBoundaryTests
     private const string Managed = "src/DP.Vision.Algorithms.Managed/DP.Vision.Algorithms.Managed.csproj";
     private const string OpenCv = "src/DP.Vision.OpenCv/DP.Vision.OpenCv.csproj";
     private const string HalconAlgorithms = "src/DP.Vision.Halcon.Algorithms/DP.Vision.Halcon.Algorithms.csproj";
-    private const string Zxing = "src/DP.Vision.Zxing/DP.Vision.Zxing.csproj";
     private const string PPOcr = "src/DP.Vision.PPOcr.Onnx/DP.Vision.PPOcr.Onnx.csproj";
     private const string SeparateLines = "采集与算子互不依赖：只用相机的宿主不被拖上算子引擎，只跑算子的宿主不被拖上相机 SDK。";
     private const string NoVendorInContracts = "契约层不绑定厂商 SDK，否则所有实现和宿主都被迫部署该 SDK。";
