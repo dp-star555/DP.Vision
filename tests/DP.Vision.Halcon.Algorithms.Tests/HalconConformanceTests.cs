@@ -65,3 +65,35 @@ public sealed class HalconPointCalibratorConformanceTests : PointCalibratorConfo
     /// <inheritdoc/>
     protected override IPointCalibrator Create() => HalconConformance.Engine<IPointCalibrator>(() => new HalconPointCalibrator());
 }
+
+/// <summary>HALCON 读码一致性（QR）。</summary>
+[TestClass]
+public sealed class HalconBarcodeReaderConformanceTests : BarcodeReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
+}
+
+/// <summary>HALCON NCC 模板一致性。</summary>
+[TestClass]
+public sealed class HalconNccTemplateConformanceTests : TemplateMatcherConformance
+{
+    /// <inheritdoc/>
+    protected override IVisionTemplateBuilder CreateBuilder() => HalconConformance.Engine<IVisionTemplateBuilder>(() => new HalconTemplateModelBuilder(false));
+    /// <inheritdoc/>
+    protected override IVisionTemplatePreviewFactory CreateFactory() => new HalconTemplateModelFactory(false);
+    /// <inheritdoc/>
+    protected override bool SupportsRotation => true;
+}
+
+/// <summary>HALCON 形状模板一致性。</summary>
+[TestClass]
+public sealed class HalconShapeTemplateConformanceTests : TemplateMatcherConformance
+{
+    /// <inheritdoc/>
+    protected override IVisionTemplateBuilder CreateBuilder() => HalconConformance.Engine<IVisionTemplateBuilder>(() => new HalconTemplateModelBuilder(true));
+    /// <inheritdoc/>
+    protected override IVisionTemplatePreviewFactory CreateFactory() => new HalconTemplateModelFactory(true);
+    /// <inheritdoc/>
+    protected override bool SupportsRotation => true;
+}

@@ -13,7 +13,7 @@
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.points` N点标定 |
-| 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
+| 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
 | 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`text.quality` 文字质量 |
 
 
