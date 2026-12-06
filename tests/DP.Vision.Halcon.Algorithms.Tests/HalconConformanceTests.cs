@@ -145,3 +145,11 @@ public sealed class HalconBandPassConformanceTests : BandPassConformance
     /// <inheritdoc/>
     protected override IImageBandPassFilter Create() => HalconConformance.Engine<IImageBandPassFilter>(() => new HalconBandPassFilter());
 }
+
+/// <summary>HALCON 差异模型比较一致性。</summary>
+[TestClass]
+public sealed class HalconVariationInspectorConformanceTests : VariationInspectorConformance
+{
+    /// <inheritdoc/>
+    protected override IVariationInspector Create() => HalconConformance.Engine<IVariationInspector>(() => new HalconVariationInspector());
+}

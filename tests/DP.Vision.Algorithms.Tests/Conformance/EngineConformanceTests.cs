@@ -170,3 +170,11 @@ public sealed class OpenCvBandPassConformanceTests : BandPassConformance
     /// <inheritdoc/>
     protected override IImageBandPassFilter Create() => new OpenCvBandPassFilter();
 }
+
+/// <summary>OpenCV 差异模型比较一致性。</summary>
+[TestClass]
+public sealed class OpenCvVariationInspectorConformanceTests : VariationInspectorConformance
+{
+    /// <inheritdoc/>
+    protected override IVariationInspector Create() => new OpenCvVariationInspector();
+}
