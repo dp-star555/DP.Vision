@@ -28,6 +28,8 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IColorChannelExtractor>(registrations, "color-channel", () => new OpenCvColorChannelExtractor());
         Add<IColorExtractor>(registrations, "color-extract", () => new OpenCvColorExtractor());
         Add<IColorAnalyzer>(registrations, "color", () => new OpenCvColorAnalyzer());
+        Add<IImageSharpnessMeter>(registrations, "sharpness", () => new OpenCvSharpnessMeter());
+        Add<IImageAverager>(registrations, "average", () => new OpenCvImageAverager());
         Add<IFlatFieldCorrector>(registrations, "flat-field", () => new OpenCvFlatFieldCorrector());
         Add<IImageBandPassFilter>(registrations, "band-pass", () => new OpenCvBandPassFilter());
         Add<IVariationInspector>(registrations, "variation", () => new OpenCvVariationInspector());

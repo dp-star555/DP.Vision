@@ -24,7 +24,7 @@ public sealed class HalconTemplateModelTests
     public void ModuleRegistersPairedBuildersAndHonestFeatures()
     {
         var registration = new Registration(); new HalconVisionAlgorithmModule().Register(registration);
-        Assert.AreEqual(28, registration.Items.Count);
+        Assert.AreEqual(30, registration.Items.Count);
         foreach (var id in new[] { HalconImagePreprocessor.ImplementationId, HalconRegionProcessor.ImplementationId, HalconBlobAnalyzer.ImplementationId, HalconEdgeMeasurer.ImplementationId, HalconCaliperMeasurer.ImplementationId, HalconPointCalibrator.ImplementationId })
             Assert.AreEqual(1, registration.Items.Count(d => d.ImplementationId == id), id);
         CollectionAssert.Contains(registration.Items.Single(d => d.ImplementationId == HalconBarcodeReader.ImplementationId).Features.ToArray(), "masked");
@@ -67,7 +67,7 @@ public sealed class HalconTemplateModelTests
         var session = new PluginLoadSession();
         var catalog = new VisionAlgorithmModuleLoader(session).Load(root);
         Assert.AreEqual(0, catalog.Diagnostics.Count, string.Join("；", catalog.Diagnostics.Select(d => d.Reason)));
-        Assert.AreEqual(28, catalog.Implementations.Count);
+        Assert.AreEqual(30, catalog.Implementations.Count);
         Assert.AreEqual(typeof(IBarcodeReader), catalog.GetRequired(HalconBarcodeReader.ImplementationId).ContractType);
         Assert.AreEqual(typeof(IAnomalyImplementation), catalog.GetRequired(HalconAnomalyImplementation.DeepId).ContractType);
         Assert.IsTrue(catalog.GetRequired(HalconAnomalyImplementation.VariationId).Factory is IAnomalyImplementation);

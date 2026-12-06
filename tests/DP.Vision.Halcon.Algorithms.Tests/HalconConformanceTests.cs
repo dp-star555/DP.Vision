@@ -225,3 +225,19 @@ public sealed class HalconColorAnalyzerConformanceTests : ColorAnalyzerConforman
     /// <inheritdoc/>
     protected override IColorAnalyzer Create() => HalconConformance.Engine<IColorAnalyzer>(() => new HalconColorAnalyzer());
 }
+
+/// <summary>HALCON 清晰度一致性。</summary>
+[TestClass]
+public sealed class HalconSharpnessConformanceTests : SharpnessConformance
+{
+    /// <inheritdoc/>
+    protected override IImageSharpnessMeter Create() => HalconConformance.Engine<IImageSharpnessMeter>(() => new HalconSharpnessMeter());
+}
+
+/// <summary>HALCON 多帧平均一致性。</summary>
+[TestClass]
+public sealed class HalconImageAveragerConformanceTests : ImageAveragerConformance
+{
+    /// <inheritdoc/>
+    protected override IImageAverager Create() => HalconConformance.Engine<IImageAverager>(() => new HalconImageAverager());
+}

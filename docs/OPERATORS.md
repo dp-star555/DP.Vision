@@ -8,7 +8,7 @@
 
 | 域 | 能力（持久化 Id 与名称） |
 |---|---|
-| 图像 | `image.arithmetic` 图像运算；`image.band-pass` 频带滤波；`image.color-channel` 颜色通道；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
+| 图像 | `image.arithmetic` 图像运算；`image.average` 多帧平均；`image.band-pass` 频带滤波；`image.color-channel` 颜色通道；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.sharpness` 清晰度；`image.transform` 图像几何变换 |
 | 区域 | `color.extract` 颜色提取；`pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.contours` 亚像素轮廓；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
@@ -116,6 +116,15 @@
 - `IColorAnalyzer`（`pixel.color`）新增 `opencv.color`（cv::mean 加掩码，5MP 约 4 ms，托管实现约 21 ms）与 `halcon.color`（区域上逐通道 intensity）。
 - 颜色判定 `ColorJudge`（规则，与引擎无关）：区域 RGB 均值换算 Lab，与各参考颜色比色差（默认 ΔE2000），最近且不超过最大色差者胜出，否则 no_match。先求 RGB 均值再换算，与多数商用颜色工具一致；区域内颜色不均时先用颜色提取或掩码挑出要比较的像素。
 - 一致性测试：`tests/Conformance/ColorConformance.cs`；规则测试：`Color/ColorMathTests.cs`。
+
+## 成像质量：清晰度、曝光、多帧平均
+
+`Preprocessing/ImageQuality.cs`。只接受 Gray8。
+
+- `IImageSharpnessMeter`（`image.sharpness`）：拉普拉斯方差（4 邻域核 L 的总体方差）与 Tenengrad（3×3 Sobel 的 Gx²+Gy² 均值），只在 3×3 邻域完全在图内的像素上统计（图像最外一圈不参与），邻域取自整图。两个值随画面内容变化，只在同一场景下比较。整数核结果逐像素相同，各实现给出同样的累加量，再由 `SharpnessResult.FromSums` 统一换算。OpenCV：Laplacian(ksize=1)/Sobel 输出 16S，带掩码 norm(L2SQR) 直接求平方和，5MP 约 12 ms、16MP 约 57 ms；HALCON：转 int2 后 convol_image 自定义核（byte 上会钳掉负值，内置 laplace/sobel_amp 尺度不同），intensity 还原 ΣL、ΣL²。
+- 曝光：沿用 `image.histogram`（5MP 约 1 ms），由 `ImageQuality.Judge` 统一给出平均、标准差、过曝/欠曝比例和合格原因（限值为空的项不判）。用于产线自检：光源衰减、曝光漂移、失焦时报警。
+- `IImageAverager`（`image.average`）：2..64 幅同尺寸 Gray8 逐像素平均，结果 floor((Σ+⌊N/2⌋)/N)（.5 向上），各引擎逐像素相同。OpenCV：16U 累加后一次 convertTo（加 0.5/N 余量避免浮点落在整数下方），5MP 4 帧约 6 ms，16MP 约 30 ms；HALCON：实数 add_image 累加、scale_image 后转 byte（截断）。
+- 一致性测试：`tests/Conformance/ImageQualityConformance.cs`；规则测试：`Preprocessing/ImageQualityTests.cs`。
 
 ## 相机标定与去畸变
 
