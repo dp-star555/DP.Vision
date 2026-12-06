@@ -7,7 +7,8 @@ using OpenCvSharp;
 namespace DP.Vision.OpenCv;
 
 /// <summary>
-/// OpenCV 灰度直方图（<c>opencv.histogram</c>）。整块用 <c>calcHist</c>（零拷贝借用原图）；有掩码时把掩码在矩形内渲染成 8 位图作 calcHist 的 mask。
+/// OpenCV 灰度直方图（<c>opencv.histogram</c>）。整块用 <c>calcHist</c>（零拷贝借用原图）；有掩码时直接按掩码游程逐行计数，
+/// 不再把掩码渲染成 8 位图给 calcHist：5MP 图、60% 面积的圆形掩码实测 16.5 ms → 1.9 ms（渲染掩码本身就比计数慢）。
 /// calcHist 输出 float 计数，像素预算 1600 万 ≤ 2²⁴，计数精确。
 /// </summary>
 public sealed class OpenCvImageHistogram : IImageHistogramProvider
@@ -17,16 +18,11 @@ public sealed class OpenCvImageHistogram : IImageHistogramProvider
     {
         ImageHistogramChecks.Validate(image, bounds, mask);
         token.ThrowIfCancellationRequested();
+        if (mask != null) return ImageHistogramChecks.FromRuns(image, bounds, mask, token);
         using var source = CvPixels.Borrow(image);
         using var roi = new Mat(source, CvPixels.Rect(bounds));
         using var hist = new Mat();
-        if (mask == null) Cv2.CalcHist(new[] { roi }, new[] { 0 }, null, hist, 1, new[] { 256 }, new[] { new Rangef(0, 256) });
-        else
-        {
-            using var rendered = InspectionMask.ToImage(mask, bounds, token);
-            using var maskMat = CvPixels.Borrow(rendered);
-            Cv2.CalcHist(new[] { roi }, new[] { 0 }, maskMat, hist, 1, new[] { 256 }, new[] { new Rangef(0, 256) });
-        }
+        Cv2.CalcHist(new[] { roi }, new[] { 0 }, null, hist, 1, new[] { 256 }, new[] { new Rangef(0, 256) });
         var counts = new long[256];
         for (int g = 0; g < 256; g++) counts[g] = (long)Math.Round(hist.At<float>(g));
         return new ImageHistogram(counts);

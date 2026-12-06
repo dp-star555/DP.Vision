@@ -19,6 +19,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
     {
         if (registrations == null) throw new ArgumentNullException(nameof(registrations));
         Add<IImageFileReader>(registrations, "image-read", () => new OpenCvImageFileReader());
+        Add<IImageFileWriter>(registrations, "image-write", () => new OpenCvImageFileWriter());
         Add<IImagePreprocessor>(registrations, "preprocess", () => new OpenCvImagePreprocessor());
         Add<IRegionProcessor>(registrations, "region", () => new OpenCvRegionProcessor());
         Add<IImageTransformer>(registrations, "transform", () => new OpenCvImageTransformer());
