@@ -55,16 +55,7 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
 
     private static IReadOnlyList<BarcodeObservation> Decode(IImageSource frame, PixelBounds bounds, RegionGeometry? mask, CancellationToken token)
     {
-        if (frame == null) throw new ArgumentNullException(nameof(frame));
-        if (!bounds.Fits(frame)) throw new ArgumentException("Barcode ROI outside image.");
-        token.ThrowIfCancellationRequested();
-        if (frame.Info.Layout != EPixelLayout.Gray8 && frame.Info.Layout != EPixelLayout.Bgr24)
-            throw new NotSupportedException("Reader supports Gray8 and Bgr24.");
-        if (mask != null && (mask.AreaPixels == 0 || mask.Runs.Any(r =>
-            r.Row < 0 || r.Row >= frame.Info.Height || r.Start < 0 || r.EndExclusive > frame.Info.Width)))
-            throw new ArgumentException("Mask must be nonempty and inside the original image.", nameof(mask));
-        var runs = mask == null ? null : LocalRuns(mask, bounds);
-        if (runs != null && runs.Count == 0) throw new ArgumentException("Mask and search bounds do not intersect.", nameof(mask));
+        var runs = Validate(frame, bounds, mask, token);
 #if HALCON_SDK
         HalconMemoryPolicy.Apply();
         var gray = GrayBytes(frame, bounds, token);
@@ -80,8 +71,24 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
 #endif
     }
 
+    /// <summary>校验输入；返回掩码在搜索范围内的局部行程（无掩码时为空）。</summary>
+    internal static List<RegionRun>? Validate(IImageSource frame, PixelBounds bounds, RegionGeometry? mask, CancellationToken token)
+    {
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
+        if (!bounds.Fits(frame)) throw new ArgumentException("Barcode ROI outside image.");
+        token.ThrowIfCancellationRequested();
+        if (frame.Info.Layout != EPixelLayout.Gray8 && frame.Info.Layout != EPixelLayout.Bgr24)
+            throw new NotSupportedException("Reader supports Gray8 and Bgr24.");
+        if (mask != null && (mask.AreaPixels == 0 || mask.Runs.Any(r =>
+            r.Row < 0 || r.Row >= frame.Info.Height || r.Start < 0 || r.EndExclusive > frame.Info.Width)))
+            throw new ArgumentException("Mask must be nonempty and inside the original image.", nameof(mask));
+        var runs = mask == null ? null : LocalRuns(mask, bounds);
+        if (runs != null && runs.Count == 0) throw new ArgumentException("Mask and search bounds do not intersect.", nameof(mask));
+        return runs;
+    }
+
     /// <summary>掩码裁到搜索范围并换成搜索范围内的局部坐标。</summary>
-    private static List<RegionRun> LocalRuns(RegionGeometry mask, PixelBounds bounds)
+    internal static List<RegionRun> LocalRuns(RegionGeometry mask, PixelBounds bounds)
     {
         var runs = new List<RegionRun>();
         foreach (var run in mask.Runs)
@@ -96,7 +103,7 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
 
 #if HALCON_SDK
     /// <summary>搜索范围按行复制为8位灰度；Bgr24按与其他读码实现一致的整数权重转灰度。</summary>
-    private static unsafe byte[] GrayBytes(IImageSource frame, PixelBounds bounds, CancellationToken token)
+    internal static unsafe byte[] GrayBytes(IImageSource frame, PixelBounds bounds, CancellationToken token)
     {
         var gray = new byte[bounds.Width * bounds.Height];
         int channels = frame.Info.Layout == EPixelLayout.Gray8 ? 1 : 3;
@@ -114,7 +121,7 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
         return gray;
     }
 
-    private static HImage Reduce(HImage image, IEnumerable<RegionRun> runs)
+    internal static HImage Reduce(HImage image, IEnumerable<RegionRun> runs)
     {
         using var region = HalconTemplateNative.Region(runs);
         return image.ReduceDomain(region);
@@ -132,16 +139,21 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
         for (int i = 0; i < count; i++)
         {
             using var symbol = symbols.SelectObj(i + 1);
-            symbol.SmallestRectangle2(out double row, out double column, out double phi, out double length1, out double length2);
-            double c = Math.Cos(phi), s = Math.Sin(phi);
-            // HALCON以像素中心为整数坐标，中立几何用像素边界坐标，故加0.5。
-            var corners = new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }.Select(k =>
-            {
-                double dx = k.Item1 * length1, dy = k.Item2 * length2;
-                return new PointD(bounds.X + column + dx * c + dy * s + .5, bounds.Y + row - dx * s + dy * c + .5);
-            });
-            result.Add(new BarcodeObservation(texts[i].S, NeutralFormat(types[i].S), bounds, null, "", corners));
+            result.Add(new BarcodeObservation(texts[i].S, NeutralFormat(types[i].S), bounds, null, "", Corners(symbol, bounds)));
         }
+    }
+
+    /// <summary>码区域最小外接矩形的四个角（原图像素边界坐标）。</summary>
+    internal static PointD[] Corners(HRegion symbol, PixelBounds bounds)
+    {
+        symbol.SmallestRectangle2(out double row, out double column, out double phi, out double length1, out double length2);
+        double c = Math.Cos(phi), s = Math.Sin(phi);
+        // HALCON以像素中心为整数坐标，中立几何用像素边界坐标，故加0.5。
+        return new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }.Select(k =>
+        {
+            double dx = k.Item1 * length1, dy = k.Item2 * length2;
+            return new PointD(bounds.X + column + dx * c + dy * s + .5, bounds.Y + row - dx * s + dy * c + .5);
+        }).ToArray();
     }
 
     private static void ReadTwoDimensional(HImage image, string type, PixelBounds bounds, List<BarcodeObservation> result, CancellationToken token)

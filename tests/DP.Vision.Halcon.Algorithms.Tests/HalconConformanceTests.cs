@@ -185,3 +185,19 @@ public sealed class HalconContourConformanceTests : ContourConformance
     /// <inheritdoc/>
     protected override IContourExtractor Create() => HalconConformance.Engine<IContourExtractor>(() => new HalconContourExtractor());
 }
+
+/// <summary>HALCON 一维码读取一致性（halcon.code 的一维部分）。</summary>
+[TestClass]
+public sealed class HalconLinearBarcodeReaderConformanceTests : LinearBarcodeReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
+}
+
+/// <summary>HALCON 一维码等级一致性。</summary>
+[TestClass]
+public sealed class HalconLinearBarcodeGraderConformanceTests : LinearBarcodeGraderConformance
+{
+    /// <inheritdoc/>
+    protected override ILinearBarcodeGrader Create() => HalconConformance.Engine<ILinearBarcodeGrader>(() => new HalconLinearBarcodeGrader());
+}

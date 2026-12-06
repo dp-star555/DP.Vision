@@ -210,3 +210,19 @@ public sealed class OpenCvContourConformanceTests : ContourConformance
     /// <inheritdoc/>
     protected override IContourExtractor Create() => new OpenCvContourExtractor();
 }
+
+/// <summary>OpenCV 一维码读取一致性。</summary>
+[TestClass]
+public sealed class OpenCvLinearBarcodeReaderConformanceTests : LinearBarcodeReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => new OpenCvLinearBarcodeReader();
+}
+
+/// <summary>OpenCV 一维码等级一致性。</summary>
+[TestClass]
+public sealed class OpenCvLinearBarcodeGraderConformanceTests : LinearBarcodeGraderConformance
+{
+    /// <inheritdoc/>
+    protected override ILinearBarcodeGrader Create() => new OpenCvLinearBarcodeGrader();
+}

@@ -37,8 +37,11 @@ public sealed class AlgorithmRuntimeTests
         var catalog = VisionAlgorithmCatalog.Compose(new IVisionAlgorithmModule[] { new OpenCvVisionAlgorithmModule(), new ManagedVisionAlgorithmModule() });
         Assert.AreEqual(0, catalog.Diagnostics.Count);
         Assert.AreEqual(2, catalog.Implementations.Count(d => d.ContractType == typeof(IPatchAnomalyDetector)));
-        Assert.AreEqual(1, catalog.Implementations.Count(d => d.CapabilityId == "code.read"));
+        // QR 与一维码两个读码实现；掩码是特征，不重复登记能力。
+        Assert.AreEqual(2, catalog.Implementations.Count(d => d.CapabilityId == "code.read"));
         CollectionAssert.Contains(catalog.GetRequired("opencv.qr-code").Features.ToArray(), "masked");
+        CollectionAssert.Contains(catalog.GetRequired("opencv.barcode").Features.ToArray(), "masked");
+        Assert.AreEqual(1, catalog.Implementations.Count(d => d.CapabilityId == "code.grade-linear"));
     }
 
     /// <summary>失败模块原子撤销，身份冲突的两个贡献都不可用。</summary>

@@ -14,7 +14,7 @@
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.contours` 亚像素轮廓；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
 | 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
-| 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
+| 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.grade-linear` 一维码等级；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
 
 
 ### 模板定位与坐标系
@@ -88,6 +88,15 @@
 - 亚像素与连接统一在 `SubPixelContours.Build`：沿梯度方向每 0.5 像素双线性取灰度，取穿过两侧电平中点的位置（各方向误差 ≤ 0.11 像素；直接对 Sobel 幅值做抛物线插值在 45° 边上可达 0.23）；8 连通连接，端点优先，分叉处拆分，首尾相邻为闭合。
 - 16MP、8 万个边缘点约 60 ms（Canny 约 10 ms，亚像素按轮廓并行）。
 - 一致性测试：`tests/Conformance/ContourConformance.cs`；规则测试：`Measurement/SubPixelContourTests.cs`。
+
+## 一维码读取与等级
+
+`Codes/LinearBarcodeDecoder.cs`、`Codes/LinearBarcodeGrading.cs`。
+
+- 解码规则与引擎无关：`LinearBarcodeDecoder` 解一条灰度剖面上的 Code 128、Code 39、EAN-13、EAN-8、UPC-A（EAN-13 首位为 0）、ITF。元素边界取剖面越过 GT=(Rmax+Rmin)/2 的线性插值位置（5% 滞回）；Code 128 用边到相似边的 e 值判读（抗整体增减宽），EAN 按 7 模块归一化最小误差匹配，Code 39/ITF 按宽窄分类。静区 ≥5 模块；无校验位的 Code 39/ITF 需两条扫描线一致，ITF 至少 6 位。
+- `opencv.barcode`（`code.read`，masked）：OpenCvSharp 4.10 没有封装 BarcodeDetector（且它只认 EAN/UPC），所以自己定位：全分辨率 Sobel 结构张量按 4×4 格 INTER_AREA 积分（512 行分带，16MP 约 40MB），梯度一致度 ≥0.75 的连通区且整体方向一致（排除圆弧等弯曲边）即候选，主梯度方向就是扫描方向；候选用一次 warpAffine 拉成水平条带，取 3～15 条扫描线（每条 3 行平均）解码。没有候选时再对整个范围做水平/竖直扫描兜底。全图：5MP 约 34 ms，16MP 约 80 ms。`halcon.code` 的一维部分用 find_bar_code 自动码制，两者码制名称统一。
+- `ILinearBarcodeGrader`（`code.grade-linear`）：框选一个码，按 ISO/IEC 15416 给出总等级（各扫描线等级的平均，A≥3.5…D≥0.5）与参数：译码、符号反差、最小反射率、最小边缘反差、调制比、缺陷度、可译码度、附加要求（静区）。以灰度/255 代替经过标定的反射率，属相对等级，不同成像系统之间不可直接比较。OpenCV：条高中部 80% 内 10 条扫描线、每条到码外 12 模块，规则在 `LinearBarcodeGrading.GradeScan`（与引擎无关）；HALCON：find_bar_code（persistence=1）后取 quality_isoiec15416 的等级、标签和实测值，按标签映射到中立 Id，扫描线由 HALCON 决定。
+- 一致性测试：`tests/Conformance/LinearBarcodeConformance.cs`（编码器 `ConformanceLinearCodes.cs`，HALCON 一致性同时验证编码本身）；规则测试：`Codes/LinearBarcodeDecoderTests.cs`。
 
 ## 相机标定与去畸变
 
