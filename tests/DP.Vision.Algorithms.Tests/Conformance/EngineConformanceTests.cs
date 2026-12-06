@@ -274,3 +274,19 @@ public sealed class OpenCvImageAveragerConformanceTests : ImageAveragerConforman
     /// <inheritdoc/>
     protected override IImageAverager Create() => new OpenCvImageAverager();
 }
+
+/// <summary>OpenCV DNN 推理一致性。</summary>
+[TestClass]
+public sealed class OpenCvDeepNetworkConformanceTests : DeepNetworkConformance
+{
+    /// <inheritdoc/>
+    protected override IDeepNetwork Load(string path) => new OpenCvDeepNetwork(System.IO.File.ReadAllBytes(path));
+}
+
+/// <summary>ONNX Runtime 推理一致性。</summary>
+[TestClass]
+public sealed class OnnxRuntimeDeepNetworkConformanceTests : DeepNetworkConformance
+{
+    /// <inheritdoc/>
+    protected override IDeepNetwork Load(string path) => new DP.Vision.PPOcr.Onnx.OnnxRuntimeDeepNetwork(System.IO.File.ReadAllBytes(path));
+}

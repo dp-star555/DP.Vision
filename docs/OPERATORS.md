@@ -13,7 +13,7 @@
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.contours` 亚像素轮廓；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
-| 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
+| 识别 | `code.read.masked` 掩码读码特征；`dl.network` 深度学习推理；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
 | 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.grade-linear` 一维码等级；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
 
 
@@ -125,6 +125,21 @@
 - 曝光：沿用 `image.histogram`（5MP 约 1 ms），由 `ImageQuality.Judge` 统一给出平均、标准差、过曝/欠曝比例和合格原因（限值为空的项不判）。用于产线自检：光源衰减、曝光漂移、失焦时报警。
 - `IImageAverager`（`image.average`）：2..64 幅同尺寸 Gray8 逐像素平均，结果 floor((Σ+⌊N/2⌋)/N)（.5 向上），各引擎逐像素相同。OpenCV：16U 累加后一次 convertTo（加 0.5/N 余量避免浮点落在整数下方），5MP 4 帧约 6 ms，16MP 约 30 ms；HALCON：实数 add_image 累加、scale_image 后转 byte（截断）。
 - 一致性测试：`tests/Conformance/ImageQualityConformance.cs`；规则测试：`Preprocessing/ImageQualityTests.cs`。
+
+## 深度学习推理
+
+`DeepLearning/DeepNetwork.cs`。算子层只有一个能力：引擎把 NCHW float 输入张量变成输出张量，模型由实现的初始化参数 `modelPath`（可选 `expectedSha256`）决定，准备时读入一次，按模型内容哈希共享、串行运行。
+
+- 图像前处理与后处理统一在 `DeepVision`（与引擎无关），换引擎不改变结果含义：
+  - `Prepare`：原图范围双线性缩放到网络尺寸（像素中心对齐，同 OpenCV INTER_LINEAR 约定），拉伸或等比补边（补 114），RGB/BGR/灰度，(像素×比例 − 均值)/标准差；返回网络坐标与原图坐标的映射。
+  - `Classify`：可选 softmax，最高概率不低于最小分数才完成（否则 low_score）。
+  - `Detect`：YOLOv8 输出 [1, 4+C, N] 或 [1, N, 4+C]（按最后一维判断），每个候选取最高类别分，逐类 NMS，映射回原图并裁到范围。
+  - `Segment`：[1, C, h, w] 取最大类（类别 0 为背景）；C = 1 时按 logit > 0。原图每个像素按中心映射到输出图（最近邻），得到精确 Region。
+- 实现：
+  - `opencv.dl-network`：OpenCV DNN 从内存字节读 ONNX，CPU 后端。支持的算子是 ONNX 的子集（新的 YOLO 导出需 opset ≤ 17、静态尺寸）。Linux slim 运行库不含 dnn，云端测不了，靠 Windows CI。
+  - `onnx.dl-network`（PP-OCR ONNX 包内）：ONNX Runtime，完整算子集与动态尺寸，CPU 上通常最快，推荐默认。
+  - `halcon.dl-network`：read_dl_model 读 ONNX 或 .hdl，apply_dl_model 运行；不用 HALCON 的 preprocess_dl_samples，中立张量各通道直接 gen_image1('real') 组成输入，所以输入数值与其它引擎相同；输出图像对象按 [1, 通道, 高, 宽] 读出。需要 HALCON 深度学习推理许可，只做了编译检查。
+- 一致性测试：`tests/Conformance/DeepNetworkConformance.cs`，用 `tools/make_deep_test_models.py` 生成的三个几百字节的模型（分类、YOLO 风格检测、分割）验证原始输出与后处理；规则测试：`DeepLearning/DeepVisionTests.cs`。
 
 ## 相机标定与去畸变
 
