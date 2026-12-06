@@ -83,9 +83,8 @@ public sealed class DeepPreprocessing
     private static double[] Fill(IReadOnlyList<double>? values, int count, double fallback, string name)
     {
         if (values == null || values.Count == 0) return Enumerable.Repeat(fallback, count).ToArray();
-        if (values.Count == 1) return Enumerable.Repeat(values[0], count).ToArray();
-        if (values.Count != count || values.Any(v => double.IsNaN(v) || double.IsInfinity(v))) throw new ArgumentException("每个通道一个有限值。", name);
-        return values.ToArray();
+        if (values.Count != 1 && values.Count != count || values.Any(v => double.IsNaN(v) || double.IsInfinity(v))) throw new ArgumentException("每个通道一个有限值（或全部共用一个）。", name);
+        return values.Count == 1 ? Enumerable.Repeat(values[0], count).ToArray() : values.ToArray();
     }
 
     /// <summary>网络输入宽。</summary>

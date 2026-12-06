@@ -35,6 +35,7 @@ public sealed class DeepVisionTests
         Assert.AreEqual(.299f * 30 + .587f * 20 + .114f * 10, gray.Data[0], 1e-4f);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeepPreprocessing(4, 4));
         Assert.ThrowsExactly<ArgumentException>(() => new DeepPreprocessing(8, 8, mean: new[] { 1.0, 2 }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeepPreprocessing(8, 8, std: new[] { double.NaN }));
     }
 
     [TestMethod]
