@@ -98,6 +98,11 @@
 - `ILinearBarcodeGrader`（`code.grade-linear`）：框选一个码，按 ISO/IEC 15416 给出总等级（各扫描线等级的平均，A≥3.5…D≥0.5）与参数：译码、符号反差、最小反射率、最小边缘反差、调制比、缺陷度、可译码度、附加要求（静区）。以灰度/255 代替经过标定的反射率，属相对等级，不同成像系统之间不可直接比较。OpenCV：条高中部 80% 内 10 条扫描线、每条到码外 12 模块，规则在 `LinearBarcodeGrading.GradeScan`（与引擎无关）；HALCON：find_bar_code（persistence=1）后取 quality_isoiec15416 的等级、标签和实测值，按标签映射到中立 Id，扫描线由 HALCON 决定。
 - 一致性测试：`tests/Conformance/LinearBarcodeConformance.cs`（编码器 `ConformanceLinearCodes.cs`，HALCON 一致性同时验证编码本身）；规则测试：`Codes/LinearBarcodeDecoderTests.cs`。
 
+## 多模板分类与字符验证
+
+- 多模板分类 `TemplateClassification`（`Location/TemplateClassification.cs`，纯规则、与引擎无关）：每个模板用 `location.template-model` 各自匹配，引擎只给分数；按类别取最高分（同一类别可放多个模板），胜出须有模板达到最小分数且领先第二名“最小分差”，否则 no_match / ambiguous。模板分数由引擎定义，同一次分类的模板须用同一个匹配实现。OpenCV、HALCON 的模板模型都可直接用。
+- 字符验证（OCV）沿用 `text.quality` 组合（`managed.text-quality` = 分割 + 配对 + 单字比较），期望文本作为字符身份。参考图库命名规则在 `Text/Quality/GlyphLibrary.cs`：文件名是单个字符（`A.png`），或 `U+0061` 码位形式（文件名不允许的字符、需要区分大小写的字母）。注意：`text.segment`、`text.glyph-compare` 目前只有 OpenCV 实现。
+
 ## 相机标定与去畸变
 
 `Calibration/CameraModel.cs`、`Calibration/CameraCalibration.cs`。先去畸变，再用 N 点标定做像素→毫米/机械坐标，测量才是线性的。
