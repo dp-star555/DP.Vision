@@ -14,7 +14,7 @@
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.points` N点标定 |
 | 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
-| 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`text.quality` 文字质量 |
+| 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
 
 
 ### 模板定位与坐标系
@@ -68,6 +68,17 @@
 - `IImageBandPassFilter`（`image.band-pass`）：round(增益·(G_低 − G_高) + 偏置)，σ 为 0 表示不做该项（低通取原图、高通取 0），Reflect101；大 σ 允许近似，误差 ≤ 2 级。OpenCV：σ ≤ 8 直接高斯，σ > 8 在原分辨率补边后整数倍块平均降采样、小图高斯（扣除块平均方差）、线性放大；HALCON：σ ≤ 8 用 derivate_gauss，σ > 8 走频域（一次 rft、合成带通滤波器、一次逆变换）。
 - 4096×4096（16MP）OpenCV 实测（4 核容器）：直方图 3 ms，动态阈值 r=15 79 ms（亮或暗 106 ms），平场 12 ms，低通 σ=2 15 ms，去背景高通 σ=50 38 ms。
 - 一致性测试：`tests/Conformance/ImageCorrectionConformance.cs`；规则测试：`Preprocessing/ImageHistogramRuleTests.cs`。
+
+## 差异模型（变化模型）
+
+`Surfaces/VariationModel.cs`。适合位置固定（或先用“摆正/裁剪”对齐）的印刷、装配、外观检查：与良品逐像素比较，偏亮、偏暗都能检出。
+
+- `VariationModel` 是与引擎无关的数据：`Train`（≥2 张已对齐良品，逐像素均值与总体标准差）或 `FromGolden`（单张金样，允许偏差取 8 邻域最大灰度差，边缘处容差自动变大）。
+- `Prepare(绝对容差, 相对容差)` 得到 `VariationLimits`：上限 floor(均值 + max(a, b·偏差))、下限 ceil(均值 − max(a, b·偏差))，钳位到 0..255；偏亮 ⇔ g > 上限、偏暗 ⇔ g < 下限。上下限预先取整，所以各引擎逐像素一致。
+- `IVariationInspector`（`surface.variation`）在矩形（∩掩码）内比较，返回 `VariationComparison`（偏亮/偏暗区域）；`ToDefects` 按 8 连通分量（`RegionConnectivity.Split`，游程并查集，与引擎无关）转成统一缺陷，交给缺陷判定。
+- OpenCV：上下限按实例缓存成 Mat，每帧两次 compare，16MP 约 13 ms。HALCON（`halcon.variation-compare`）：不用 compare_variation_model（内部实数上下限、训练方式不同），用同一份整数上下限加 dyn_threshold(偏差 1)；原来的 `halcon.variation` 异常模型资产保留。
+- 训练 5×16MP 约 0.6 s，金样约 0.5 s，准备上下限约 0.2 s（都是一次性的，节点按文件缓存）。
+- 一致性测试：`tests/Conformance/VariationInspectorConformance.cs`；规则测试：`Surfaces/VariationModelTests.cs`。
 
 ## 缺陷结果与分级判定
 

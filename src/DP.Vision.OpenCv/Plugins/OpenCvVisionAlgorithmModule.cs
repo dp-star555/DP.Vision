@@ -27,6 +27,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IRegionDynamicThreshold>(registrations, "dynamic-threshold", () => new OpenCvDynamicThreshold());
         Add<IFlatFieldCorrector>(registrations, "flat-field", () => new OpenCvFlatFieldCorrector());
         Add<IImageBandPassFilter>(registrations, "band-pass", () => new OpenCvBandPassFilter());
+        Add<IVariationInspector>(registrations, "variation", () => new OpenCvVariationInspector());
         Add<IBlobAnalyzer>(registrations, "blob", () => new OpenCvBlobAnalyzer());
         Add<IEdgeMeasurer>(registrations, "edges", () => new OpenCvEdgeMeasurer());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());
