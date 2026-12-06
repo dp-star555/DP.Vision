@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using DP.Vision.Algorithms;
@@ -32,25 +33,68 @@ internal static class RegionMatchMinimum
         CancellationToken token, out double minimum, out Point location)
     {
         minimum = double.PositiveInfinity; location = default;
-        if (window == null || !window.HasOutside)
+        using var valid = Valid(scores, window, width, height, footprint, token);
+        if (valid != null && Cv2.CountNonZero(valid) == 0) return false;
+        Cv2.MinMaxLoc(scores, out minimum, out _, out location, out _, valid ?? new Mat());
+        return true;
+    }
+
+    /// <summary>
+    /// SQDIFF 分数图（同一角度/缩放）的候选收集：返回该位姿下的最佳分数（没有合法位置时为 -1），
+    /// 并把分数不低于 MinimumScore 的位置放入 sink。单目标时只做一次 MinMaxLoc；多目标时依次取最多
+    /// MaximumMatches 个极小值，每取一个就把半个模板尺寸内的位置排除（同一目标的相邻峰不重复计入），
+    /// 最终的重叠抑制与排序由 TemplatePoseSelection 统一完成。分数 = 1 - SQDIFF / (255² × 有效像素数)。
+    /// </summary>
+    internal static double Collect(Mat scores, RegionWindow? window, Size size, Mat? footprint, int area, TemplatePoseOptions options,
+        Func<Point, TemplatePoseTransform> pose, List<(TemplatePoseTransform Transform, double Score)> sink, CancellationToken token)
+    {
+        double norm = 65025d * area;
+        double Score(double minimum)
         {
-            Cv2.MinMaxLoc(scores, out minimum, out _, out location, out _);
-            return true;
+            if (double.IsNaN(minimum) || double.IsInfinity(minimum)) throw new InvalidOperationException("模板匹配分数非有限值。");
+            return Math.Max(0, Math.Min(1, 1 - minimum / norm));
         }
+        using var valid = Valid(scores, window, size.Width, size.Height, footprint, token);
+        if (valid != null && Cv2.CountNonZero(valid) == 0) return -1;
+        if (options.MaximumMatches == 1)
+        {
+            Cv2.MinMaxLoc(scores, out double minimum, out _, out Point location, out _, valid ?? new Mat());
+            double score = Score(minimum);
+            if (score >= options.MinimumScore) sink.Add((pose(location), score));
+            return score;
+        }
+        using var remaining = valid?.Clone() ?? new Mat(scores.Rows, scores.Cols, MatType.CV_8UC1, Scalar.All(255));
+        int radius = Math.Max(1, Math.Min(size.Width, size.Height) / 2);
+        double best = -1;
+        for (int i = 0; i < options.MaximumMatches; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (i > 0 && Cv2.CountNonZero(remaining) == 0) break;
+            Cv2.MinMaxLoc(scores, out double minimum, out _, out Point location, out _, remaining);
+            double score = Score(minimum);
+            if (i == 0) best = score;
+            if (score < options.MinimumScore) break;
+            sink.Add((pose(location), score));
+            Cv2.Rectangle(remaining, new Rect(location.X - radius, location.Y - radius, 2 * radius + 1, 2 * radius + 1), Scalar.All(0), -1);
+        }
+        return best;
+    }
+
+    // 区域外有像素时：每个位置上压到区域外的足迹像素数大于0.5即非法；返回合法位置掩码，无区域限制时为空。
+    private static Mat? Valid(Mat scores, RegionWindow? window, int width, int height, Mat? footprint, CancellationToken token)
+    {
+        if (window == null || !window.HasOutside) return null;
         using var kernel = new Mat();
         if (footprint == null) using (var ones = new Mat(height, width, MatType.CV_8UC1, Scalar.All(1))) ones.ConvertTo(kernel, MatType.CV_32F);
         else { using var binary = new Mat(); Cv2.Threshold(footprint, binary, 0, 1, ThresholdTypes.Binary); binary.ConvertTo(kernel, MatType.CV_32F); }
-        // 每个位置上压到区域外的足迹像素数，大于0.5即非法。
         using var overlap = new Mat();
         Cv2.MatchTemplate(window.Outside, kernel, overlap, TemplateMatchModes.CCorr);
         token.ThrowIfCancellationRequested();
         if (overlap.Rows != scores.Rows || overlap.Cols != scores.Cols) throw new InvalidOperationException("Search mask size mismatch.");
-        using var valid = new Mat();
+        var valid = new Mat();
         Cv2.Threshold(overlap, overlap, .5, 255, ThresholdTypes.BinaryInv);
         overlap.ConvertTo(valid, MatType.CV_8U);
-        if (Cv2.CountNonZero(valid) == 0) return false;
-        Cv2.MinMaxLoc(scores, out minimum, out _, out location, out _, valid);
-        return true;
+        return valid;
     }
 }
 
