@@ -28,6 +28,9 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IFlatFieldCorrector>(registrations, "flat-field", () => new OpenCvFlatFieldCorrector());
         Add<IImageBandPassFilter>(registrations, "band-pass", () => new OpenCvBandPassFilter());
         Add<IVariationInspector>(registrations, "variation", () => new OpenCvVariationInspector());
+        Add<IImageUndistorter>(registrations, "undistort", () => new OpenCvImageUndistorter());
+        Add<ICalibrationTargetDetector>(registrations, "calibration-target", () => new OpenCvCalibrationTargetDetector());
+        Add<ICameraCalibrator>(registrations, "camera-calibration", () => new OpenCvCameraCalibrator());
         Add<IBlobAnalyzer>(registrations, "blob", () => new OpenCvBlobAnalyzer());
         Add<IEdgeMeasurer>(registrations, "edges", () => new OpenCvEdgeMeasurer());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());

@@ -43,6 +43,12 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IImageBandPassFilter>.Stateless(() => new HalconBandPassFilter(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconVariationInspector.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IVariationInspector>.Stateless(() => new HalconVariationInspector(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImageUndistorter.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageUndistorter>.Stateless(() => new HalconImageUndistorter(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconCalibrationTargetDetector.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<ICalibrationTargetDetector>.Stateless(() => new HalconCalibrationTargetDetector(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconCameraCalibrator.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<ICameraCalibrator>.Stateless(() => new HalconCameraCalibrator(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconRegionProcessor.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IRegionProcessor>.Stateless(() => new HalconRegionProcessor(), HalconPixels.CheckEnvironment), features: new[] { "masked" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconBlobAnalyzer.ImplementationId, "HALCON", "1",

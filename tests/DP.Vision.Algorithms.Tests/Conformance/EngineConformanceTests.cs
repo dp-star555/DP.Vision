@@ -178,3 +178,27 @@ public sealed class OpenCvVariationInspectorConformanceTests : VariationInspecto
     /// <inheritdoc/>
     protected override IVariationInspector Create() => new OpenCvVariationInspector();
 }
+
+/// <summary>OpenCV 去畸变一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageUndistortConformanceTests : ImageUndistortConformance
+{
+    /// <inheritdoc/>
+    protected override IImageUndistorter Create() => new OpenCvImageUndistorter();
+}
+
+/// <summary>OpenCV 标定板检测一致性。</summary>
+[TestClass]
+public sealed class OpenCvCalibrationTargetConformanceTests : CalibrationTargetConformance
+{
+    /// <inheritdoc/>
+    protected override ICalibrationTargetDetector Create() => new OpenCvCalibrationTargetDetector();
+}
+
+/// <summary>OpenCV 相机标定一致性。</summary>
+[TestClass]
+public sealed class OpenCvCameraCalibrationConformanceTests : CameraCalibrationConformance
+{
+    /// <inheritdoc/>
+    protected override ICameraCalibrator Create() => new OpenCvCameraCalibrator();
+}
