@@ -40,6 +40,12 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IImageHistogramProvider>.Stateless(() => new HalconImageHistogram(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconDynamicThreshold.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IRegionDynamicThreshold>.Stateless(() => new HalconDynamicThreshold(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconColorChannelExtractor.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IColorChannelExtractor>.Stateless(() => new HalconColorChannelExtractor(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconColorExtractor.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IColorExtractor>.Stateless(() => new HalconColorExtractor(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconColorAnalyzer.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IColorAnalyzer>.Stateless(() => new HalconColorAnalyzer(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconFlatFieldCorrector.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IFlatFieldCorrector>.Stateless(() => new HalconFlatFieldCorrector(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconBandPassFilter.ImplementationId, "HALCON", "1",

@@ -226,3 +226,35 @@ public sealed class OpenCvLinearBarcodeGraderConformanceTests : LinearBarcodeGra
     /// <inheritdoc/>
     protected override ILinearBarcodeGrader Create() => new OpenCvLinearBarcodeGrader();
 }
+
+/// <summary>OpenCV 颜色通道一致性。</summary>
+[TestClass]
+public sealed class OpenCvColorChannelConformanceTests : ColorChannelConformance
+{
+    /// <inheritdoc/>
+    protected override IColorChannelExtractor Create() => new OpenCvColorChannelExtractor();
+}
+
+/// <summary>OpenCV 颜色提取一致性。</summary>
+[TestClass]
+public sealed class OpenCvColorExtractorConformanceTests : ColorExtractorConformance
+{
+    /// <inheritdoc/>
+    protected override IColorExtractor Create() => new OpenCvColorExtractor();
+}
+
+/// <summary>OpenCV 颜色统计一致性。</summary>
+[TestClass]
+public sealed class OpenCvColorAnalyzerConformanceTests : ColorAnalyzerConformance
+{
+    /// <inheritdoc/>
+    protected override IColorAnalyzer Create() => new OpenCvColorAnalyzer();
+}
+
+/// <summary>托管颜色统计一致性。</summary>
+[TestClass]
+public sealed class ManagedColorAnalyzerConformanceTests : ColorAnalyzerConformance
+{
+    /// <inheritdoc/>
+    protected override IColorAnalyzer Create() => new RgbColorAnalyzer();
+}
