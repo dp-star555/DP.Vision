@@ -152,8 +152,9 @@ public abstract class ImageTransformConformance
     [TestMethod]
     public void RejectsColor()
     {
+        var engine = Create(); // 缺 SDK 时在断言外报不确定
         using var color = VisionImage.CopyFrom(new ImageInfo(4, 4, EPixelLayout.Bgr24), new byte[48]);
-        Assert.ThrowsExactly<NotSupportedException>(() => Create().Affine(color, new ImageAffineTransform(1, 0, 0, 0, 1, 0), 4, 4));
+        Assert.ThrowsExactly<NotSupportedException>(() => engine.Affine(color, new ImageAffineTransform(1, 0, 0, 0, 1, 0), 4, 4));
     }
 }
 
@@ -198,6 +199,7 @@ public abstract class ImageArithmeticConformance
     {
         using var a = ConformanceImages.Random(5, 5, 1);
         using var b = ConformanceImages.Random(6, 5, 1);
-        Assert.ThrowsExactly<ArgumentException>(() => Create().Combine(a, b, EImageArithmetic.Add));
+        var engine = Create(); // 缺 SDK 时在断言外报不确定
+        Assert.ThrowsExactly<ArgumentException>(() => engine.Combine(a, b, EImageArithmetic.Add));
     }
 }
