@@ -258,3 +258,19 @@ public sealed class ManagedColorAnalyzerConformanceTests : ColorAnalyzerConforma
     /// <inheritdoc/>
     protected override IColorAnalyzer Create() => new RgbColorAnalyzer();
 }
+
+/// <summary>OpenCV 清晰度一致性。</summary>
+[TestClass]
+public sealed class OpenCvSharpnessConformanceTests : SharpnessConformance
+{
+    /// <inheritdoc/>
+    protected override IImageSharpnessMeter Create() => new OpenCvSharpnessMeter();
+}
+
+/// <summary>OpenCV 多帧平均一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageAveragerConformanceTests : ImageAveragerConformance
+{
+    /// <inheritdoc/>
+    protected override IImageAverager Create() => new OpenCvImageAverager();
+}

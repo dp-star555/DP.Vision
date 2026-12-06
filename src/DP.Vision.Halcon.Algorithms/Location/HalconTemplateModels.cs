@@ -46,6 +46,10 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IColorExtractor>.Stateless(() => new HalconColorExtractor(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconColorAnalyzer.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IColorAnalyzer>.Stateless(() => new HalconColorAnalyzer(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconSharpnessMeter.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageSharpnessMeter>.Stateless(() => new HalconSharpnessMeter(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImageAverager.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageAverager>.Stateless(() => new HalconImageAverager(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconFlatFieldCorrector.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IFlatFieldCorrector>.Stateless(() => new HalconFlatFieldCorrector(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconBandPassFilter.ImplementationId, "HALCON", "1",
