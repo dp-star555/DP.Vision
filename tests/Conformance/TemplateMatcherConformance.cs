@@ -32,6 +32,9 @@ public abstract class TemplateMatcherConformance
     /// </summary>
     protected virtual double MinimumScore => .7;
 
+    /// <summary>旋转测试的最小分数：旋转后采样误差会降低分数，默认放宽到 85%；在背景上分数也偏高的引擎（平方差）应保持严格阈值。</summary>
+    protected virtual double RotatedMinimumScore => MinimumScore * .85;
+
     /// <summary>旋转测试允许的角度误差，度。灰度相关类引擎的相关峰随角度较平，精度低于形状类引擎，由各引擎如实声明。</summary>
     protected virtual double AngleTolerance => .5;
 
@@ -129,7 +132,57 @@ public abstract class TemplateMatcherConformance
     {
         if (!SupportsRotation) Assert.Inconclusive("引擎未声明支持旋转。");
         var result = await Match(Scene((100, 80, 25)), new PixelBounds(0, 0, Width, Height),
-            new TemplatePoseOptions(15 * Math.PI / 180, 35 * Math.PI / 180, 1, 1, MinimumScore * .85, 2000000000));
+            new TemplatePoseOptions(15 * Math.PI / 180, 35 * Math.PI / 180, 1, 1, RotatedMinimumScore, 2000000000));
         AssertReference(result, 100, 80, 25, 1, AngleTolerance, "旋转");
+    }
+
+    /// <summary>两份图案、允许最多 5 个匹配：恰好报告两份（不重复计入同一目标），按分数降序，第一个与单结果成员一致。</summary>
+    [TestMethod]
+    public async Task MultipleMatches_ReportEveryInstanceOnce()
+    {
+        var options = new TemplatePoseOptions(0, 0, 1, 1, MinimumScore, maximumMatches: 5);
+        var result = await Match(Scene((50, 50, 0), (150, 110, 0)), new PixelBounds(0, 0, Width, Height), options);
+        string summary = string.Join("; ", result.Matches.Select(m => FormattableString.Invariant($"({m.ReferenceX:F2},{m.ReferenceY:F2}) {m.Score:F4}")));
+        Assert.AreEqual(2, result.Count, summary);
+        Assert.IsTrue(result.Matches[0].Score >= result.Matches[1].Score, summary);
+        Assert.AreEqual(result.Matches[0].ReferenceX, result.ReferenceX, 1e-9); Assert.AreEqual(result.Matches[0].ReferenceY, result.ReferenceY, 1e-9);
+        var found = result.Matches.OrderBy(m => m.ReferenceX).ToArray();
+        Assert.AreEqual(50, found[0].ReferenceX, .5, summary); Assert.AreEqual(50, found[0].ReferenceY, .5, summary);
+        Assert.AreEqual(150, found[1].ReferenceX, .5, summary); Assert.AreEqual(110, found[1].ReferenceY, .5, summary);
+        for (int i = 0; i < result.Count; i++) Assert.AreEqual(i, result.Matches[i].Index);
+    }
+
+    /// <summary>默认只要一个匹配：两份图案时只报告一个。</summary>
+    [TestMethod]
+    public async Task DefaultOptions_ReportSingleMatch()
+    {
+        var result = await Match(Scene((50, 50, 0), (150, 110, 0)), new PixelBounds(0, 0, Width, Height), Fixed());
+        Assert.AreEqual(1, result.Count);
+        Assert.IsTrue(result.Found);
+    }
+
+    /// <summary>上限小于实际数量：只报告上限个。</summary>
+    [TestMethod]
+    public async Task MultipleMatches_RespectMaximum()
+    {
+        var options = new TemplatePoseOptions(0, 0, 1, 1, MinimumScore, maximumMatches: 2);
+        var result = await Match(Scene((40, 40, 0), (150, 40, 0), (95, 115, 0)), new PixelBounds(0, 0, Width, Height), options);
+        Assert.AreEqual(2, result.Count);
+    }
+
+    /// <summary>两份不同角度的图案（声明支持旋转的引擎）：各自报告自己的角度。</summary>
+    [TestMethod]
+    public async Task MultipleMatches_WithRotation()
+    {
+        if (!SupportsRotation) Assert.Inconclusive("引擎未声明支持旋转。");
+        var options = new TemplatePoseOptions(-5 * Math.PI / 180, 30 * Math.PI / 180, 1, 1, RotatedMinimumScore, 2000000000, maximumMatches: 4);
+        var result = await Match(Scene((50, 48, 0), (145, 105, 20)), new PixelBounds(0, 0, Width, Height), options);
+        string summary = string.Join("; ", result.Matches.Select(m => FormattableString.Invariant($"({m.ReferenceX:F2},{m.ReferenceY:F2}) {m.ReferenceAngleDegrees:F2}° {m.Score:F4}")));
+        Assert.AreEqual(2, result.Count, summary);
+        var found = result.Matches.OrderBy(m => m.ReferenceX).ToArray();
+        Assert.AreEqual(50, found[0].ReferenceX, 1, summary); Assert.AreEqual(48, found[0].ReferenceY, 1, summary);
+        Assert.AreEqual(0, found[0].ReferenceAngleDegrees, AngleTolerance, summary);
+        Assert.AreEqual(145, found[1].ReferenceX, 1, summary); Assert.AreEqual(105, found[1].ReferenceY, 1, summary);
+        Assert.AreEqual(20, found[1].ReferenceAngleDegrees, AngleTolerance, summary);
     }
 }

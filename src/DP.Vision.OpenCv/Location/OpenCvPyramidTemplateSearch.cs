@@ -83,7 +83,7 @@ internal sealed class OpenCvPyramidPlan
         {
             TemplateWidth = width, TemplateHeight = height, MinimumScale = options.MinimumScale, MaximumScale = options.MaximumScale,
             FixedAngle = options.MaximumAngleRadians - options.MinimumAngleRadians < 1e-12, FixedScale = options.MaximumScale - options.MinimumScale < 1e-12,
-            Candidates = options.MaximumCandidates, Coarse = kind == EOpenCvPyramidTemplateKind.Shape
+            Candidates = options.RequiredCandidates, Coarse = kind == EOpenCvPyramidTemplateKind.Shape
         };
         int levels = Math.Max(1, modelLevels);
         plan.SearchWidth = new int[levels]; plan.SearchHeight = new int[levels]; plan.AngleStep = new double[levels]; plan.ScaleStep = new double[levels];
@@ -228,6 +228,30 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
     /// <summary>最终层引擎特有的精化（形状最小二乘）；默认不变。</summary>
     protected virtual PyramidCandidate Polish(SearchState state, PyramidCandidate candidate, OpenCvPyramidPlan plan) => candidate;
 
+    /// <summary>
+    /// 第0层在连续位姿 (angle, scale) 上取 ±1 像素窗口，返回亚像素位置与亚像素峰高（与最终层精化同一口径）；位姿不可放置时为空。
+    /// </summary>
+    protected PyramidCandidate? SampleAt(SearchState state, OpenCvPyramidPlan plan, PyramidCandidate c, double angle, double scale)
+    {
+        const int r = 1, side = 3;
+        var pose = OpenCvPyramidPlan.Bounds(plan, 0, angle, scale, c.Lo, c.Hi);
+        int u0 = (int)Math.Round(c.X - pose.Width / 2d), v0 = (int)Math.Round(c.Y - pose.Height / 2d);
+        var map = Window(state, 0, pose, u0, v0, r);
+        float m = float.NegativeInfinity; int mi = -1;
+        for (int q = 0; q < map.Length; q++) if (!float.IsNaN(map[q]) && map[q] > m) { m = map[q]; mi = q; }
+        if (mi < 0) return null;
+        int mx = mi % side, my = mi / side;
+        float At(int x, int y) => x < 0 || y < 0 || x >= side || y >= side ? float.NaN : map[y * side + x];
+        double peak = m + Rise(At(mx - 1, my), m, At(mx + 1, my)) + Rise(At(mx, my - 1), m, At(mx, my + 1));
+        double dx = Vertex(At(mx - 1, my), m, At(mx + 1, my)), dy = Vertex(At(mx, my - 1), m, At(mx, my + 1));
+        int bu = u0 - r + mx, bv = v0 - r + my;
+        return new PyramidCandidate
+        {
+            X = bu + pose.Width / 2d + dx, Y = bv + pose.Height / 2d + dy, Angle = angle, Scale = scale, Lo = c.Lo, Hi = c.Hi,
+            Score = (float)Math.Min(1, peak), U = bu, V = bv, Width = pose.Width, Height = pose.Height
+        };
+    }
+
     public TemplatePoseResult Match(ImageFrame frame, PixelBounds searchBounds, TemplatePoseOptions options, RegionGeometry? region = null, CancellationToken token = default)
     {
         VisionImage.RequireGray8(frame.Image, "模板匹配");
@@ -247,17 +271,21 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             for (int l = 1; l <= plan.Top; l++) { pyramid[l] = new Mat(); Cv2.PyrDown(pyramid[l - 1], pyramid[l]); }
             using var state = Begin(pyramid, plan, token);
             var finals = Search(state, plan, options, token);
-            float best = 0; PyramidCandidate? chosen = null;
+            // 按分数从高到低逐个检查模板是否完整落在搜索区域内；最佳分数取第一个合格候选（达标与否都报告）。
+            // 多匹配：合格且达标的候选交给共用的选择规则（重叠、个数），与其它引擎语义一致。
+            float best = 0; bool first = true;
+            var accepted = new List<(TemplatePoseTransform, double)>();
             foreach (var candidate in finals.OrderByDescending(c => c.Score))
             {
                 token.ThrowIfCancellationRequested();
                 if (window != null && window.HasOutside && !Inside(window, candidate)) continue;
-                best = candidate.Score; chosen = candidate; break;
+                if (first) { best = candidate.Score; first = false; }
+                if (candidate.Score < options.MinimumScore) break;
+                accepted.Add((new TemplatePoseTransform(Model.Width, Model.Height, new PointD(bounds.X + candidate.X, bounds.Y + candidate.Y),
+                    Math.Atan2(Math.Sin(candidate.Angle), Math.Cos(candidate.Angle)), candidate.Scale), Math.Max(0, Math.Min(1, candidate.Score))));
+                if (options.MaximumMatches == 1) break;
             }
-            TemplatePoseTransform? transform = null;
-            if (chosen is { } c && c.Score >= options.MinimumScore)
-                transform = new TemplatePoseTransform(Model.Width, Model.Height, new PointD(bounds.X + c.X, bounds.Y + c.Y), Math.Atan2(Math.Sin(c.Angle), Math.Cos(c.Angle)), c.Scale);
-            return new TemplatePoseResult(frame.FrameId, ModelIdentity, Math.Max(0, Math.Min(1, best)), transform, _reference, Contours);
+            return TemplatePoseResult.Create(frame.FrameId, ModelIdentity, Math.Max(0, Math.Min(1, best)), TemplatePoseSelection.Select(accepted, options), _reference, Contours);
         }
         finally { foreach (var m in pyramid) m?.Dispose(); gray?.Dispose(); }
     }
@@ -280,7 +308,7 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             ScanTop(state, i, pose, threshold, map, token);
             int mw = plan.SearchWidth[top] - pose.Width + 1, mh = plan.SearchHeight[top] - pose.Height + 1;
             var list = new List<PyramidCandidate>();
-            foreach (var (u, v, score) in Peaks(map, mw, mh, threshold, Math.Min(4, k), peakRadius))
+            foreach (var (u, v, score) in Peaks(map, mw, mh, threshold, Math.Min(Math.Max(4, options.MaximumMatches), k), peakRadius))
                 list.Add(new PyramidCandidate { X = u + pose.Width / 2d, Y = v + pose.Height / 2d, Angle = pose.Angle, Scale = pose.Scale, Lo = pose.Lo, Hi = pose.Hi, Score = score });
             found[i] = list;
             return map;
@@ -299,7 +327,8 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         var candidates = plan.Coarse ? Suppress(peaks, peakRadius, k)
             : Suppress(peaks, peakRadius, k, 2 * plan.AngleStep[top], 2 * plan.ScaleStep[top]);
         // 顶层分数只用于排序：明显弱于最佳（低于其75%）的候选几乎不可能在精化后反超，丢弃以免逐个精化；多个相同目标分数相近，不受影响。
-        if (candidates.Count > 1) { float cut = .75f * candidates[0].Score; candidates = candidates.Where(c => c.Score >= cut).ToList(); }
+        // 多匹配时各目标分数可能相差较大，只用层阈值筛选，不按最佳的75%截断。
+        if (candidates.Count > 1 && options.MaximumMatches == 1) { float cut = .75f * candidates[0].Score; candidates = candidates.Where(c => c.Score >= cut).ToList(); }
         if (candidates.Count == 0) return candidates;
         // 逐层精化；只有一层时在第0层做一次±1步长、±1像素的局部精化以得到亚像素邻域。
         for (int l = top == 0 ? 0 : top - 1; l >= 0; l--)
@@ -339,7 +368,7 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
     /// 本层局部精化：先在原尺度下扫描±上层半个取样间距，再在最佳角度下扫描尺度（可分离搜索，组合数为两轴之和而非乘积），
     /// 每个组合在预测位置±r窗口内取最大；最终层用角度、尺度剖面和位置邻域做抛物线亚像素。
     /// </summary>
-    private PyramidCandidate? Refine(SearchState state, OpenCvPyramidPlan plan, int level, PyramidCandidate c, int factor, int r, double rangeA, double rangeS, bool final)
+    private PyramidCandidate? Refine(SearchState state, OpenCvPyramidPlan plan, int level, PyramidCandidate c, int factor, int r, double rangeA, double rangeS, bool final, int recenter = 0)
     {
         var angles = Local(c.Angle, rangeA, plan.Spacing(true, level), c.Lo, c.Hi, plan.FixedAngle);
         var scales = Local(c.Scale, rangeS, plan.Spacing(false, level), plan.MinimumScale, plan.MaximumScale, plan.FixedScale);
@@ -383,12 +412,24 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
             if (bi > 0 && bi < angles.Length - 1) angle += Vertex((float)Evaluate(bi - 1, bj).Peak, (float)best.Peak, (float)Evaluate(bi + 1, bj).Peak) * (angles[bi + 1] - angles[bi - 1]) / 2;
             if (bj > 0 && bj < scales.Length - 1) scale += Vertex((float)Evaluate(bi, bj - 1).Peak, (float)best.Peak, (float)Evaluate(bi, bj + 1).Peak) * (scales[bj + 1] - scales[bj - 1]) / 2;
         }
-        return new PyramidCandidate
+        var result = new PyramidCandidate
         {
             X = bu + best.Pose.Width / 2d + dx, Y = bv + best.Pose.Height / 2d + dy, Angle = angle, Scale = scale, Lo = c.Lo, Hi = c.Hi, Score = final ? (float)Math.Min(1, best.Peak) : best.Score,
             U = bu, V = bv, Width = best.Pose.Width, Height = best.Pose.Height
         };
+        // 最终层最佳值落在局部窗口边缘（且不是搜索区间端点）说明真峰在窗口外：上层候选偏了一个以上的取样间距，
+        // 此时没有抛物线顶点可用，结果会停在窗口边缘（NCC 相关峰较平时常见，误差约一个步长）。以当前最佳为中心再精化，最多两次。
+        if (final && recenter < 2 && (Edge(angles, bi, plan.Spacing(true, level), c.Lo, c.Hi) || Edge(scales, bj, plan.Spacing(false, level), plan.MinimumScale, plan.MaximumScale)))
+        {
+            var again = Refine(state, plan, level, result, 1, r, rangeA, rangeS, true, recenter + 1);
+            if (again is { } better && better.Score >= result.Score) return better;
+        }
+        return result;
     }
+
+    // 局部窗口里的最佳下标在边缘、外侧还有可取的值。
+    private static bool Edge(double[] values, int index, double step, double lo, double hi) => values.Length > 1
+        && (index == 0 && values[0] - step >= lo - 1e-12 || index == values.Length - 1 && values[index] + step <= hi + 1e-12);
 
     /// <summary>以center为中心、±range内按step取样，限制在[lo,hi]区间内。</summary>
     private static double[] Local(double center, double range, double step, double lo, double hi, bool fixedValue)

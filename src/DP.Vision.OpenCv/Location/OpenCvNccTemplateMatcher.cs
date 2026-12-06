@@ -231,6 +231,30 @@ internal sealed class OpenCvNccTemplateMatcher : OpenCvPyramidMatcherBase
 
     private void ClearTop() { foreach (var m in _topTemplates.Values) m.Tilde.Dispose(); _topTemplates.Clear(); _topBytes = 0; }
 
+    /// <summary>
+    /// NCC 没有形状引擎那样的最小二乘精化：最终层的角度抛物线跨一个完整步长，而 NCC 相关峰随角度近似三角形（不是抛物线），
+    /// 顶点会偏向较高的一侧，约半个步长。这里在顶点两侧 ±步长/2、再 ±步长/4 处重取样，各做一次三点抛物线，
+    /// 每次只增加两个位姿的 3×3 窗口计算，误差降到约 0.1 个步长。只在分数不降时采用。
+    /// </summary>
+    protected override PyramidCandidate Polish(SearchState state, PyramidCandidate candidate, OpenCvPyramidPlan plan)
+    {
+        if (plan.FixedAngle) return candidate;
+        double h = plan.Spacing(true, 0) / 2;
+        var best = candidate;
+        for (int round = 0; round < 2; round++, h /= 2)
+        {
+            if (best.Angle - h < best.Lo - 1e-12 || best.Angle + h > best.Hi + 1e-12) break;
+            var center = SampleAt(state, plan, best, best.Angle, best.Scale);
+            var left = SampleAt(state, plan, best, best.Angle - h, best.Scale);
+            var right = SampleAt(state, plan, best, best.Angle + h, best.Scale);
+            if (center is not { } c || left is not { } l || right is not { } r) break;
+            double angle = best.Angle + Vertex(l.Score, c.Score, r.Score) * h;
+            if (SampleAt(state, plan, best, angle, best.Scale) is { } moved && moved.Score >= Math.Max(c.Score, best.Score) - 1e-6) best = moved;
+            else if (c.Score > best.Score) best = c;
+        }
+        return best;
+    }
+
     public override void Dispose()
     {
         lock (_gate) ClearTop();

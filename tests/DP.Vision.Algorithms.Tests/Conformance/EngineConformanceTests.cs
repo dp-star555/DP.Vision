@@ -91,6 +91,10 @@ public sealed class OpenCvTemplatePoseModelConformanceTests : TemplateMatcherCon
     protected override IVisionTemplatePreviewFactory CreateFactory() => new OpenCvTemplateModelFactory(true);
     /// <summary>平方差分数在均匀背景上也偏高，取更严的阈值。</summary>
     protected override double MinimumScore => .95;
+    /// <summary>平方差在背景和半重叠位置上也能到 0.83~0.86，放宽会把偏移位姿当成目标。</summary>
+    protected override double RotatedMinimumScore => .95;
+    /// <summary>逐采样位姿、整像素位置、无亚像素/亚步长细化：整像素位置的半像素误差可让相邻采样角得分更高，角度精度为 ±1 个采样步长。</summary>
+    protected override double AngleTolerance => 1.01;
     /// <inheritdoc/>
     protected override bool SupportsRotation => true;
 }

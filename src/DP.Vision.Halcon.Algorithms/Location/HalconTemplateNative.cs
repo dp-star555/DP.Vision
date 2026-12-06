@@ -270,23 +270,32 @@ internal sealed class HalconPreparedTemplateMatcher : IHalconPreparedTemplateMat
         using var image = HalconTemplateNative.Image(HalconTemplateNative.GrayBytes(frame.Image, crop, token), crop.Width, crop.Height);
         using var nativeRegion = HalconTemplateNative.Region(allowed.Runs.Select(r => new RegionRun(r.Row - crop.Y, r.Start - crop.X, r.EndExclusive - crop.X)));
         using var domain = image.ReduceDomain(nativeRegion);
-        TemplatePoseTransform? best = null; double score = 0; long validationWork = 0;
+        var accepted = new List<(TemplatePoseTransform Transform, double Score)>(); long validationWork = 0;
         // HALCON在每层都用MinScore筛候选；高层图像粗，搜索门槛放低保留候选，最终仍按用户的最小分数判定。
         double searchScore = Math.Min(options.MinimumScore, .5);
+        // 与OpenCV实现的关键差异（多目标）：
+        // 1. HALCON原生在完整角度/尺度范围内做金字塔跟踪并返回按分数排序的多个实例，不需要像OpenCV那样逐个采样位姿；
+        //    NumMatches 取 RequiredCandidates（≥MaximumMatches），多出的候选用于补位被下面“整体落在区域内”检查淘汰的实例。
+        // 2. 单目标时原生 MaxOverlap=1（不抑制），保证最佳实例被区域检查淘汰后次优重叠实例仍能补位；
+        //    多目标时原生 MaxOverlap 先用 MaximumOverlap 做粗抑制（HALCON按模型最小外接矩形计算重叠），
+        //    避免同一目标的多个相邻位姿占满 NumMatches 名额。
+        // 3. 最终的分数门槛、跨角度区间合并、重叠抑制和数量截断统一交给 TemplatePoseSelection，
+        //    与OpenCV使用同一条规则（旋转矩形交集 / 较小面积），保证两个引擎输出语义一致。
+        double nativeOverlap = options.MaximumMatches == 1 ? 1 : options.MaximumOverlap;
         foreach (var interval in options.AngleIntervals())
         {
             token.ThrowIfCancellationRequested();
             HTuple rows, columns, angles, scores; HTuple? scales = null;
-            // 结果按分数从高到低返回，只取前 MaximumCandidates 个用于检查模板是否完整落在搜索区域内。
             if (_shape != null) domain.FindScaledShapeModel(_shape, -interval.Maximum, interval.Maximum - interval.Minimum,
-                options.MinimumScale, options.MaximumScale, searchScore, options.MaximumCandidates, 1, _settings.SubPixel, _searchLevels, .9,
+                options.MinimumScale, options.MaximumScale, searchScore, options.RequiredCandidates, nativeOverlap, _settings.SubPixel, _searchLevels, .9,
                 out rows, out columns, out angles, out scales, out scores);
-            else domain.FindNccModel(_ncc!, -interval.Maximum, interval.Maximum - interval.Minimum, searchScore, options.MaximumCandidates, 1, "true", _searchLevels,
+            else domain.FindNccModel(_ncc!, -interval.Maximum, interval.Maximum - interval.Minimum, searchScore, options.RequiredCandidates, nativeOverlap, "true", _searchLevels,
                 out rows, out columns, out angles, out scores);
             using (rows) using (columns) using (angles) using (scales) using (scores)
             {
                 token.ThrowIfCancellationRequested();
-                for (int i = 0; i < scores.Length; i++)
+                int fitted = 0;
+                for (int i = 0; i < scores.Length && fitted < options.MaximumMatches; i++)
                 {
                     // 返回的Row/Column是HALCON仿射矩阵平移量。先按affine_trans_pixel转换原点，
                     // 再进入共同像素边界坐标；旋转/尺度下不能直接给Row/Column加0.5。
@@ -295,12 +304,15 @@ internal sealed class HalconPreparedTemplateMatcher : IHalconPreparedTemplateMat
                     var pose = new TemplatePoseTransform(_definition.Width, _definition.Height,
                         new PointD(crop.X + columns[i].D + .5 * actualScale * (c - s), crop.Y + rows[i].D + .5 * actualScale * (s + c)), actualAngle, actualScale);
                     double value = Math.Max(0, Math.Min(1, scores[i].D));
-                    if (value < options.MinimumScore || value < score || !FitsMask(pose, fit, options.MaximumWork, ref validationWork, token)) continue;
-                    best = pose; score = value;
+                    // 结果已按分数降序：低于门槛后都不会达标。
+                    if (value < options.MinimumScore) break;
+                    if (!FitsMask(pose, fit, options.MaximumWork, ref validationWork, token)) continue;
+                    accepted.Add((pose, value)); fitted++;
                 }
             }
         }
-        return new TemplatePoseResult(frame.FrameId, ModelIdentity, score, best, _reference, _contours);
+        var matches = TemplatePoseSelection.Select(accepted, options);
+        return TemplatePoseResult.Create(frame.FrameId, ModelIdentity, matches.Count > 0 ? matches[0].Score : 0, matches, _reference, _contours);
     }
     /// <summary>候选验证用的允许区域：纯矩形时只比较角点，否则在外接框内建一次位图供所有候选查表。</summary>
     private sealed class FitArea

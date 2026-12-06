@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using DP.Vision.Algorithms;
 using OpenCvSharp;
@@ -37,7 +38,7 @@ public sealed class OpenCvTemplatePoseLocator : ITemplatePoseLocator
         using var search = new Mat(image, new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
         using var fullMask = new Mat(info.Height, info.Width, MatType.CV_8UC1, Scalar.All(255));
         using var window = RegionWindow.Create(regionMask, frame, bounds, token);
-        double best = -1; TemplatePoseTransform? transform = null;
+        double best = -1; var accepted = new List<(TemplatePoseTransform Transform, double Score)>();
         foreach (double angle in angles) foreach (double scale in scales)
         {
             token.ThrowIfCancellationRequested();
@@ -52,18 +53,12 @@ public sealed class OpenCvTemplatePoseLocator : ITemplatePoseLocator
             Cv2.WarpAffine(fullMask, mask, matrix, size, InterpolationFlags.Nearest, BorderTypes.Constant, Scalar.All(0));
             int area = Cv2.CountNonZero(mask); if (area == 0) continue;
             using var scores = new Mat(); Cv2.MatchTemplate(search, warped, scores, TemplateMatchModes.SqDiff, mask);
-            if (!RegionMatchMinimum.Find(scores, window, size.Width, size.Height, mask, token, out double minimum, out Point location)) continue;
-            if (double.IsNaN(minimum) || double.IsInfinity(minimum)) throw new InvalidOperationException("Non-finite pose score.");
-            double score = Math.Max(0, Math.Min(1, 1 - minimum / (65025d * area)));
-            if (score > best)
-            {
-                best = score;
-                transform = new TemplatePoseTransform(info.Width, info.Height,
-                    new PointD(bounds.X + location.X + size.Width / 2d, bounds.Y + location.Y + size.Height / 2d), angle, scale);
-            }
+            best = Math.Max(best, RegionMatchMinimum.Collect(scores, window, size, mask, area, options,
+                location => new TemplatePoseTransform(info.Width, info.Height,
+                    new PointD(bounds.X + location.X + size.Width / 2d, bounds.Y + location.Y + size.Height / 2d), angle, scale), accepted, token));
         }
         token.ThrowIfCancellationRequested();
-        return new TemplatePoseResult(frame.FrameId, template.FrameId, Math.Max(0, best), best >= options.MinimumScore ? transform : null, reference);
+        return TemplatePoseResult.Create(frame.FrameId, template.FrameId, Math.Max(0, best), TemplatePoseSelection.Select(accepted, options), reference);
     }
 
     private static Size RotatedSize(int width, int height, double angle, double scale) => new Size(

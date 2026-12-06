@@ -232,7 +232,7 @@ internal sealed class OpenCvPreparedTemplateMatcher : IPreparedVisionTemplateMat
         if (blurred != null) Cv2.GaussianBlur(borrowed, blurred, new Size(_settings.Kernel, _settings.Kernel), 0);
         var gray = blurred ?? borrowed;
         using var search = new Mat(gray, new Rect(searchBounds.X, searchBounds.Y, searchBounds.Width, searchBounds.Height));
-        double best = -1; TemplatePoseTransform? transform = null;
+        double best = -1; var accepted = new List<(TemplatePoseTransform Transform, double Score)>();
         foreach (double angle in angles) foreach (double scale in scales)
         {
             token.ThrowIfCancellationRequested(); var size = SizeFor(angle, scale);
@@ -252,14 +252,13 @@ internal sealed class OpenCvPreparedTemplateMatcher : IPreparedVisionTemplateMat
             }
             int area = Cv2.CountNonZero(candidate.Mask); if (area == 0) continue;
             using var scores = new Mat(); Cv2.MatchTemplate(search, candidate.Image, scores, TemplateMatchModes.SqDiff, candidate.Mask);
-            if (!RegionMatchMinimum.Find(scores, window, size.Width, size.Height, candidate.Mask, token, out var minimum, out var location)) continue;
-            if (double.IsNaN(minimum) || double.IsInfinity(minimum)) throw new InvalidOperationException("模板匹配分数非有限值。");
-            double score = Math.Max(0, Math.Min(1, 1 - minimum / (65025d * area)));
-            if (score > best) { best = score; transform = new TemplatePoseTransform(_gray.Cols, _gray.Rows,
-                new PointD(searchBounds.X + location.X + size.Width / 2d, searchBounds.Y + location.Y + size.Height / 2d), angle, scale); }
+            var origin = searchBounds; var at = size;
+            best = Math.Max(best, RegionMatchMinimum.Collect(scores, window, size, candidate.Mask, area, options,
+                location => new TemplatePoseTransform(_gray.Cols, _gray.Rows,
+                    new PointD(origin.X + location.X + at.Width / 2d, origin.Y + location.Y + at.Height / 2d), angle, scale), accepted, token));
         }
         token.ThrowIfCancellationRequested();
-        return new TemplatePoseResult(frame.FrameId, ModelIdentity, Math.Max(0, best), best >= options.MinimumScore ? transform : null, _reference, _contours);
+        return TemplatePoseResult.Create(frame.FrameId, ModelIdentity, Math.Max(0, best), TemplatePoseSelection.Select(accepted, options), _reference, _contours);
     }
     private Size SizeFor(double angle, double scale) => new Size(
         Math.Max(1, (int)Math.Ceiling(scale * (Math.Abs(Math.Cos(angle)) * _gray.Cols + Math.Abs(Math.Sin(angle)) * _gray.Rows) - 1e-10)),
