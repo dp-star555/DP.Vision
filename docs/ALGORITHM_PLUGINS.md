@@ -59,7 +59,7 @@ services.Add<IWorkflowRunResourceOwner>(frameScope);
 
 节点、采集和算法加载器必须使用同一个 session。算法登记只贡献描述与工厂；不会加载模型。检查算法 `Diagnostics`、Workflow `DiscoveryFailures` 和采集 `Failures`，不要把部署失败藏成“未安装”。示例程序用 Trace 报告启动诊断。Workflow 原有 Manifest 的依赖、重复包和非法分组错误仍按原先规则抛出；直接 Runtime 扫描及算法扫描按 DLL 保留失败并继续发现其他入口。
 
-示例程序在构建后将 OpenCV、PP-OCR 包及其依赖投放到 plugins（ZXing 引擎已删除，读码改由 `opencv.qr-code` / `halcon.code` 提供）。这些引擎启用 CopyLocalLockFileAssemblies，把第三方托管及原生依赖带入包；宿主对引擎的项目引用只负责构建，不参与编译或根目录部署。模型按配方选择，示例不自动下载模型。
+示例程序在构建后将 OpenCV、PP-OCR 包及其依赖投放到 plugins（ZXing 引擎已删除，读码改由 `opencv.qr-code`（QR）/ `opencv.barcode`（一维码）/ `halcon.code` 提供）。这些引擎启用 CopyLocalLockFileAssemblies，把第三方托管及原生依赖带入包；宿主对引擎的项目引用只负责构建，不参与编译或根目录部署。模型按配方选择，示例不自动下载模型。
 
 ## 实现选择与运行流程
 
@@ -117,7 +117,7 @@ WinForms/WPF 示例都提供“插件与算法”页：显示实现、引擎、�
 
 机器目录相对于此配置文件解析；默认是宿主旁的 VisionResources。配方中的 `resource:Models/recognition.onnx` 解析到机器目录内部，拒绝 `..` 越界。普通相对模型路径依赖当前已保存配方的目录；未保存时明确报错。原配方引用不会被重写成绝对路径。宿主通过 `VisionAlgorithmResourceContext` 传给运行时与检查器，不用当前工作目录猜测资源。保留无上下文的旧运行时入口时，相对路径继续遵循旧调用方的行为；新宿主应始终提供上下文。
 
-新增独立节点：`DP.WorkFlow.Nodes.Vision.Barcode` 登记 `Vision.ReadBarcode`，默认 `opencv.qr-code`（其它码制选 `halcon.code`）；范围含 ROI、掩码或定位时要求 masked 特征。完整排除区域返回 not_decoded，禁止回退整图；多码保留 ambiguous，不直接生成产品 NG。`DP.WorkFlow.Nodes.Vision.Ocr` 登记 `Vision.RecognizeTextLine`，默认 ppocr.recognize + opencv.text-preprocess 依赖，必须由配方提供模型。OCR 仅处理水平单行轴对齐矩形，拒绝面积掩码/定位，不承诺文字检测、旋转矫正或外观检查。
+新增独立节点：`DP.WorkFlow.Nodes.Vision.Barcode` 登记 `Vision.ReadBarcode`，默认 `opencv.qr-code`（一维码选 `opencv.barcode`，DataMatrix/PDF417 选 `halcon.code`）；范围含 ROI、掩码或定位时要求 masked 特征。完整排除区域返回 not_decoded，禁止回退整图；多码保留 ambiguous，不直接生成产品 NG。`DP.WorkFlow.Nodes.Vision.Ocr` 登记 `Vision.RecognizeTextLine`，默认 ppocr.recognize + opencv.text-preprocess 依赖，必须由配方提供模型。OCR 仅处理水平单行轴对齐矩形，拒绝面积掩码/定位，不承诺文字检测、旋转矫正或外观检查。
 
 两个节点包均只引用中立契约和已有 Nodes.Vision 桥接，无引擎工程引用；示例的节点包/引擎包引用均是 build-only。外部节点通过 `IWorkflowVisionFrameFact` 提供同帧结果说明，通过公开 `WorkflowVisionFrameScope.Stage` 参与正常输出提交和预览回撤，无需宿主列举插件结果类型。
 
