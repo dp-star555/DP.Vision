@@ -12,7 +12,7 @@
 | 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
-| 标定 | `calibration.points` N点标定 |
+| 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
 | 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
 | 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
 
@@ -79,6 +79,16 @@
 - OpenCV：上下限按实例缓存成 Mat，每帧两次 compare，16MP 约 13 ms。HALCON（`halcon.variation-compare`）：不用 compare_variation_model（内部实数上下限、训练方式不同），用同一份整数上下限加 dyn_threshold(偏差 1)；原来的 `halcon.variation` 异常模型资产保留。
 - 训练 5×16MP 约 0.6 s，金样约 0.5 s，准备上下限约 0.2 s（都是一次性的，节点按文件缓存）。
 - 一致性测试：`tests/Conformance/VariationInspectorConformance.cs`；规则测试：`Surfaces/VariationModelTests.cs`。
+
+## 相机标定与去畸变
+
+`Calibration/CameraModel.cs`、`Calibration/CameraCalibration.cs`。先去畸变，再用 N 点标定做像素→毫米/机械坐标，测量才是线性的。
+
+- `CameraIntrinsics`：Brown–Conrady 针孔模型（fx, fy, cx, cy, k1, k2, p1, p2, k3），像素边界坐标，方向“理想点 → 畸变点”（与 OpenCV 相同）。`UndistortMap` 是与引擎无关的去畸变几何定义；`CameraIntrinsicsText` 以 11 个数的文本保存。
+- `IImageUndistorter`（`image.undistort`）：输出相机为 `Rectified(scale)`（同主点，焦距 × scale）。OpenCV 用 initUndistortRectifyMap（CV_16SC2 定点表，按参数缓存）+ remap，16MP 首次 141 ms、之后每帧约 34 ms。HALCON 的多项式模型方向相反，不能直接用 gen_radial_distortion_map，改用契约映射生成相对向量场 + unwarp_image_vector_field，几何与 OpenCV 一致。
+- `ICalibrationTargetDetector`（`calibration.target-detect`）：棋盘格（内角点）与对称圆点阵（浅底深圆）。点序由 `CalibrationGrid.Canonicalize` 统一（0 号点在左上，方阵右手），只给无序候选的引擎用 `CalibrationGrid.Order` 排点阵（透视、畸变、杂点下按外推生长）。OpenCV：findChessboardCornersSB + cornerSubPix 精化 / findCirclesGrid，大于约 1.2MP 先在缩小图上找（5MP 棋盘格 1.1 s → 0.13 s）。HALCON：find_calib_object 只认 HALCON 专用板，所以用 saddle_points_sub_pix（棋盘格）或阈值 + 灰度加权质心（圆点）给候选，再走契约排序。
+- `ICameraCalibrator`（`calibration.camera`）：≥3 个倾斜视图，`ECameraDistortion` 选择估计的畸变项（None / Radial / RadialTangential / Full）。结果 `CameraCalibration` 含内参、每视图位姿、重投影误差（由契约统一重算）。OpenCV：calibrateCamera，未选项用 Fix/Zero 标志。HALCON：calibrate_cameras，标定物以点元组传入，初值由单应正交约束估焦距；其多项式模型经 project_3d_point 采样后线性拟合成契约系数，残差如实反映换算精度。
+- 一致性测试：`tests/Conformance/ImageUndistortConformance.cs`、`CameraCalibrationConformance.cs`（合成渲染，点误差 ≤ 0.2 像素，标定焦距 < 0.5%）；规则测试：`Calibration/CameraModelTests.cs`。
 
 ## 缺陷结果与分级判定
 

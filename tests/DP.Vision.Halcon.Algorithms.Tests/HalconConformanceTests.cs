@@ -161,3 +161,19 @@ public sealed class HalconImageUndistortConformanceTests : ImageUndistortConform
     /// <inheritdoc/>
     protected override IImageUndistorter Create() => HalconConformance.Engine<IImageUndistorter>(() => new HalconImageUndistorter());
 }
+
+/// <summary>HALCON 标定板检测一致性。</summary>
+[TestClass]
+public sealed class HalconCalibrationTargetConformanceTests : CalibrationTargetConformance
+{
+    /// <inheritdoc/>
+    protected override ICalibrationTargetDetector Create() => HalconConformance.Engine<ICalibrationTargetDetector>(() => new HalconCalibrationTargetDetector());
+}
+
+/// <summary>HALCON 相机标定一致性。</summary>
+[TestClass]
+public sealed class HalconCameraCalibrationConformanceTests : CameraCalibrationConformance
+{
+    /// <inheritdoc/>
+    protected override ICameraCalibrator Create() => HalconConformance.Engine<ICameraCalibrator>(() => new HalconCameraCalibrator());
+}

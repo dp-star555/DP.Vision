@@ -44,7 +44,8 @@ public sealed class OpenCvImageUndistorter : IImageUndistorter
         using var distortion = new Mat(1, 5, MatType.CV_64FC1);
         distortion.Set(0, 0, camera.K1); distortion.Set(0, 1, camera.K2); distortion.Set(0, 2, camera.P1); distortion.Set(0, 3, camera.P2); distortion.Set(0, 4, camera.K3);
         var map1 = new Mat(); var map2 = new Mat();
-        Cv2.InitUndistortRectifyMap(k, distortion, new Mat(), newK, new Size(camera.Width, camera.Height), MatType.CV_16SC2, map1, map2);
+        using var identity = new Mat();
+        Cv2.InitUndistortRectifyMap(k, distortion, identity, newK, new Size(camera.Width, camera.Height), MatType.CV_16SC2, map1, map2);
         _maps.AddFirst((key, map1, map2));
         while (_maps.Count > 4) { var last = _maps.Last!.Value; last.Map1.Dispose(); last.Map2.Dispose(); _maps.RemoveLast(); }
         return (map1, map2);
