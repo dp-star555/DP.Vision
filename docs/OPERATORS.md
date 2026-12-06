@@ -8,7 +8,7 @@
 
 | 域 | 能力（持久化 Id 与名称） |
 |---|---|
-| 图像 | `image.preprocess` 图像预处理；`image.read` 图像文件读取 |
+| 图像 | `image.arithmetic` 图像运算；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
 | 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
@@ -48,6 +48,17 @@
 
 这些算子已接入Workflow节点与双宿主（Workflow 2026-10-06起不再提供基于`IEdgeMeasurer`的边缘线圆测量节点和基于`ITemplateLocator`的平移定位节点，接口仍保留在算法库）。节点参数用到的枚举在取值上标注 `[Description]` 中文标签，供属性面板显示。用法和准确边界见[算子说明](../../DP.WorkFlow/docs/nodes/vision-operators.md)。相机实机工作延期，不以合成边缘测试冒充现场精度验收。
 - 分析使用8位输入，越界/Gray16明确拒绝；测量和模板定位只接受声明的矩形范围，不自动取任意ROI外接框或降位深。
+
+## 几何变换与图像运算
+
+`Preprocessing/ImageTransform.cs`，只接受 Gray8，输出新图像（调用方拥有）。
+
+- `IImageTransformer.Affine`：`ImageAffineTransform` 是**输出→输入**映射，用像素边界坐标（像素 (c,r) 的中心是 (c+.5, r+.5)），与所有引擎的像素中心约定无关；`Upright(中心, 方向, 输出宽高, 每输出像素对应的原图像素)` 把以中心、方向给出的一块转正，方向顺时针为正，可直接用模板定位的参考点和方向。双线性/最近邻，采样点落在图外时填充指定灰度。
+- `IImageTransformer.PolarUnwrap`：圆环展开，列为角度（从起始角顺时针）、行为半径（内→外），第 c 列取角 start + extent·(c+.5)/W，第 r 行取半径 r0 + (r1−r0)·(r+.5)/H。
+- `IImageArithmetic.Combine`：相加、相减、差的绝对值、相乘、取小、取大；结果 = saturate(round(运算值·比例 + 偏置))，允许 ±1 的舍入差。
+- OpenCV（`OpenCvImageTransformer`/`OpenCvImageArithmetic`）：WarpAffine 用 WarpInverseMap 直接吃逆映射，平移项换算到像素中心约定；极坐标用 Remap，映射表按参数缓存（最多 4 组），产线重复同一参数时不重算；运算只在比例/偏置非恒等时多做一次 ConvertTo，相乘经 32F。双线性按 1/32 像素量化插值权重。
+- HALCON（`HalconImageTransformer`/`HalconImageArithmetic`）：affine_trans_image_size 用中心坐标的输入→输出矩阵，实现里换算并求逆；HALCON 把映射到图外的像素留为未定义域，实现按契约把未定义区域涂成边界灰度。极坐标用 polar_trans_image_ext，HALCON 的角度逆时针、首末列取在端点上，实现换算成契约的顺时针、列中心取样。运算用 add/sub/mult/abs_diff/min/max_image，带偏置的差绝对值走实数路径以保证舍入一致。
+- 一致性测试：`tests/Conformance/ImageTransformConformance.cs`（恒等精确、整数平移精确、转正方向、极坐标与参考实现一致、运算公式）。
 
 ## 缺陷结果与分级判定
 

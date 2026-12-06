@@ -29,6 +29,10 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             features: new[] { "masked", "linear", "qr", "data-matrix", "pdf417" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImagePreprocessor.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IImagePreprocessor>.Stateless(() => new HalconImagePreprocessor(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImageTransformer.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageTransformer>.Stateless(() => new HalconImageTransformer(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImageArithmetic.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageArithmetic>.Stateless(() => new HalconImageArithmetic(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconRegionProcessor.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IRegionProcessor>.Stateless(() => new HalconRegionProcessor(), HalconPixels.CheckEnvironment), features: new[] { "masked" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconBlobAnalyzer.ImplementationId, "HALCON", "1",
