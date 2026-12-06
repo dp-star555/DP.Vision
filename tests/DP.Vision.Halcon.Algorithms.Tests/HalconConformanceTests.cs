@@ -113,3 +113,35 @@ public sealed class HalconShapeTemplateConformanceTests : TemplateMatcherConform
     /// <inheritdoc/>
     protected override bool SupportsRotation => true;
 }
+
+/// <summary>HALCON 灰度直方图一致性。</summary>
+[TestClass]
+public sealed class HalconImageHistogramConformanceTests : ImageHistogramConformance
+{
+    /// <inheritdoc/>
+    protected override IImageHistogramProvider Create() => HalconConformance.Engine<IImageHistogramProvider>(() => new HalconImageHistogram());
+}
+
+/// <summary>HALCON 动态阈值一致性。</summary>
+[TestClass]
+public sealed class HalconDynamicThresholdConformanceTests : DynamicThresholdConformance
+{
+    /// <inheritdoc/>
+    protected override IRegionDynamicThreshold Create() => HalconConformance.Engine<IRegionDynamicThreshold>(() => new HalconDynamicThreshold());
+}
+
+/// <summary>HALCON 平场校正一致性。</summary>
+[TestClass]
+public sealed class HalconFlatFieldConformanceTests : FlatFieldConformance
+{
+    /// <inheritdoc/>
+    protected override IFlatFieldCorrector Create() => HalconConformance.Engine<IFlatFieldCorrector>(() => new HalconFlatFieldCorrector());
+}
+
+/// <summary>HALCON 频带滤波一致性。</summary>
+[TestClass]
+public sealed class HalconBandPassConformanceTests : BandPassConformance
+{
+    /// <inheritdoc/>
+    protected override IImageBandPassFilter Create() => HalconConformance.Engine<IImageBandPassFilter>(() => new HalconBandPassFilter());
+}

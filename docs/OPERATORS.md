@@ -8,8 +8,8 @@
 
 | 域 | 能力（持久化 Id 与名称） |
 |---|---|
-| 图像 | `image.arithmetic` 图像运算；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
-| 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.process` 区域处理 |
+| 图像 | `image.arithmetic` 图像运算；`image.band-pass` 频带滤波；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
+| 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.points` N点标定 |
@@ -59,6 +59,15 @@
 - OpenCV（`OpenCvImageTransformer`/`OpenCvImageArithmetic`）：WarpAffine 用 WarpInverseMap 直接吃逆映射，平移项换算到像素中心约定；极坐标用 Remap，映射表按参数缓存（最多 4 组），产线重复同一参数时不重算；运算只在比例/偏置非恒等时多做一次 ConvertTo，相乘经 32F。双线性按 1/32 像素量化插值权重。
 - HALCON（`HalconImageTransformer`/`HalconImageArithmetic`）：affine_trans_image_size 用中心坐标的输入→输出矩阵，实现里换算并求逆；HALCON 把映射到图外的像素留为未定义域，实现按契约把未定义区域涂成边界灰度。极坐标用 polar_trans_image_ext，HALCON 的角度逆时针、首末列取在端点上，实现换算成契约的顺时针、列中心取样。运算用 add/sub/mult/abs_diff/min/max_image，带偏置的差绝对值走实数路径以保证舍入一致。
 - 一致性测试：`tests/Conformance/ImageTransformConformance.cs`（恒等精确、整数平移精确、转正方向、极坐标与参考实现一致、运算公式）。
+
+## 表面检测基础：自动阈值、动态阈值、平场校正、频带滤波
+
+- 自动阈值：`IImageHistogramProvider`（`image.histogram`）只数像素（矩形 ∩ 掩码），阈值规则统一在 `ImageHistogram` 里——Otsu（类间方差最大，并列取小）和三角法（峰到远端连线的最远点，拐点归峰所在一类），换引擎阈值不变。阈值含义：暗类 ≤ t，亮类 > t，再用 `IRegionProcessor.Threshold` 分割。直方图还给出均值、标准差、分位数，供成像质量等后续能力使用。OpenCV 用 calcHist，HALCON 用 gray_histo；HALCON 的 binary_threshold 规则不同，不使用。
+- `IRegionDynamicThreshold`（`region.dynamic-threshold`）：与 (2r+1)² 窗口均值 m = round(均值) 比较，亮 g − m ≥ d、暗 m − g ≥ d、亮或暗 |g − m| ≥ d；窗口取自整图，原图边界 Reflect101。OpenCV 用 boxFilter(32S) 得到精确窗口和，把比较化成整数不等式（不受 8 位 blur 舍入影响）；HALCON 不用 dyn_threshold（亮/暗非严格、not_equal 严格，且比较 8 位均值），改为实数均值差加闭区间 threshold，并按契约自行补边。逐像素一致性测试含图像边界。
+- 平场校正：`FlatFieldModel.Create(白参考, 暗参考?, 目标, 增益上限)` 是与引擎无关的模型数据；`IFlatFieldCorrector`（`image.flat-field`）按 round((g − 暗)·增益) 校正，±1。OpenCV 每帧一次饱和减法加一次 8U×32F→8U 乘法；HALCON 实数减、乘（加 0.5）再转 byte；两者都按模型实例缓存增益表。
+- `IImageBandPassFilter`（`image.band-pass`）：round(增益·(G_低 − G_高) + 偏置)，σ 为 0 表示不做该项（低通取原图、高通取 0），Reflect101；大 σ 允许近似，误差 ≤ 2 级。OpenCV：σ ≤ 8 直接高斯，σ > 8 在原分辨率补边后整数倍块平均降采样、小图高斯（扣除块平均方差）、线性放大；HALCON：σ ≤ 8 用 derivate_gauss，σ > 8 走频域（一次 rft、合成带通滤波器、一次逆变换）。
+- 4096×4096（16MP）OpenCV 实测（4 核容器）：直方图 3 ms，动态阈值 r=15 79 ms（亮或暗 106 ms），平场 12 ms，低通 σ=2 15 ms，去背景高通 σ=50 38 ms。
+- 一致性测试：`tests/Conformance/ImageCorrectionConformance.cs`；规则测试：`Preprocessing/ImageHistogramRuleTests.cs`。
 
 ## 缺陷结果与分级判定
 

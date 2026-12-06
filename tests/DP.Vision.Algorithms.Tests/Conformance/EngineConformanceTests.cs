@@ -138,3 +138,35 @@ public sealed class OpenCvPyramidShapeConformanceTests : TemplateMatcherConforma
     /// <inheritdoc/>
     protected override bool SupportsRotation => true;
 }
+
+/// <summary>OpenCV 灰度直方图一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageHistogramConformanceTests : ImageHistogramConformance
+{
+    /// <inheritdoc/>
+    protected override IImageHistogramProvider Create() => new OpenCvImageHistogram();
+}
+
+/// <summary>OpenCV 动态阈值一致性。</summary>
+[TestClass]
+public sealed class OpenCvDynamicThresholdConformanceTests : DynamicThresholdConformance
+{
+    /// <inheritdoc/>
+    protected override IRegionDynamicThreshold Create() => new OpenCvDynamicThreshold();
+}
+
+/// <summary>OpenCV 平场校正一致性。</summary>
+[TestClass]
+public sealed class OpenCvFlatFieldConformanceTests : FlatFieldConformance
+{
+    /// <inheritdoc/>
+    protected override IFlatFieldCorrector Create() => new OpenCvFlatFieldCorrector();
+}
+
+/// <summary>OpenCV 频带滤波一致性。</summary>
+[TestClass]
+public sealed class OpenCvBandPassConformanceTests : BandPassConformance
+{
+    /// <inheritdoc/>
+    protected override IImageBandPassFilter Create() => new OpenCvBandPassFilter();
+}
