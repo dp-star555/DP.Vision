@@ -55,6 +55,8 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IBlobAnalyzer>.Stateless(() => new HalconBlobAnalyzer(), HalconPixels.CheckEnvironment), features: new[] { "masked" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconEdgeMeasurer.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IEdgeMeasurer>.Stateless(() => new HalconEdgeMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "masked", "line", "circle" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconContourExtractor.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IContourExtractor>.Stateless(() => new HalconContourExtractor(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconCaliperMeasurer.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<ICaliperMeasurer>.Stateless(() => new HalconCaliperMeasurer(), HalconPixels.CheckEnvironment), features: new[] { "subpixel" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconPointCalibrator.ImplementationId, "HALCON", "1",

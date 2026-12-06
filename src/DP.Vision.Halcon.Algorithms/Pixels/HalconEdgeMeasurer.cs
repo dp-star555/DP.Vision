@@ -67,7 +67,7 @@ public sealed class HalconEdgeMeasurer : IEdgeMeasurer
 
 #if HALCON_SDK
     /// <summary>HALCON sum_abs 幅值与契约 L1 幅值之比：对左 0 右 100 的竖直阶跃，契约 L1 在阶跃旁为 400。</summary>
-    private static readonly Lazy<double> SobelScale = new Lazy<double>(() =>
+    internal static readonly Lazy<double> SobelScale = new Lazy<double>(() =>
     {
         const int size = 7;
         var pixels = new byte[size * size];

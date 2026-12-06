@@ -11,7 +11,7 @@
 | 图像 | `image.arithmetic` 图像运算；`image.band-pass` 频带滤波；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
 | 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
-| 测量 | `measurement.caliper` 亚像素卡尺；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
+| 测量 | `measurement.caliper` 亚像素卡尺；`measurement.contours` 亚像素轮廓；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
 | 识别 | `code.read.masked` 掩码读码特征；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
 | 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
@@ -79,6 +79,15 @@
 - OpenCV：上下限按实例缓存成 Mat，每帧两次 compare，16MP 约 13 ms。HALCON（`halcon.variation-compare`）：不用 compare_variation_model（内部实数上下限、训练方式不同），用同一份整数上下限加 dyn_threshold(偏差 1)；原来的 `halcon.variation` 异常模型资产保留。
 - 训练 5×16MP 约 0.6 s，金样约 0.5 s，准备上下限约 0.2 s（都是一次性的，节点按文件缓存）。
 - 一致性测试：`tests/Conformance/VariationInspectorConformance.cs`；规则测试：`Surfaces/VariationModelTests.cs`。
+
+## 亚像素轮廓
+
+`Measurement/SubPixelContours.cs`。`IContourExtractor`（`measurement.contours`）返回 `ContourExtractionResult`：有序的 `ContourGeometry`（像素边界坐标，闭合轮廓不重复首点）。
+
+- 引擎只做像素级边缘（契约边缘强度：3×3 Sobel L1，非极大值抑制，滞后阈值，与 `measurement.edges` 相同），在范围外扩 2 像素的子图上计算。OpenCV 用 Canny；HALCON 用 sobel_dir + nonmax_suppression_dir + hysteresis_threshold（不用 edges_sub_pix：滤波、幅值和连接规则都不同，结果在两引擎间不可比）。
+- 亚像素与连接统一在 `SubPixelContours.Build`：沿梯度方向每 0.5 像素双线性取灰度，取穿过两侧电平中点的位置（各方向误差 ≤ 0.11 像素；直接对 Sobel 幅值做抛物线插值在 45° 边上可达 0.23）；8 连通连接，端点优先，分叉处拆分，首尾相邻为闭合。
+- 16MP、8 万个边缘点约 60 ms（Canny 约 10 ms，亚像素按轮廓并行）。
+- 一致性测试：`tests/Conformance/ContourConformance.cs`；规则测试：`Measurement/SubPixelContourTests.cs`。
 
 ## 相机标定与去畸变
 
