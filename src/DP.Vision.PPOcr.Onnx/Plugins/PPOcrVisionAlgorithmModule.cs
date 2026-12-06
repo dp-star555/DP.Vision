@@ -29,6 +29,10 @@ public sealed class PPOcrVisionAlgorithmModule : IVisionAlgorithmModule
                 .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "modelPath", "expectedSha256" }, "modelPath")),
             parameters: new[] { new VisionAlgorithmParameter("modelPath", "检测模型", typeof(string), description: "PP-OCR DB 检测 ONNX 模型，准备时捕获内容快照。", isFilePath: true),
                 new VisionAlgorithmParameter("expectedSha256", "预期模型SHA256", typeof(string), description: "可选；不匹配则拒绝加载。") }));
+        registrations.Add(new VisionAlgorithmDescriptor("onnx.dl-network", "ONNX Runtime", "1", new VisionAlgorithmFactory<IDeepNetwork>(OnnxRuntimeDeepNetwork.PrepareAsync)
+            .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "modelPath", "expectedSha256" }, "modelPath")),
+            parameters: new[] { new VisionAlgorithmParameter("modelPath", "ONNX模型", typeof(string), description: "ONNX 模型路径，准备时读入内存。", isFilePath: true),
+                new VisionAlgorithmParameter("expectedSha256", "预期模型SHA256", typeof(string), description: "可选；不匹配则拒绝加载。") }));
     }
 
     private static Task<VisionAlgorithmActivation> PrepareAsync(VisionAlgorithmConfiguration configuration, IReadOnlyDictionary<string, object> dependencies, CancellationToken token) =>

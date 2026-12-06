@@ -241,3 +241,11 @@ public sealed class HalconImageAveragerConformanceTests : ImageAveragerConforman
     /// <inheritdoc/>
     protected override IImageAverager Create() => HalconConformance.Engine<IImageAverager>(() => new HalconImageAverager());
 }
+
+/// <summary>HALCON 推理一致性（需要深度学习推理许可）。</summary>
+[TestClass]
+public sealed class HalconDeepNetworkConformanceTests : DeepNetworkConformance
+{
+    /// <inheritdoc/>
+    protected override IDeepNetwork Load(string path) => HalconConformance.Engine<IDeepNetwork>(() => new HalconDeepNetwork(path));
+}

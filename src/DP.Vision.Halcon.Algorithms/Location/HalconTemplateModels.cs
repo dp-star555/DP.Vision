@@ -50,6 +50,10 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IImageSharpnessMeter>.Stateless(() => new HalconSharpnessMeter(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImageAverager.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IImageAverager>.Stateless(() => new HalconImageAverager(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconDeepNetwork.ImplementationId, "HALCON", "1", new VisionAlgorithmFactory<IDeepNetwork>(HalconDeepNetwork.PrepareAsync)
+            .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "modelPath", "expectedSha256" }, "modelPath")),
+            parameters: new[] { new VisionAlgorithmParameter("modelPath", "模型", typeof(string), description: "ONNX 或 HALCON .hdl 模型路径。", isFilePath: true),
+                new VisionAlgorithmParameter("expectedSha256", "预期模型SHA256", typeof(string), description: "可选；不匹配则拒绝加载。") }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconFlatFieldCorrector.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IFlatFieldCorrector>.Stateless(() => new HalconFlatFieldCorrector(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconBandPassFilter.ImplementationId, "HALCON", "1",

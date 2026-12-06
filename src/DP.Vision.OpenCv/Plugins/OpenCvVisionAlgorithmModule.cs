@@ -77,6 +77,10 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
             .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "backbonePath", "scale" }, "backbonePath")),
             parameters: new[] { new VisionAlgorithmParameter("backbonePath", "骨干模型", typeof(string), description: "ONNX骨干模型路径，准备时捕获内容快照。", isFilePath: true),
                 new VisionAlgorithmParameter("scale", "输入放大倍数", typeof(double), "2", "1至4；必须与参考模型一致。", minimum: 1, maximum: 4) }));
+        registrations.Add(new VisionAlgorithmDescriptor("opencv.dl-network", "OpenCV", "1", new VisionAlgorithmFactory<IDeepNetwork>(OpenCvDeepNetwork.PrepareAsync)
+            .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "modelPath", "expectedSha256" }, "modelPath")),
+            parameters: new[] { new VisionAlgorithmParameter("modelPath", "ONNX模型", typeof(string), description: "ONNX 模型路径，准备时读入内存。", isFilePath: true),
+                new VisionAlgorithmParameter("expectedSha256", "预期模型SHA256", typeof(string), description: "可选；不匹配则拒绝加载。") }));
         registrations.Add(new VisionAlgorithmDescriptor("opencv.character-anomaly", "OpenCV", "1", new VisionAlgorithmFactory<ICharacterAnomalyDetector>((configuration, dependencies, token) =>
         {
             token.ThrowIfCancellationRequested();
