@@ -153,3 +153,11 @@ public sealed class HalconVariationInspectorConformanceTests : VariationInspecto
     /// <inheritdoc/>
     protected override IVariationInspector Create() => HalconConformance.Engine<IVariationInspector>(() => new HalconVariationInspector());
 }
+
+/// <summary>HALCON 去畸变一致性。</summary>
+[TestClass]
+public sealed class HalconImageUndistortConformanceTests : ImageUndistortConformance
+{
+    /// <inheritdoc/>
+    protected override IImageUndistorter Create() => HalconConformance.Engine<IImageUndistorter>(() => new HalconImageUndistorter());
+}

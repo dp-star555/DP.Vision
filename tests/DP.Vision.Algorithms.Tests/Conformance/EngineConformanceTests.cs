@@ -178,3 +178,11 @@ public sealed class OpenCvVariationInspectorConformanceTests : VariationInspecto
     /// <inheritdoc/>
     protected override IVariationInspector Create() => new OpenCvVariationInspector();
 }
+
+/// <summary>OpenCV 去畸变一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageUndistortConformanceTests : ImageUndistortConformance
+{
+    /// <inheritdoc/>
+    protected override IImageUndistorter Create() => new OpenCvImageUndistorter();
+}
