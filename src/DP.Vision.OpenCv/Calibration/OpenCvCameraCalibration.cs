@@ -53,9 +53,15 @@ public sealed class OpenCvCalibrationTargetDetector : ICalibrationTargetDetector
     private static Point2f[]? Find(Mat image, Size size, ECalibrationTarget kind)
     {
         Point2f[] corners;
-        bool found = kind == ECalibrationTarget.Chessboard
-            ? Cv2.FindChessboardCornersSB(image, size, out corners, ChessboardFlags.Accuracy | ChessboardFlags.NormalizeImage)
-            : Cv2.FindCirclesGrid(image, size, out corners, FindCirclesGridFlags.SymmetricGrid);
+        bool found;
+        if (kind == ECalibrationTarget.Chessboard)
+            found = Cv2.FindChessboardCornersSB(image, size, out corners, ChessboardFlags.Accuracy | ChessboardFlags.NormalizeImage);
+        else
+        {
+            // Windows 版 OpenCV 在斑点太少时不返回 false，而是在内部聚类处抛 “samples is empty”；按“找不到”处理。
+            try { found = Cv2.FindCirclesGrid(image, size, out corners, FindCirclesGridFlags.SymmetricGrid); }
+            catch (OpenCVException) { return null; }
+        }
         return found && corners != null && corners.Length == size.Width * size.Height ? corners : null;
     }
 }
