@@ -148,10 +148,6 @@ public sealed class TemplatePoseResult : IVisionGeometryFact, IVisionDisplayFact
         Matches = Array.AsReadOnly(matches.Select((m, i) => new TemplatePoseMatch(FrameId, i, m.Score, m.Transform, Reference)).ToArray());
         Transform = Matches.Count == 0 ? null : Matches[0].Transform;
     }
-    /// <summary>找到的匹配个数。</summary>
-    public int Count => Matches.Count;
-    /// <summary>全部匹配，按分数从高到低；第一个即最佳匹配。</summary>
-    public IReadOnlyList<TemplatePoseMatch> Matches { get; }
     /// <summary>是否达到最小分数。</summary>
     public bool Found => Transform != null;
     /// <summary>最佳候选分数，由引擎定义，不是概率。</summary>
@@ -170,6 +166,10 @@ public sealed class TemplatePoseResult : IVisionGeometryFact, IVisionDisplayFact
     public double ReferenceY => ReferenceToImage?.Ty ?? double.NaN;
     /// <summary>模板参考X轴在本帧的方向，度，顺时针为正，范围(-180,180]。</summary>
     public double ReferenceAngleDegrees => Transform is { } pose ? Degrees(pose.AngleRadians + Reference.AxisAngleRadians) : double.NaN;
+    /// <summary>找到的匹配个数。</summary>
+    public int Count => Matches.Count;
+    /// <summary>全部匹配，按分数从高到低；第一个即最佳匹配。</summary>
+    public IReadOnlyList<TemplatePoseMatch> Matches { get; }
     /// <inheritdoc/>
     public string Summary => Transform is { } pose
         ? FormattableString.Invariant($"{(Count > 1 ? $"找到 {Count} 个 · 最佳" : "找到")} · 分数 {Score:F4} · 中心 ({pose.Center.X:F2}, {pose.Center.Y:F2}) · 角度 {AngleDegrees:F2}° · 缩放 {pose.Scale:F4} · 参考点 ({ReferenceX:F2}, {ReferenceY:F2}) 方向 {ReferenceAngleDegrees:F2}°")
