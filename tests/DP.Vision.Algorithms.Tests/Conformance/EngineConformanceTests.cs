@@ -202,3 +202,11 @@ public sealed class OpenCvCameraCalibrationConformanceTests : CameraCalibrationC
     /// <inheritdoc/>
     protected override ICameraCalibrator Create() => new OpenCvCameraCalibrator();
 }
+
+/// <summary>OpenCV 亚像素轮廓一致性。</summary>
+[TestClass]
+public sealed class OpenCvContourConformanceTests : ContourConformance
+{
+    /// <inheritdoc/>
+    protected override IContourExtractor Create() => new OpenCvContourExtractor();
+}

@@ -33,6 +33,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<ICameraCalibrator>(registrations, "camera-calibration", () => new OpenCvCameraCalibrator());
         Add<IBlobAnalyzer>(registrations, "blob", () => new OpenCvBlobAnalyzer());
         Add<IEdgeMeasurer>(registrations, "edges", () => new OpenCvEdgeMeasurer());
+        Add<IContourExtractor>(registrations, "contours", () => new OpenCvContourExtractor());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());
         Add<ITemplatePoseLocator>(registrations, "template-pose", () => new OpenCvTemplatePoseLocator());
         foreach (bool pose in new[] { false, true })

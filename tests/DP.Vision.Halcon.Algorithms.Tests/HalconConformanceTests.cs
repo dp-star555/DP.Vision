@@ -177,3 +177,11 @@ public sealed class HalconCameraCalibrationConformanceTests : CameraCalibrationC
     /// <inheritdoc/>
     protected override ICameraCalibrator Create() => HalconConformance.Engine<ICameraCalibrator>(() => new HalconCameraCalibrator());
 }
+
+/// <summary>HALCON 亚像素轮廓一致性。</summary>
+[TestClass]
+public sealed class HalconContourConformanceTests : ContourConformance
+{
+    /// <inheritdoc/>
+    protected override IContourExtractor Create() => HalconConformance.Engine<IContourExtractor>(() => new HalconContourExtractor());
+}
