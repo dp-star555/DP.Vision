@@ -49,6 +49,16 @@
 这些算子已接入Workflow节点与双宿主（Workflow 2026-10-06起不再提供基于`IEdgeMeasurer`的边缘线圆测量节点和基于`ITemplateLocator`的平移定位节点，接口仍保留在算法库）。节点参数用到的枚举在取值上标注 `[Description]` 中文标签，供属性面板显示。用法和准确边界见[算子说明](../../DP.WorkFlow/docs/nodes/vision-operators.md)。相机实机工作延期，不以合成边缘测试冒充现场精度验收。
 - 分析使用8位输入，越界/Gray16明确拒绝；测量和模板定位只接受声明的矩形范围，不自动取任意ROI外接框或降位深。
 
+## 缺陷结果与分级判定
+
+各种表面检测来源都转换成统一的 `VisionDefectSet`（`Defects/`），再由 `VisionDefectJudge` 按同一套等级表判定，来源换引擎或换算法都不影响判定配置。
+
+- `VisionDefect`：类别、面积、中心、长宽（区域沿主轴方向的外接矩形；只有外接框的来源取框的长短边）、平均灰度、对比度（与外接框外扩环背景的平均灰度差）、异常分数；未测量的量为 NaN。
+- 来源：`FromBlobs`/`FromRegions`（给原图时由 `VisionDefectGray` 测灰度，纯托管按行读取，每个缺陷只读一次外扩框）、`FromInk`、`FromFindings`（异常检测、码/文字质量的缺陷记录；阻断记录使集合未完成）。
+- `VisionDefectGrade`：名称、限定类别、最小面积/长度/宽度/对比度/分数（0 不限）、允许个数、允许总面积（负数不限）。缺陷归入第一个满足全部条件的等级，都不满足的可忽略。
+- `VisionDefectJudgement`：合格 / 不合格 / 无法判定（来源未完成，绝不当作合格），各等级统计和原因；显示时超限等级红、未超限橙、可忽略绿。等级要求的量来源没测时报错，不静默当成不满足。
+- 判定是与引擎无关的纯规则，不是能力契约；差异只在来源算子里，由各自的 OpenCV/HALCON 实现负责。
+
 ## 工具层
 
 `DP.Vision.Tools` 由算子组合出完整工具，只引用契约，具体引擎由调用方注入（例如 `new VisionShapeFinder(caliper, lineFitter, circleFitter)`，任何引擎的 `ICaliperMeasurer`、`IRobustLineFitter`、`IRobustCircleFitter` 都可以）。DP.WorkFlow 的节点对应这一层，节点只负责参数、ROI 与坐标系换算。
