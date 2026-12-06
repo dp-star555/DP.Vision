@@ -74,6 +74,22 @@ public sealed class HalconBarcodeReaderConformanceTests : BarcodeReaderConforman
     protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
 }
 
+/// <summary>HALCON 几何重采样一致性。</summary>
+[TestClass]
+public sealed class HalconImageTransformConformanceTests : ImageTransformConformance
+{
+    /// <inheritdoc/>
+    protected override IImageTransformer Create() => HalconConformance.Engine<IImageTransformer>(() => new HalconImageTransformer());
+}
+
+/// <summary>HALCON 图像运算一致性。</summary>
+[TestClass]
+public sealed class HalconImageArithmeticConformanceTests : ImageArithmeticConformance
+{
+    /// <inheritdoc/>
+    protected override IImageArithmetic Create() => HalconConformance.Engine<IImageArithmetic>(() => new HalconImageArithmetic());
+}
+
 /// <summary>HALCON NCC 模板一致性。</summary>
 [TestClass]
 public sealed class HalconNccTemplateConformanceTests : TemplateMatcherConformance

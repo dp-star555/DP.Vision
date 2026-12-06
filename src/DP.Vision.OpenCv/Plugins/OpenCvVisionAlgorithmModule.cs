@@ -21,6 +21,8 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IImageFileReader>(registrations, "image-read", () => new OpenCvImageFileReader());
         Add<IImagePreprocessor>(registrations, "preprocess", () => new OpenCvImagePreprocessor());
         Add<IRegionProcessor>(registrations, "region", () => new OpenCvRegionProcessor());
+        Add<IImageTransformer>(registrations, "transform", () => new OpenCvImageTransformer());
+        Add<IImageArithmetic>(registrations, "arithmetic", () => new OpenCvImageArithmetic());
         Add<IBlobAnalyzer>(registrations, "blob", () => new OpenCvBlobAnalyzer());
         Add<IEdgeMeasurer>(registrations, "edges", () => new OpenCvEdgeMeasurer());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());

@@ -69,6 +69,22 @@ public sealed class OpenCvBarcodeReaderConformanceTests : BarcodeReaderConforman
     protected override IBarcodeReader Create() => new OpenCvQrCodeReader();
 }
 
+/// <summary>OpenCV 几何重采样一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageTransformConformanceTests : ImageTransformConformance
+{
+    /// <inheritdoc/>
+    protected override IImageTransformer Create() => new OpenCvImageTransformer();
+}
+
+/// <summary>OpenCV 图像运算一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageArithmeticConformanceTests : ImageArithmeticConformance
+{
+    /// <inheritdoc/>
+    protected override IImageArithmetic Create() => new OpenCvImageArithmetic();
+}
+
 /// <summary>OpenCV 平移模板模型一致性。</summary>
 [TestClass]
 public sealed class OpenCvTemplateModelConformanceTests : TemplateMatcherConformance

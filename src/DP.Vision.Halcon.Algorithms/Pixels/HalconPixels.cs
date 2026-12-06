@@ -151,6 +151,54 @@ internal static class HalconPixels
         return writer.Publish();
     }
 
+    /// <summary>
+    /// Gray8 中立图像直接生成 HALCON 图像对象：从借用的像素指针调用 <c>gen_image1</c>（HALCON 内部只复制一次），
+    /// 不经过托管中间数组。
+    /// </summary>
+    internal static HObject Object(IImageSource source, CancellationToken token)
+    {
+        var info = source.Info;
+        if (info.Layout != EPixelLayout.Gray8) throw new NotSupportedException("HALCON图像对象只接受Gray8。");
+        if ((long)info.Width * info.Height > PixelBudget) throw new ArgumentException("Image exceeds the 16M pixel budget.");
+        token.ThrowIfCancellationRequested();
+        using var lease = source.AcquirePixels();
+        if (lease.Stride != info.Width)
+        {
+            var copy = Gray8(source, new PixelBounds(0, 0, info.Width, info.Height), token);
+            using var image = Image(copy, info.Width, info.Height);
+            return image.Clone();
+        }
+        HOperatorSet.GenImage1(out HObject result, "byte", info.Width, info.Height, lease.Pointer);
+        return result;
+    }
+
+    /// <summary>把单通道 byte 图像对象复制进缓冲池里的新中立图像。</summary>
+    internal static unsafe IImageSource Publish(HObject image, CancellationToken token)
+    {
+        HOperatorSet.GetImagePointer1(image, out HTuple pointer, out HTuple type, out HTuple width, out HTuple height);
+        if (type.S != "byte") throw new InvalidOperationException("HALCON returned a " + type.S + " image where byte was expected.");
+        int w = width.I, h = height.I;
+        var info = new ImageInfo(w, h, EPixelLayout.Gray8);
+        using var writer = VisionImage.CreateWriter(info, clear: false);
+        byte* source = (byte*)pointer.IP, target = (byte*)writer.Pointer;
+        for (int y = 0; y < h; y++)
+        {
+            token.ThrowIfCancellationRequested();
+            Buffer.MemoryCopy(source + (long)y * w, target + (long)y * writer.Stride, w, w);
+        }
+        return writer.Publish();
+    }
+
+    /// <summary>把 byte 图像对象复制成连续字节。</summary>
+    internal static byte[] Bytes(HObject image)
+    {
+        HOperatorSet.GetImagePointer1(image, out HTuple pointer, out HTuple type, out HTuple width, out HTuple height);
+        if (type.S != "byte") throw new InvalidOperationException("HALCON returned a " + type.S + " image where byte was expected.");
+        var result = new byte[width.I * height.I];
+        System.Runtime.InteropServices.Marshal.Copy(pointer.IP, result, 0, result.Length);
+        return result;
+    }
+
     /// <summary>把 byte 图像复制成连续字节。</summary>
     internal static unsafe byte[] Bytes(HImage image)
     {
