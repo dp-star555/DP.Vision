@@ -25,6 +25,9 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IImageArithmetic>(registrations, "arithmetic", () => new OpenCvImageArithmetic());
         Add<IImageHistogramProvider>(registrations, "histogram", () => new OpenCvImageHistogram());
         Add<IRegionDynamicThreshold>(registrations, "dynamic-threshold", () => new OpenCvDynamicThreshold());
+        Add<IColorChannelExtractor>(registrations, "color-channel", () => new OpenCvColorChannelExtractor());
+        Add<IColorExtractor>(registrations, "color-extract", () => new OpenCvColorExtractor());
+        Add<IColorAnalyzer>(registrations, "color", () => new OpenCvColorAnalyzer());
         Add<IFlatFieldCorrector>(registrations, "flat-field", () => new OpenCvFlatFieldCorrector());
         Add<IImageBandPassFilter>(registrations, "band-pass", () => new OpenCvBandPassFilter());
         Add<IVariationInspector>(registrations, "variation", () => new OpenCvVariationInspector());

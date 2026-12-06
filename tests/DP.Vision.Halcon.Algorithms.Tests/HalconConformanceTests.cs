@@ -201,3 +201,27 @@ public sealed class HalconLinearBarcodeGraderConformanceTests : LinearBarcodeGra
     /// <inheritdoc/>
     protected override ILinearBarcodeGrader Create() => HalconConformance.Engine<ILinearBarcodeGrader>(() => new HalconLinearBarcodeGrader());
 }
+
+/// <summary>HALCON 颜色通道一致性。</summary>
+[TestClass]
+public sealed class HalconColorChannelConformanceTests : ColorChannelConformance
+{
+    /// <inheritdoc/>
+    protected override IColorChannelExtractor Create() => HalconConformance.Engine<IColorChannelExtractor>(() => new HalconColorChannelExtractor());
+}
+
+/// <summary>HALCON 颜色提取一致性。</summary>
+[TestClass]
+public sealed class HalconColorExtractorConformanceTests : ColorExtractorConformance
+{
+    /// <inheritdoc/>
+    protected override IColorExtractor Create() => HalconConformance.Engine<IColorExtractor>(() => new HalconColorExtractor());
+}
+
+/// <summary>HALCON 颜色统计一致性。</summary>
+[TestClass]
+public sealed class HalconColorAnalyzerConformanceTests : ColorAnalyzerConformance
+{
+    /// <inheritdoc/>
+    protected override IColorAnalyzer Create() => HalconConformance.Engine<IColorAnalyzer>(() => new HalconColorAnalyzer());
+}

@@ -8,8 +8,8 @@
 
 | 域 | 能力（持久化 Id 与名称） |
 |---|---|
-| 图像 | `image.arithmetic` 图像运算；`image.band-pass` 频带滤波；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
-| 区域 | `pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
+| 图像 | `image.arithmetic` 图像运算；`image.band-pass` 频带滤波；`image.color-channel` 颜色通道；`image.flat-field` 平场校正；`image.histogram` 灰度直方图；`image.preprocess` 图像预处理；`image.read` 图像文件读取；`image.transform` 图像几何变换 |
+| 区域 | `color.extract` 颜色提取；`pixel.blob-select` 连通域筛选；`pixel.blob` 连通域分析；`region.dynamic-threshold` 动态阈值；`region.process` 区域处理 |
 | 定位 | `location.template-build` 模板制作；`location.template-model` 模板模型匹配；`location.template-pose` 旋转尺度模板定位；`location.template` 平移模板定位；`location.translation` 平移配准 |
 | 测量 | `measurement.caliper` 亚像素卡尺；`measurement.contours` 亚像素轮廓；`measurement.edges` 边缘线圆测量；`measurement.geometry` 几何直线与距离；`measurement.robust-circle` 鲁棒圆拟合；`measurement.robust-line` 鲁棒直线拟合 |
 | 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
@@ -102,6 +102,20 @@
 
 - 多模板分类 `TemplateClassification`（`Location/TemplateClassification.cs`，纯规则、与引擎无关）：每个模板用 `location.template-model` 各自匹配，引擎只给分数；按类别取最高分（同一类别可放多个模板），胜出须有模板达到最小分数且领先第二名“最小分差”，否则 no_match / ambiguous。模板分数由引擎定义，同一次分类的模板须用同一个匹配实现。OpenCV、HALCON 的模板模型都可直接用。
 - 字符验证（OCV）沿用 `text.quality` 组合（`managed.text-quality` = 分割 + 配对 + 单字比较），期望文本作为字符身份。参考图库命名规则在 `Text/Quality/GlyphLibrary.cs`：文件名是单个字符（`A.png`），或 `U+0061` 码位形式（文件名不允许的字符、需要区分大小写的字母）。注意：`text.segment`、`text.glyph-compare` 目前只有 OpenCV 实现。
+
+## 颜色
+
+`Color/ColorSpaces.cs`、`Color/ColorJudging.cs`、`Color/ColorAnalysis.cs`。输入都是 8 位彩色图（Bgr24/Rgb24/Bgra32/Rgba32，Alpha 忽略）。
+
+- 换算 `ColorMath`（与引擎无关）：sRGB→HSV；sRGB→Lab（IEC 61966-2-1 线性化，D65）；色差 ΔE76、CIEDE2000（Sharma 2005 数据验证）。相机没有色彩标定时 Lab 是“相机 Lab”，只适合同一相机、同一光源下与参考样比较。
+- 8 位 HSV 量化 `HsvLevels`（颜色通道、颜色提取共用）：V = max(R,G,B)，S = round(255·(max−min)/max)，H 每圈 256 级（1.40625°/级）。阈值按“该级代表的值落在闭区间内”换算，所以边界半级以内的像素在引擎之间可能不同；R/G/B/V 逐像素一致，H、S 最多差 1 级。
+  - OpenCV：`cvtColor *2HSV_FULL`（色相本身就是 256 级，12 位定点除法个别像素差 1 级）。
+  - HALCON：`trans_from_rgb 'hsv'` 对 byte 图把色相 [0, 2π) 映射到 0..255（255 级每圈）。颜色提取按 255 级换算阈值；颜色通道输出前用 `lut_trans` 换成中立 256 级。HALCON 实现未在云端运行过，需要在 Windows 上跑一致性测试确认这一缩放。
+- `IColorChannelExtractor`（`image.color-channel`）：取 R/G/B/色相/饱和度/明度成 Gray8，供灰度工具在该通道上工作。OpenCV：R/G/B 用 extractChannel 直接写进输出缓冲，HSV 先整图转换；HALCON：gen_image_interleaved 一次取图，明度用两次 max_image。
+- `IColorExtractor`（`color.extract`）：矩形（∩ 掩码）内 HSV 落在 `HsvRange` 内的像素组成 Region。色相最小 > 最大表示跨 0°（红色 340..20）。OpenCV：只转换矩形子图，一次 inRange 同时比较三通道，跨 0° 两次 inRange 再按位或（比三通道 LUT 快约一倍）；HALCON：只取矩形图，明度 threshold 后 reduce_domain 依次阈值饱和度、色相，跨 0° 用 threshold 多区间一次完成。全图（含读出 Region）OpenCV：5MP 约 7 ms（跨 0° 约 11 ms），16MP 约 29 ms（跨 0° 约 54 ms）。
+- `IColorAnalyzer`（`pixel.color`）新增 `opencv.color`（cv::mean 加掩码，5MP 约 4 ms，托管实现约 21 ms）与 `halcon.color`（区域上逐通道 intensity）。
+- 颜色判定 `ColorJudge`（规则，与引擎无关）：区域 RGB 均值换算 Lab，与各参考颜色比色差（默认 ΔE2000），最近且不超过最大色差者胜出，否则 no_match。先求 RGB 均值再换算，与多数商用颜色工具一致；区域内颜色不均时先用颜色提取或掩码挑出要比较的像素。
+- 一致性测试：`tests/Conformance/ColorConformance.cs`；规则测试：`Color/ColorMathTests.cs`。
 
 ## 相机标定与去畸变
 
