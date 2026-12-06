@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -11,8 +12,10 @@ namespace DP.Vision.Algorithms;
 public enum ECalibrationTarget
 {
     /// <summary>棋盘格；行列数指内角点（相邻四格交点）数。</summary>
+    [Description("棋盘格")]
     Chessboard = 0,
     /// <summary>对称圆点阵：浅色底上的深色实心圆；行列数指圆点数。</summary>
+    [Description("圆点阵")]
     CircleGrid = 1
 }
 
@@ -302,12 +305,16 @@ public interface ICalibrationTargetDetector
 public enum ECameraDistortion
 {
     /// <summary>无畸变（理想针孔）。</summary>
+    [Description("无畸变")]
     None = 0,
     /// <summary>径向 k1、k2。工业定焦镜头的常用选择。</summary>
+    [Description("径向")]
     Radial = 1,
     /// <summary>径向 k1、k2 加切向 p1、p2。</summary>
+    [Description("径向+切向")]
     RadialTangential = 2,
     /// <summary>径向 k1、k2、k3 加切向 p1、p2；广角镜头，需要覆盖到图像四角的大量视图。</summary>
+    [Description("完整")]
     Full = 3
 }
 
