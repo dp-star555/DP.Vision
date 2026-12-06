@@ -62,17 +62,26 @@ public sealed class OpenCvRegionProcessor : IRegionProcessor
         return input.CoordinateSystem is null ? result : result.InCoordinates(input.CoordinateSystem);
     }
 
-    private static RegionGeometry Read(Mat mask, int offsetX, int offsetY, CancellationToken token)
+    /// <summary>把 8 位掩码（非 0 为前景）读成游程；按 8 字节整块跳过背景，稀疏掩码时接近内存带宽。</summary>
+    internal static unsafe RegionGeometry Read(Mat mask, int offsetX, int offsetY, CancellationToken token)
     {
-        var runs = new List<RegionRun>(); var row = new byte[mask.Cols];
+        var runs = new List<RegionRun>();
+        int width = mask.Cols;
         for (int y = 0; y < mask.Rows; y++)
         {
-            token.ThrowIfCancellationRequested(); Marshal.Copy(mask.Ptr(y), row, 0, row.Length);
+            if ((y & 63) == 0) token.ThrowIfCancellationRequested();
+            byte* row = (byte*)mask.Ptr(y).ToPointer();
             int x = 0;
-            while (x < row.Length)
+            while (x < width)
             {
-                if (row[x] == 0) { x++; continue; }
-                int start = x++; while (x < row.Length && row[x] != 0) x++;
+                if (row[x] == 0)
+                {
+                    while (x + 8 <= width && *(ulong*)(row + x) == 0) x += 8;
+                    while (x < width && row[x] == 0) x++;
+                    if (x >= width) break;
+                }
+                int start = x++;
+                while (x < width && row[x] != 0) x++;
                 if (runs.Count >= 2000000) throw new InvalidOperationException("Region run budget exceeded.");
                 runs.Add(new RegionRun(y + offsetY, start + offsetX, x + offsetX));
             }

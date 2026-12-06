@@ -23,6 +23,10 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IRegionProcessor>(registrations, "region", () => new OpenCvRegionProcessor());
         Add<IImageTransformer>(registrations, "transform", () => new OpenCvImageTransformer());
         Add<IImageArithmetic>(registrations, "arithmetic", () => new OpenCvImageArithmetic());
+        Add<IImageHistogramProvider>(registrations, "histogram", () => new OpenCvImageHistogram());
+        Add<IRegionDynamicThreshold>(registrations, "dynamic-threshold", () => new OpenCvDynamicThreshold());
+        Add<IFlatFieldCorrector>(registrations, "flat-field", () => new OpenCvFlatFieldCorrector());
+        Add<IImageBandPassFilter>(registrations, "band-pass", () => new OpenCvBandPassFilter());
         Add<IBlobAnalyzer>(registrations, "blob", () => new OpenCvBlobAnalyzer());
         Add<IEdgeMeasurer>(registrations, "edges", () => new OpenCvEdgeMeasurer());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());
