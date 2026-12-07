@@ -11,7 +11,7 @@ namespace DP.Vision.OpenCv;
 public sealed class OpenCvBlobAnalyzer : IBlobAnalyzer
 {
     /// <inheritdoc/>
-    public BlobAnalysisResult Analyze(ImageFrame frame, PixelBounds bounds, BlobOptions options, CancellationToken token = default, RegionGeometry? regionMask = null)
+    public unsafe BlobAnalysisResult Analyze(ImageFrame frame, PixelBounds bounds, BlobOptions options, CancellationToken token = default, RegionGeometry? regionMask = null)
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (options == null) throw new ArgumentNullException(nameof(options));
@@ -25,50 +25,64 @@ public sealed class OpenCvBlobAnalyzer : IBlobAnalyzer
         Cv2.InRange(roi, new Scalar(options.MinimumGray), new Scalar(options.MaximumGray), mask);
         if (regionMask != null)
         {
+            // 掩码直接按行段写入（不为每个行段创建子矩阵），再与灰度区间求交。
             using var allowed = new Mat(bounds.Height, bounds.Width, MatType.CV_8UC1, Scalar.All(0));
-            foreach (var run in regionMask.Runs)
-            {
-                token.ThrowIfCancellationRequested();
-                int left = Math.Max(bounds.X, run.Start), right = Math.Min(bounds.X + bounds.Width, run.EndExclusive);
-                if (run.Row < bounds.Y || run.Row >= bounds.Y + bounds.Height || right <= left) continue;
-                using var segment = new Mat(allowed, new Rect(left - bounds.X, run.Row - bounds.Y, right - left, 1));
-                segment.SetTo(Scalar.All(255));
-            }
+            CvPixels.FillRuns(allowed, regionMask.Runs, bounds.X, bounds.Y, 255, token);
             Cv2.BitwiseAnd(mask, allowed, mask);
         }
         using var labels = new Mat();
-        using var stats = new Mat();
-        using var centroids = new Mat();
         token.ThrowIfCancellationRequested();
-        int count = Cv2.ConnectedComponentsWithStats(mask, labels, stats, centroids,
+        // 只要标签图：带统计的版本还要算外接框和双精度质心，整图约慢 3～4 倍；面积由下面的行段扫描得到。
+        int count = Cv2.ConnectedComponents(mask, labels,
             options.EightConnected ? PixelConnectivity.Connectivity8 : PixelConnectivity.Connectivity4, MatType.CV_32S);
-        var runs = new Dictionary<int, List<RegionRun>>();
-        for (int i = 1; i < count; i++)
+        var area = new long[count];
+        ScanRuns(labels, bounds.Width, bounds.Height, token, (y, start, end, label) => area[label] += end - start);
+        var slot = new int[count];
+        var components = new List<List<RegionRun>>();
+        for (int i = 0; i < count; i++)
         {
-            token.ThrowIfCancellationRequested();
-            if (stats.At<int>(i, (int)ConnectedComponentsTypes.Area) >= options.MinimumArea)
-                runs.Add(i, new List<RegionRun>());
+            if (i == 0 || area[i] < options.MinimumArea) { slot[i] = -1; continue; }
+            slot[i] = components.Count;
+            components.Add(new List<RegionRun>());
         }
-        // 一次扫描所有标签，避免每个Blob重复扫描整张图；预算限制防止证据无界增长。
+        // 第二遍只收集面积达标的标签；预算限制防止证据无界增长。
         int runCount = 0;
-        for (int y = 0; y < bounds.Height; y++)
+        ScanRuns(labels, bounds.Width, bounds.Height, token, (y, start, end, label) =>
         {
-            token.ThrowIfCancellationRequested();
-            int x = 0;
-            while (x < bounds.Width)
-            {
-                int start = x, label = labels.At<int>(y, x++);
-                while (x < bounds.Width && labels.At<int>(y, x) == label) x++;
-                if (runs.TryGetValue(label, out var component))
-                {
-                    if (++runCount > 2000000) throw new InvalidOperationException("Blob evidence exceeds the run budget.");
-                    component.Add(new RegionRun(y + bounds.Y, start + bounds.X, x + bounds.X));
-                }
-            }
-        }
+            int target = slot[label];
+            if (target < 0) return;
+            if (++runCount > 2000000) throw new InvalidOperationException("Blob evidence exceeds the run budget.");
+            components[target].Add(new RegionRun(y + bounds.Y, start + bounds.X, end + bounds.X));
+        });
         token.ThrowIfCancellationRequested();
-        var blobs = runs.Values.Select(r => new BlobObservation(new RegionGeometry(r), token))
+        var blobs = components.Select(r => new BlobObservation(new RegionGeometry(r), token))
             .OrderBy(b => b.Region.Runs[0].Row).ThenBy(b => b.Region.Runs[0].Start).ToArray();
         return new BlobAnalysisResult(frame.FrameId, blobs);
+    }
+
+    /// <summary>
+    /// 按行扫描标签图，对每个非零标签的行段回调 (行, 起, 止, 标签)。行指针直接读（逐像素 At 是一次原生调用，整图要上百毫秒），
+    /// 背景按 8 字节（两个标签）一组跳过。
+    /// </summary>
+    private static unsafe void ScanRuns(Mat labels, int width, int height, CancellationToken token, Action<int, int, int, int> visit)
+    {
+        for (int y = 0; y < height; y++)
+        {
+            if ((y & 63) == 0) token.ThrowIfCancellationRequested();
+            int* row = (int*)labels.Ptr(y);
+            int x = 0;
+            while (x < width)
+            {
+                if (row[x] == 0)
+                {
+                    while (x + 2 <= width && *(long*)(row + x) == 0) x += 2;
+                    while (x < width && row[x] == 0) x++;
+                    if (x >= width) break;
+                }
+                int start = x, label = row[x++];
+                while (x < width && row[x] == label) x++;
+                visit(y, start, x, label);
+            }
+        }
     }
 }

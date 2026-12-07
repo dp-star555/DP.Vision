@@ -218,6 +218,10 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             }
 
             using var attenuation = new Mat(height, width, MatType.CV_8UC1, Scalar.All(0));
+            // 逐像素访问用缓存了数据指针与步长的索引器（At/Set 每次都是一次原生调用）。
+            var intensityAt = intensities.GetUnsafeGenericIndexer<byte>();
+            var differenceAt = difference.GetUnsafeGenericIndexer<byte>();
+            var attenuationAt = attenuation.GetUnsafeGenericIndexer<byte>();
             // 去掉两侧边缘带后的内部不足MinimumGradedElement（同指示性扫描等级的最小元素要求）时，
             // 内部反射率由成像模糊和像素相位主导，灰度起伏无法与印刷变浅区分：只按二值化缺墨/断裂判定。
             bool grayMeasurable = width - 2 * edge >= MinimumGradedElement;
@@ -234,7 +238,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                     var values = new byte[height];
                     for (int row = 0; row < height; row++)
                     {
-                        values[row] = intensities.At<byte>(top + row, col);
+                        values[row] = intensityAt[top + row, col];
                     }
 
                     Array.Sort(values);
@@ -249,12 +253,12 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                     for (int row = 0; row < height; row++)
                     {
                         if (
-                            difference.At<byte>(row, col - start) == 0
-                            && intensities.At<byte>(top + row, col) - reference >= minimumLoss
+                            differenceAt[row, col - start] == 0
+                            && intensityAt[top + row, col] - reference >= minimumLoss
                         )
                         {
-                            difference.Set(row, col - start, (byte)255);
-                            attenuation.Set(row, col - start, (byte)255);
+                            differenceAt[row, col - start] = 255;
+                            attenuationAt[row, col - start] = 255;
                         }
                     }
                 }
@@ -273,6 +277,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                 PixelConnectivity.Connectivity8,
                 MatType.CV_32S
             );
+            var labelAt = labels.GetUnsafeGenericIndexer<int>();
             var deepest = new int[count];
             var nearestEnd = Enumerable.Repeat(int.MaxValue, count).ToArray();
             var farthestEnd = new int[count];
@@ -281,7 +286,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             {
                 for (int col = 0; col < width; col++)
                 {
-                    int label = labels.At<int>(row, col);
+                    int label = labelAt[row, col];
                     if (label == 0)
                     {
                         continue;
@@ -323,14 +328,15 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             // 计入范围：宽条保留超出边缘带的全部像素，并在其附近恢复边缘带宽度，不把相连的整条毛边一起计入；
             // 细条断裂整体计入。
             using var core = new Mat(height, width, MatType.CV_8UC1, Scalar.All(0));
+            var coreAt = core.GetUnsafeGenericIndexer<byte>();
             for (int row = 0; row < height; row++)
             {
                 for (int col = 0; col < width; col++)
                 {
-                    int label = labels.At<int>(row, col);
+                    int label = labelAt[row, col];
                     if (label > 0 && significant[label] && (thin || Depth(row, col) > edge))
                     {
-                        core.Set(row, col, (byte)255);
+                        coreAt[row, col] = 255;
                     }
                 }
             }
@@ -345,6 +351,8 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                 Cv2.Dilate(core, core, grow);
             }
 
+            coreAt = core.GetUnsafeGenericIndexer<byte>();
+
             var area = new int[count];
             var grayCounts = new int[count];
             var minX = Enumerable.Repeat(int.MaxValue, count).ToArray();
@@ -355,14 +363,14 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             {
                 for (int col = 0; col < width; col++)
                 {
-                    int label = labels.At<int>(row, col);
-                    if (label == 0 || !significant[label] || core.At<byte>(row, col) == 0)
+                    int label = labelAt[row, col];
+                    if (label == 0 || !significant[label] || coreAt[row, col] == 0)
                     {
                         continue;
                     }
 
                     area[label]++;
-                    if (attenuation.At<byte>(row, col) > 0)
+                    if (attenuationAt[row, col] > 0)
                     {
                         grayCounts[label]++;
                     }
@@ -511,6 +519,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             worstEc = 100,
             worstRmin = 0;
         int edgeFailures = 0;
+        var grayAt = gray.GetUnsafeGenericIndexer<byte>();
         for (int k = 0; k < 10; k++)
         {
             token.ThrowIfCancellationRequested();
@@ -526,7 +535,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                     for (int dx = -half; dx <= half; dx++)
                     {
                         int xx = Math.Min(gray.Cols - 1, Math.Max(0, x + dx));
-                        sum += gray.At<byte>(yy, xx);
+                        sum += grayAt[yy, xx];
                         n++;
                     }
                 }
@@ -664,6 +673,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
             return null;
         }
 
+        var imageAt = image.GetUnsafeGenericIndexer<byte>();
         var rows = new List<int>();
         for (int y = 0; y < image.Rows; y++)
         {
@@ -672,12 +682,12 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                 ink = 0;
             for (int x = 0; x < image.Cols; x++)
             {
-                if (image.At<byte>(y, x) > 0)
+                if (imageAt[y, x] > 0)
                 {
                     ink++;
                 }
 
-                if (x > 0 && image.At<byte>(y, x) != image.At<byte>(y, x - 1))
+                if (x > 0 && imageAt[y, x] != imageAt[y, x - 1])
                 {
                     transitions++;
                 }
@@ -708,7 +718,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                     int different = 0;
                     for (int x = 0; x < image.Cols; x++)
                     {
-                        if (image.At<byte>(y, x) != image.At<byte>(previous, x))
+                        if (imageAt[y, x] != imageAt[previous, x])
                         {
                             different++;
                         }
@@ -745,7 +755,7 @@ public sealed partial class OpenCvBarcodePrintInspector : ILinearBarcodeQualityI
                 int n = 0;
                 for (int y = top; y < bottom; y++)
                 {
-                    if (image.At<byte>(y, x) > 0)
+                    if (imageAt[y, x] > 0)
                     {
                         n++;
                     }

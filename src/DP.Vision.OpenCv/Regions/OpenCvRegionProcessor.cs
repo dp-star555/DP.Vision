@@ -35,11 +35,7 @@ public sealed class OpenCvRegionProcessor : IRegionProcessor
             throw new ArgumentOutOfRangeException(nameof(operation));
         token.ThrowIfCancellationRequested();
         using var binary = new Mat(input.Height, input.Width, MatType.CV_8UC1, Scalar.All(0));
-        foreach (var run in input.Region.Runs)
-        {
-            token.ThrowIfCancellationRequested();
-            using var strip = new Mat(binary, new Rect(run.Start, run.Row, run.EndExclusive - run.Start, 1)); strip.SetTo(Scalar.All(255));
-        }
+        CvPixels.FillRuns(binary, input.Region.Runs, 0, 0, 255, token);
         using var output = new Mat();
         if (operation == ERegionMorphology.FillHoles)
         {
@@ -63,9 +59,16 @@ public sealed class OpenCvRegionProcessor : IRegionProcessor
     }
 
     /// <summary>把 8 位掩码（非 0 为前景）读成游程；按 8 字节整块跳过背景，稀疏掩码时接近内存带宽。</summary>
-    internal static unsafe RegionGeometry Read(Mat mask, int offsetX, int offsetY, CancellationToken token)
+    internal static RegionGeometry Read(Mat mask, int offsetX, int offsetY, CancellationToken token)
     {
         var runs = new List<RegionRun>();
+        ReadInto(runs, mask, offsetX, offsetY, token);
+        return new RegionGeometry(runs);
+    }
+
+    /// <summary>把二值图的游程按行追加到 runs（分条带读取时逐条调用，行号递增即保持有序）。</summary>
+    internal static unsafe void ReadInto(List<RegionRun> runs, Mat mask, int offsetX, int offsetY, CancellationToken token)
+    {
         int width = mask.Cols;
         for (int y = 0; y < mask.Rows; y++)
         {
@@ -86,6 +89,5 @@ public sealed class OpenCvRegionProcessor : IRegionProcessor
                 runs.Add(new RegionRun(y + offsetY, start + offsetX, x + offsetX));
             }
         }
-        return new RegionGeometry(runs);
     }
 }

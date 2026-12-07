@@ -43,17 +43,7 @@ public sealed class OpenCvTranslationRegistrar : ITranslationRegistrar
         using var valid = new Mat(r.Rows, r.Cols, MatType.CV_8UC1, Scalar.All(mask == null ? 255 : 0));
         if (mask != null)
         {
-            foreach (var run in mask.Runs)
-            {
-                int y = run.Row - bounds.Y,
-                    start = Math.Max(run.Start, bounds.X) - bounds.X,
-                    end = Math.Min(run.EndExclusive, bounds.X + bounds.Width) - bounds.X;
-                if (y >= 0 && y < r.Rows && end > start)
-                {
-                    using var cut = new Mat(valid, new Rect(start, y, end - start, 1));
-                    cut.SetTo(Scalar.All(255));
-                }
-            }
+            CvPixels.FillRuns(valid, mask.Runs, bounds.X, bounds.Y, 255);
         }
 
         Cv2.MeanStdDev(r, out _, out Scalar std, valid);

@@ -204,6 +204,7 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
 
         using var gray = CvPixels.Gray(image);
         using var map = new Mat(gray.Rows, gray.Cols, MatType.CV_32F, Scalar.All(0));
+        var mapAt = map.GetUnsafeGenericIndexer<float>(); // 逐像素访问不走原生调用
         double cell = _features.Cell;
         int side = Math.Max(1, (int)Math.Ceiling(cell));
         for (int y = 0; y < grid.Height; y++)
@@ -222,9 +223,9 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
                 {
                     for (int px = x0; px < Math.Min(gray.Cols, x0 + side); px++)
                     {
-                        if (map.At<float>(py, px) < s)
+                        if (mapAt[py, px] < s)
                         {
-                            map.Set(py, px, s);
+                            mapAt[py, px] = s;
                         }
                     }
                 }
