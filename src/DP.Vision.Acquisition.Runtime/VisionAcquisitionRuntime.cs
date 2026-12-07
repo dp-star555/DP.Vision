@@ -357,7 +357,7 @@ public sealed class VisionAcquisitionRuntime : IVisionAcquisition, IVisionAcquis
             // 领取即记账：制品要能回答"这根运行经手了哪些帧"，而不是只给一个总数。
             RecordClaim(binding.SourceId, entry);
 
-            var frame = new ImageFrame(entry.CaptureId, entry.Frame.Image);
+            var frame = new ImageFrame(entry.CaptureId, entry.Frame.Image, binding.SourceId);
             var metadata = new VisionCaptureMetadata(
                 entry.CaptureId,
                 binding.SourceId,
@@ -407,7 +407,7 @@ public sealed class VisionAcquisitionRuntime : IVisionAcquisition, IVisionAcquis
             var captureId = Guid.NewGuid().ToString("N");
             try
             {
-                var frame = new ImageFrame(captureId, providerFrame.Image);
+                var frame = new ImageFrame(captureId, providerFrame.Image, binding.SourceId);
                 var metadata = new VisionCaptureMetadata(
                     captureId,
                     binding.SourceId,

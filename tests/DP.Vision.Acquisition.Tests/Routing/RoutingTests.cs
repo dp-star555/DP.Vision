@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,6 +37,7 @@ public sealed class RoutingTests
         Assert.AreEqual("camera:serial:A", captured.Metadata.ResourceKey);
         Assert.IsFalse(string.IsNullOrWhiteSpace(captured.Metadata.CaptureId));
         Assert.AreEqual(captured.Metadata.CaptureId, captured.Frame.FrameId);
+        Assert.AreEqual("Camera.Top", captured.Frame.SourceId, "帧记录拍摄来源，标定据此确认相机。");
     }
 
     /// <summary>只改机器映射即可更换Provider，工作流文档与SourceId不变。</summary>
