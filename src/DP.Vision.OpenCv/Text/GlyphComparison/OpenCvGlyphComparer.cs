@@ -529,12 +529,13 @@ public sealed class OpenCvGlyphComparer : IGlyphComparer
             // 保留2%/98%灰度分位差的低对比度保护；不能与不带保护的普通Otsu等同。
             // 统计发生在裁白边之前，因此白边比例仍可能影响这一前处理结果。
             var histogram = new int[256];
+            var grayAt = gray.GetUnsafeGenericIndexer<byte>();
             for (int y = 0; y < gray.Rows; y++)
             {
                 token.ThrowIfCancellationRequested();
                 for (int x = 0; x < gray.Cols; x++)
                 {
-                    histogram[gray.At<byte>(y, x)]++;
+                    histogram[grayAt[y, x]]++;
                 }
             }
 

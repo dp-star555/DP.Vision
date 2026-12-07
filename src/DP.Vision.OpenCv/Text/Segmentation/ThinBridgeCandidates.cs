@@ -31,12 +31,13 @@ internal static class ThinBridgeCandidates
         var ink = new int[mask.Cols];
         var top = Enumerable.Repeat(mask.Rows, mask.Cols).ToArray();
         var bottom = new int[mask.Cols];
+        var maskAt = mask.GetUnsafeGenericIndexer<byte>();
         for (int y = 0; y < mask.Rows; y++)
         {
             token.ThrowIfCancellationRequested();
             for (int x = 0; x < mask.Cols; x++)
             {
-                if (mask.At<byte>(y, x) != 0)
+                if (maskAt[y, x] != 0)
                 {
                     ink[x]++;
                     top[x] = Math.Min(top[x], y);

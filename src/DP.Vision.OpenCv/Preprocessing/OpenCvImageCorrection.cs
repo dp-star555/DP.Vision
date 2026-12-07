@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using DP.Vision.Algorithms;
@@ -50,42 +51,45 @@ public sealed class OpenCvDynamicThreshold : IRegionDynamicThreshold
         DynamicThresholdChecks.Validate(frame, bounds, radius, offset, polarity, mask);
         token.ThrowIfCancellationRequested();
         var info = frame.Image.Info;
-        var support = DynamicThresholdChecks.Support(bounds, radius, info.Width, info.Height);
-        int n = (2 * radius + 1) * (2 * radius + 1), size = 2 * radius + 1;
+        int n = (2 * radius + 1) * (2 * radius + 1), size = 2 * radius + 1, half = (n - 1) / 2;
         using var source = CvPixels.Borrow(frame.Image);
-        using var area = new Mat(source, CvPixels.Rect(support));
-        using var sums = new Mat();
-        // BORDER_ISOLATED 之外的子矩阵会读父图像素；支撑区已含所需邻域，原图边界处按 Reflect101。
-        Cv2.BoxFilter(area, sums, MatType.CV_32S, new Size(size, size), new Point(-1, -1), normalize: false, BorderTypes.Reflect101);
-        token.ThrowIfCancellationRequested();
-        var local = new Rect(bounds.X - support.X, bounds.Y - support.Y, bounds.Width, bounds.Height);
-        using var sumRoi = new Mat(sums, local);
-        using var grayRoi = new Mat(area, local);
-        using var selected = new Mat();
-        using var limit = new Mat();
-        int half = (n - 1) / 2;
-        if (polarity != EDynamicThresholdPolarity.Dark)
+        using var sums = new Mat(); using var limit = new Mat(); using var selected = new Mat(); using var dark = new Mat();
+        var runs = new List<RegionRun>();
+        // 按行条带处理：32S 的窗口和与界限图只有条带大小，留在缓存里（整幅 32S 中间图 5MP 就是 2×20 MB，分配和搬运比计算还慢）。
+        // 条带是原图的子矩阵：BoxFilter 在非 BORDER_ISOLATED 时直接读父图里条带外的真实邻域，只有原图边界按 Reflect101 外推，
+        // 所以与整幅计算逐像素相同（契约的支撑区 = 范围外扩半径，正是这些邻域）。
+        for (int y0 = 0; y0 < bounds.Height; y0 += StripRows)
         {
-            // 亮：g − round(S/n) ≥ d ⇔ S < (g − d + ½)·n ⇔ S ≤ (g − d)·n + (n−1)/2（S 为整数、n 为奇数）
-            grayRoi.ConvertTo(limit, MatType.CV_32S, n, -(double)offset * n + half);
-            Cv2.Compare(sumRoi, limit, selected, CmpType.LE);
-        }
-        if (polarity != EDynamicThresholdPolarity.Light)
-        {
-            // 暗：round(S/n) − g ≥ d ⇔ S ≥ (g + d − ½)·n ⇔ S ≥ (g + d)·n − (n−1)/2
-            grayRoi.ConvertTo(limit, MatType.CV_32S, n, (double)offset * n - half);
-            if (polarity == EDynamicThresholdPolarity.Dark) Cv2.Compare(sumRoi, limit, selected, CmpType.GE);
-            else
+            token.ThrowIfCancellationRequested();
+            int rows = Math.Min(StripRows, bounds.Height - y0);
+            using var gray = new Mat(source, new Rect(bounds.X, bounds.Y + y0, bounds.Width, rows));
+            Cv2.BoxFilter(gray, sums, MatType.CV_32S, new Size(size, size), new Point(-1, -1), normalize: false, BorderTypes.Reflect101);
+            if (polarity != EDynamicThresholdPolarity.Dark)
             {
-                using var dark = new Mat(); Cv2.Compare(sumRoi, limit, dark, CmpType.GE);
-                Cv2.BitwiseOr(selected, dark, selected);
+                // 亮：g − round(S/n) ≥ d ⇔ S < (g − d + ½)·n ⇔ S ≤ (g − d)·n + (n−1)/2（S 为整数、n 为奇数）
+                gray.ConvertTo(limit, MatType.CV_32S, n, -(double)offset * n + half);
+                Cv2.Compare(sums, limit, selected, CmpType.LE);
             }
+            if (polarity != EDynamicThresholdPolarity.Light)
+            {
+                // 暗：round(S/n) − g ≥ d ⇔ S ≥ (g + d − ½)·n ⇔ S ≥ (g + d)·n − (n−1)/2
+                gray.ConvertTo(limit, MatType.CV_32S, n, (double)offset * n - half);
+                if (polarity == EDynamicThresholdPolarity.Dark) Cv2.Compare(sums, limit, selected, CmpType.GE);
+                else
+                {
+                    Cv2.Compare(sums, limit, dark, CmpType.GE);
+                    Cv2.BitwiseOr(selected, dark, selected);
+                }
+            }
+            OpenCvRegionProcessor.ReadInto(runs, selected, bounds.X, bounds.Y + y0, token);
         }
-        token.ThrowIfCancellationRequested();
-        var region = OpenCvRegionProcessor.Read(selected, bounds.X, bounds.Y, token);
+        var region = new RegionGeometry(runs);
         if (mask != null) region = RegionAnalysisResult.Intersect(region, mask, token);
         return new RegionAnalysisResult(frame.FrameId, info.Width, info.Height, region);
     }
+
+    /// <summary>条带行数：32S 中间图每条约 width×128×4B，5MP/16MP 下都在 L2/L3 内。</summary>
+    private const int StripRows = 128;
 }
 
 /// <summary>

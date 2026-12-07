@@ -412,32 +412,45 @@ public static class DeepVision
         double kx = (double)ow / map.NetworkWidth, ky = (double)oh / map.NetworkHeight;
         var runs = Enumerable.Range(0, foreground).Select(_ => new List<RegionRun>()).ToArray();
         var bounds = map.Bounds;
-        var columns = new int[bounds.Width];
+        // 性能：先对输出图逐点取一次最大类（输出通常远小于原图），再按“原图列 → 输出列”的单调映射把原图一行
+        // 切成若干等列段；连续映射到同一输出行的原图行共享同一组游程，只换行号。结果与逐像素最近邻取类完全相同。
+        var classMap = new int[plane];
+        for (int o = 0; o < plane; o++)
+        {
+            if ((o & 65535) == 0) token.ThrowIfCancellationRequested();
+            if (classes == 1) { classMap[o] = output.Data[o] > 0 ? 0 : -1; continue; }
+            int best = 0; float v = output.Data[o];
+            for (int k = 1; k < classes; k++) { float u = output.Data[k * plane + o]; if (u > v) { v = u; best = k; } }
+            classMap[o] = best - 1;
+        }
+        // 等列段：段 i 覆盖原图局部列 [segStart[i], segStart[i+1])，对应输出列 segColumn[i]。
+        var segStart = new List<int>(); var segColumn = new List<int>();
         for (int x = 0; x < bounds.Width; x++)
-            columns[x] = Math.Max(0, Math.Min(ow - 1, (int)Math.Floor(((x + .5) * map.ScaleX + map.PadX) * kx)));
+        {
+            int column = Math.Max(0, Math.Min(ow - 1, (int)Math.Floor(((x + .5) * map.ScaleX + map.PadX) * kx)));
+            if (segColumn.Count == 0 || segColumn[segColumn.Count - 1] != column) { segStart.Add(x); segColumn.Add(column); }
+        }
+        segStart.Add(bounds.Width);
+        var rowRuns = new List<(int Class, int Start, int End)>();
+        int cachedRow = -1;
         for (int y = 0; y < bounds.Height; y++)
         {
             if ((y & 63) == 0) token.ThrowIfCancellationRequested();
             int oy = Math.Max(0, Math.Min(oh - 1, (int)Math.Floor(((y + .5) * map.ScaleY + map.PadY) * ky)));
-            int current = -1, start = 0;
-            for (int x = 0; x <= bounds.Width; x++)
+            if (oy != cachedRow)
             {
-                int cls = -1;
-                if (x < bounds.Width)
+                cachedRow = oy; rowRuns.Clear();
+                int current = -1, start = 0, rowOffset = oy * ow;
+                for (int i = 0; i < segColumn.Count; i++)
                 {
-                    int o = oy * ow + columns[x];
-                    if (classes == 1) cls = output.Data[o] > 0 ? 0 : -1;
-                    else
-                    {
-                        int best = 0; float v = output.Data[o];
-                        for (int k = 1; k < classes; k++) if (output.Data[k * plane + o] > v) { v = output.Data[k * plane + o]; best = k; }
-                        cls = best - 1;
-                    }
+                    int cls = classMap[rowOffset + segColumn[i]];
+                    if (cls == current) continue;
+                    if (current >= 0) rowRuns.Add((current, start, segStart[i]));
+                    current = cls; start = segStart[i];
                 }
-                if (cls == current) continue;
-                if (current >= 0) runs[current].Add(new RegionRun(bounds.Y + y, bounds.X + start, bounds.X + x));
-                current = cls; start = x;
+                if (current >= 0) rowRuns.Add((current, start, bounds.Width));
             }
+            foreach (var r in rowRuns) runs[r.Class].Add(new RegionRun(bounds.Y + y, bounds.X + r.Start, bounds.X + r.End));
         }
         var segments = runs.Select((r, i) =>
         {

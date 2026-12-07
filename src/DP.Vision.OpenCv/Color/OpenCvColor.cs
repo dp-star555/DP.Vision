@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using DP.Vision.Algorithms;
 using OpenCvSharp;
@@ -31,7 +32,7 @@ internal static class CvColor
 
 /// <summary>
 /// OpenCV 颜色通道（<c>opencv.color-channel</c>）。R/G/B 直接 <c>extractChannel</c> 写进输出缓冲（零中间图）；
-/// H/S/V 先整图 <c>cvtColor</c> 到 HSV（一张 3 通道临时图），再取出所需通道。
+/// H/S/V 按 128 行条带 <c>cvtColor</c> 到 HSV（临时图只有条带大小），再把所需通道直接取进输出缓冲的对应行。
 /// </summary>
 public sealed class OpenCvColorChannelExtractor : IColorChannelExtractor
 {
@@ -48,10 +49,17 @@ public sealed class OpenCvColorChannelExtractor : IColorChannelExtractor
             if (channel <= EColorChannel.Blue) Cv2.ExtractChannel(source, target, CvColor.Index(info.Layout, channel));
             else
             {
+                // 按行条带：HSV 临时图只有条带大小（整幅 16MP 的 HSV 是 48 MB），取出的通道直接写进输出缓冲对应行。
                 using var hsv = new Mat();
-                Cv2.CvtColor(source, hsv, CvColor.ToHsv(info.Layout));
-                token.ThrowIfCancellationRequested();
-                Cv2.ExtractChannel(hsv, target, channel - EColorChannel.Hue);
+                for (int y0 = 0; y0 < info.Height; y0 += StripRows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int rows = Math.Min(StripRows, info.Height - y0);
+                    using var strip = new Mat(source, new Rect(0, y0, info.Width, rows));
+                    using var output = new Mat(target, new Rect(0, y0, info.Width, rows));
+                    Cv2.CvtColor(strip, hsv, CvColor.ToHsv(info.Layout));
+                    Cv2.ExtractChannel(hsv, output, channel - EColorChannel.Hue);
+                }
             }
         }
         catch
@@ -61,6 +69,9 @@ public sealed class OpenCvColorChannelExtractor : IColorChannelExtractor
         }
         return CvPixels.Publish(writer, target);
     }
+
+    /// <summary>条带行数。</summary>
+    private const int StripRows = 128;
 }
 
 /// <summary>
@@ -83,30 +94,37 @@ public sealed class OpenCvColorExtractor : IColorExtractor
         else
         {
             using var source = CvPixels.Borrow(frame.Image);
-            using var roi = new Mat(source, CvPixels.Rect(bounds));
-            using var hsv = new Mat();
-            Cv2.CvtColor(roi, hsv, CvColor.ToHsv(info.Layout));
-            token.ThrowIfCancellationRequested();
-            using var selected = new Mat();
-            // 跨 0° 时两段各一次 inRange 再按位或。实测（5MP）比三通道 LUT 标记后一次 inRange 快约一倍：LUT 不走 SIMD 的三通道路径。
-            for (int i = 0; i < hues.Count; i++)
+            using var hsv = new Mat(); using var selected = new Mat(); using var part = new Mat();
+            var runs = new List<RegionRun>();
+            // 按行条带转换+筛选：HSV 中间图只有条带大小、留在缓存里（整幅 5MP 的 HSV 是 15 MB，来回搬运占了大半时间）。逐像素运算，分条结果不变。
+            for (int y0 = 0; y0 < bounds.Height; y0 += StripRows)
             {
-                var lower = new Scalar(hues[i].Low, s.Low, v.Low);
-                var upper = new Scalar(hues[i].High, s.High, v.High);
-                if (i == 0) Cv2.InRange(hsv, lower, upper, selected);
-                else
+                token.ThrowIfCancellationRequested();
+                int rows = Math.Min(StripRows, bounds.Height - y0);
+                using var roi = new Mat(source, new Rect(bounds.X, bounds.Y + y0, bounds.Width, rows));
+                Cv2.CvtColor(roi, hsv, CvColor.ToHsv(info.Layout));
+                // 跨 0° 时两段各一次 inRange 再按位或。实测（5MP）比三通道 LUT 标记后一次 inRange 快约一倍：LUT 不走 SIMD 的三通道路径。
+                for (int i = 0; i < hues.Count; i++)
                 {
-                    using var part = new Mat();
-                    Cv2.InRange(hsv, lower, upper, part);
-                    Cv2.BitwiseOr(selected, part, selected);
+                    var lower = new Scalar(hues[i].Low, s.Low, v.Low);
+                    var upper = new Scalar(hues[i].High, s.High, v.High);
+                    if (i == 0) Cv2.InRange(hsv, lower, upper, selected);
+                    else
+                    {
+                        Cv2.InRange(hsv, lower, upper, part);
+                        Cv2.BitwiseOr(selected, part, selected);
+                    }
                 }
+                OpenCvRegionProcessor.ReadInto(runs, selected, bounds.X, bounds.Y + y0, token);
             }
-            token.ThrowIfCancellationRequested();
-            region = OpenCvRegionProcessor.Read(selected, bounds.X, bounds.Y, token);
+            region = new RegionGeometry(runs);
         }
         if (mask != null) region = RegionAnalysisResult.Intersect(region, mask, token);
         return new RegionAnalysisResult(frame.FrameId, info.Width, info.Height, region);
     }
+
+    /// <summary>条带行数：每条 HSV 中间图约 width×128×3B。</summary>
+    private const int StripRows = 128;
 }
 
 /// <summary>
