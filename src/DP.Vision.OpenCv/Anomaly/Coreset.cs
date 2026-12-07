@@ -20,7 +20,26 @@ internal static class Coreset
     /// <param name = "token">协作式取消标记。</param>
     internal static int[] Select(Mat data, int k, int seed, CancellationToken token)
     {
-        int n = data.Rows;
+        int cols = data.Cols;
+        return Select(
+            data.Rows,
+            cols,
+            (row, target, offset) => System.Runtime.InteropServices.Marshal.Copy(data.Ptr(row), target, offset, cols),
+            k,
+            seed,
+            token
+        );
+    }
+
+    /// <summary>同上，但不要求全部特征先拼成矩阵：只按行号读取随机抽中的候选行（行数可达几十万时省去整块拷贝）。</summary>
+    /// <param name = "n">总行数。</param>
+    /// <param name = "dimensions">每行维数。</param>
+    /// <param name = "copyRow">把第 row 行复制到 target[offset..offset+dimensions)。</param>
+    /// <param name = "k">目标行数。</param>
+    /// <param name = "seed">种子。</param>
+    /// <param name = "token">取消。</param>
+    internal static int[] Select(int n, int dimensions, Action<int, float[], int> copyRow, int k, int seed, CancellationToken token)
+    {
         if (n <= k)
         {
             var all = new int[n];
@@ -42,23 +61,27 @@ internal static class Coreset
             (pool[i], pool[j]) = (pool[j], pool[i]);
         }
 
-        using var candidates = new Mat(m, data.Cols, MatType.CV_32F);
+        var rows = new float[m * dimensions];
         for (int i = 0; i < m; i++)
         {
-            data.Row(pool[i]).CopyTo(candidates.Row(i));
+            copyRow(pool[i], rows, i * dimensions);
         }
 
+        using var candidates = new Mat(m, dimensions, MatType.CV_32F);
+        candidates.SetArray(rows);
+
         n = m;
-        using var projection = new Mat(data.Cols, ProjectedDimensions, MatType.CV_32F);
-        for (int r = 0; r < projection.Rows; r++)
+        // 随机数取用顺序与逐元素 Set 时相同（行优先），投影矩阵逐位不变。
+        var gaussian = new float[dimensions * ProjectedDimensions];
+        for (int i = 0; i < gaussian.Length; i++)
         {
-            for (int c = 0; c < projection.Cols; c++)
-            {
-                double u1 = 1 - random.NextDouble(),
-                    u2 = random.NextDouble();
-                projection.Set(r, c, (float)(Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)));
-            }
+            double u1 = 1 - random.NextDouble(),
+                u2 = random.NextDouble();
+            gaussian[i] = (float)(Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2));
         }
+
+        using var projection = new Mat(dimensions, ProjectedDimensions, MatType.CV_32F);
+        projection.SetArray(gaussian);
 
         using var projected = new Mat();
         Cv2.Gemm(candidates, projection, 1, new Mat(), 0, projected);
