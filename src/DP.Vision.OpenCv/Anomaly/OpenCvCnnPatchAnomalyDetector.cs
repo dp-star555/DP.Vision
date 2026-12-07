@@ -413,12 +413,13 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
             Array.Copy(query.Values, index[i] * d, values, i * d, d);
         }
 
-        using var q = new Mat(index.Length, d, MatType.CV_32F);
-        System.Runtime.InteropServices.Marshal.Copy(values, 0, q.Data, values.Length);
-        using var matcher = new BFMatcher(NormTypes.L2, false);
-        foreach (var m in matcher.Match(q, bank))
+        // 精确最近邻（记忆库按长度排序剪枝 + 部分距离提前放弃，见 PatchNearest），比 BFMatcher 暴力计算快约一个数量级。
+        var memory = new float[bank.Rows * bank.Cols];
+        System.Runtime.InteropServices.Marshal.Copy(bank.Data, memory, 0, memory.Length);
+        var nearest = PatchNearest.Distances(values, index.Length, memory, bank.Rows, d);
+        for (int i = 0; i < index.Length; i++)
         {
-            scores[index[m.QueryIdx]] = m.Distance;
+            scores[index[i]] = nearest[i];
         }
 
         return scores;

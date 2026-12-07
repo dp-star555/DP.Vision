@@ -100,7 +100,7 @@ public sealed partial class OpenCvPatchAnomalyDetector : IPatchAnomalyDetector, 
                     31 + i,
                     token
                 );
-                worst = Math.Max(worst, InteriorMax(Scores(sets[i], others), sets[i], planes[i].Full, p, 1));
+                worst = Math.Max(worst, InteriorMax(Scores(sets[i], others, token), sets[i], planes[i].Full, p, 1));
             }
 
             calibration =
@@ -114,7 +114,7 @@ public sealed partial class OpenCvPatchAnomalyDetector : IPatchAnomalyDetector, 
             using var shifted = Augment(gray);
             var (full, half) = PatchFeatures.Prepare(shifted);
             var augmented = PatchFeatures.Extract(full, half, p, TrainingStride, token);
-            worst = InteriorMax(Scores(augmented, memory), augmented, full, p, TrainingStride);
+            worst = InteriorMax(Scores(augmented, memory, token), augmented, full, p, TrainingStride);
             calibration = "单张良品：平移1像素并轻度模糊的增强图评分";
         }
 
@@ -205,9 +205,7 @@ public sealed partial class OpenCvPatchAnomalyDetector : IPatchAnomalyDetector, 
         else
         {
             query = PatchFeatures.Extract(full, half, p, options.Stride, token);
-            using var memory = new Mat(model.Count, model.Dimensions, MatType.CV_32F);
-            memory.SetArray(model.CopyMemory());
-            scores = Scores(query, memory);
+            scores = PatchNearest.Distances(query.Values.ToArray(), query.Count, model.CopyMemory(), model.Count, model.Dimensions, token);
         }
 
         // 得分写入块中心区域（边长取块的一半与步长中较大者），避免整块外扩使缺陷框偏大。
@@ -613,36 +611,47 @@ public sealed partial class OpenCvPatchAnomalyDetector : IPatchAnomalyDetector, 
             return new Mat(1, d, MatType.CV_32F, Scalar.All(0));
         }
 
-        using var all = new Mat(n, d, MatType.CV_32F);
-        all.SetArray(sets.SelectMany(s => s.Values).ToArray());
-        var keep = Coreset.Select(all, capacity, seed, token);
-        var result = new Mat(keep.Length, d, MatType.CV_32F);
-        for (int i = 0; i < keep.Length; i++)
+        // 不再把全部良品块（stride 1 时几十万块、数百 MB）拼成一个矩阵：核心集只读随机抽中的候选行和最终保留的行，
+        // 按全局行号直接从各集合复制，选取结果与拼接后再选完全相同。
+        var starts = new int[sets.Count + 1];
+        for (int i = 0; i < sets.Count; i++)
         {
-            all.Row(keep[i]).CopyTo(result.Row(i));
+            starts[i + 1] = starts[i] + sets[i].Count;
         }
 
+        void CopyRow(int row, float[] target, int offset)
+        {
+            int set = Array.BinarySearch(starts, row);
+            set = set >= 0 ? set : ~set - 1;
+            while (sets[set].Count == 0 || row >= starts[set + 1])
+            {
+                set++;
+            }
+
+            sets[set].Values.CopyTo((row - starts[set]) * d, target, offset, d);
+        }
+
+        var keep = Coreset.Select(n, d, CopyRow, capacity, seed, token);
+        var values = new float[keep.Length * d];
+        for (int i = 0; i < keep.Length; i++)
+        {
+            CopyRow(keep[i], values, i * d);
+        }
+
+        var result = new Mat(keep.Length, d, MatType.CV_32F);
+        result.SetArray(values);
         return result;
     }
 
-    /// <summary>每个查询块到记忆库最近块的L2距离。</summary>
-    private static float[] Scores(PatchFeatures.Set query, Mat memory)
+    /// <summary>每个查询块到记忆库最近块的L2距离（精确最近邻，见 <see cref="PatchNearest"/>）。</summary>
+    private static float[] Scores(PatchFeatures.Set query, Mat memory, CancellationToken token)
     {
         if (query.Count == 0)
         {
             return Array.Empty<float>();
         }
 
-        using var q = new Mat(query.Count, query.Dimensions, MatType.CV_32F);
-        q.SetArray(query.Values.ToArray());
-        using var matcher = new BFMatcher(NormTypes.L2, false);
-        var matches = matcher.Match(q, memory);
-        var scores = new float[query.Count];
-        foreach (var m in matches)
-        {
-            scores[m.QueryIdx] = m.Distance;
-        }
-
-        return scores;
+        memory.GetArray(out float[] bank);
+        return PatchNearest.Distances(query.Values.ToArray(), query.Count, bank, memory.Rows, query.Dimensions, token);
     }
 }
