@@ -58,7 +58,8 @@ public sealed class RegionAnalysisResult : IVisionDisplayFact
     /// <returns>精确交集。</returns>
     public static RegionGeometry Intersect(RegionGeometry a, RegionGeometry b, CancellationToken token = default)
     {
-        if (a == null || b == null) throw new ArgumentNullException(nameof(a));
+        if (a == null) throw new ArgumentNullException(nameof(a));
+        if (b == null) throw new ArgumentNullException(nameof(b));
         return a.Intersect(b, token);
     }
 }

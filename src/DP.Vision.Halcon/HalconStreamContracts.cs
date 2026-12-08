@@ -57,6 +57,19 @@ internal interface IHalconGrabFrame : IDisposable
 }
 
 /// <summary>
+/// 可选能力：三通道 byte 图像直接从 HALCON 的三个平面交错写成中立 BGR，只搬运一次、不经过托管数组。
+/// 不实现时 <see cref="HalconNeutralFrames"/> 退回逐通道复制。
+/// </summary>
+internal interface IHalconInterleavingFrame
+{
+    /// <summary>把 R/G/B 三个平面交错写入 BGR24 目标。</summary>
+    /// <param name="destination">目标首地址，至少 <paramref name="length"/> 字节可写。</param>
+    /// <param name="length">字节数，必须等于 <c>Width * Height * 3</c>。</param>
+    /// <param name="token">按行检查的取消令牌。</param>
+    void InterleaveBgrInto(IntPtr destination, int length, System.Threading.CancellationToken token);
+}
+
+/// <summary>
 /// 一台 HALCON 采集设备上全部设备侧动作的唯一入口；由 HALCON 实现或由测试替身实现。
 /// <para>
 /// 本接口代表<b>同一个 <c>HFramegrabber</c> 句柄</b>：主动单次采集与外部回调持续取流都走它，

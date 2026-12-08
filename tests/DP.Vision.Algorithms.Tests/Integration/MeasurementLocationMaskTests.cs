@@ -65,7 +65,7 @@ public sealed class MeasurementLocationMaskTests
     {
         using var image = VisionImage.CopyFrom(new ImageInfo(16, 16, EPixelLayout.Gray8), new byte[256]);
         using var frame = new ImageFrame("blank", image);
-        Assert.ThrowsExactly<InvalidOperationException>(() => new OpenCvEdgeMeasurer().Measure(frame,
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => new OpenCvEdgeMeasurer().Measure(frame,
             new PixelBounds(0, 0, 16, 16), new EdgeMeasurementOptions(EEdgeModel.Line)));
     }
 

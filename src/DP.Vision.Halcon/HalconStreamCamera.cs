@@ -20,7 +20,7 @@ namespace DP.Vision.Halcon;
 /// <c>HObject</c> 不可变、指针稳定，这样换来的是不缓存任何需要显式释放的 <c>HTuple</c>。
 /// </para>
 /// </summary>
-internal sealed class HObjectGrabFrame : IHalconGrabFrame
+internal sealed class HObjectGrabFrame : IHalconGrabFrame, IHalconInterleavingFrame
 {
     private readonly HObject _image;
     private readonly bool _ownsImage;
@@ -178,6 +178,39 @@ internal sealed class HObjectGrabFrame : IHalconGrabFrame
         using (pointer) using (type) using (width) using (height)
         {
             Buffer.MemoryCopy((void*)pointer.IP, (void*)destination, length, length);
+        }
+    }
+
+    /// <inheritdoc/>
+    public unsafe void InterleaveBgrInto(IntPtr destination, int length, CancellationToken token)
+    {
+        if (destination == IntPtr.Zero)
+            throw new ArgumentNullException(nameof(destination));
+        if (_disposed != 0)
+            throw new ObjectDisposedException(nameof(HObjectGrabFrame));
+        if (ChannelCount != 3 || PixelTypeName != "byte")
+            throw new NotSupportedException("只有三通道 byte 图像能交错为 BGR24。");
+        var count = checked(Width * Height);
+        if (length != checked(count * 3))
+            throw new ArgumentException($"目标长度必须等于 Width*Height*3（{count * 3}），实得 {length}。", nameof(length));
+
+        HOperatorSet.GetImagePointer3(
+            _image, out var red, out var green, out var blue, out var pixelType, out var w, out var h);
+        using (red) using (green) using (blue) using (pixelType) using (w) using (h)
+        {
+            byte* r = (byte*)red.IP, g = (byte*)green.IP, b = (byte*)blue.IP, target = (byte*)destination;
+            for (var y = 0; y < Height; y++)
+            {
+                token.ThrowIfCancellationRequested();
+                int row = y * Width;
+                for (var x = 0; x < Width; x++)
+                {
+                    int i = row + x, o = i * 3;
+                    target[o] = b[i];
+                    target[o + 1] = g[i];
+                    target[o + 2] = r[i];
+                }
+            }
         }
     }
 

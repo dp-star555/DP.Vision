@@ -46,7 +46,8 @@ public static class VisionCoordinateBuilder
     /// <param name="definition">定义。</param><param name="frame">本帧。</param><param name="xAxis">正X线。</param><param name="crossLine">交线。</param><param name="scale">像素/局部单位。</param><returns>映射。</returns>
     public static VisionCoordinateSystem FromLines(VisionCoordinateDefinition definition, ImageFrame frame, VisionLine xAxis, VisionLine crossLine, double scale = 1)
     {
-        if (xAxis == null || crossLine == null) throw new ArgumentNullException(nameof(xAxis));
+        if (xAxis == null) throw new ArgumentNullException(nameof(xAxis));
+        if (crossLine == null) throw new ArgumentNullException(nameof(crossLine));
         ValidatePoint(xAxis.A, frame); ValidatePoint(xAxis.B, frame); ValidatePoint(crossLine.A, frame); ValidatePoint(crossLine.B, frame);
         var p = xAxis.A.ImagePosition; var q = crossLine.A.ImagePosition;
         double rx = xAxis.B.ImagePosition.X - p.X, ry = xAxis.B.ImagePosition.Y - p.Y;
@@ -94,7 +95,8 @@ public static class VisionCoordinateBuilder
     }
     private static void ValidatePoint(VisionPoint point, ImageFrame frame)
     {
-        if (point == null || frame == null) throw new ArgumentNullException(nameof(point));
+        if (point == null) throw new ArgumentNullException(nameof(point));
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
         if (point.FrameId != frame.FrameId) throw new InvalidOperationException("构建坐标的点必须来自本帧。");
         point.CoordinateSystem?.ValidateFrame(frame);
     }

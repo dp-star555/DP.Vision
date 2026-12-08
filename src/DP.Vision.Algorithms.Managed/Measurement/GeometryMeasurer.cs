@@ -14,7 +14,8 @@ public sealed class GeometryMeasurer : IGeometryMeasurer
     public GeometricDistanceResult PointToPoint(VisionPoint a, VisionPoint b, EVisionCoordinateSpace space = EVisionCoordinateSpace.Image, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (a == null || b == null) throw new ArgumentNullException(nameof(a));
+        if (a == null) throw new ArgumentNullException(nameof(a));
+        if (b == null) throw new ArgumentNullException(nameof(b));
         Validate(a, b, space, EVisionLineDistanceMode.InfiniteLines);
         return Result(a.Position(space), b.Position(space), a, space, EVisionLineDistanceMode.InfiniteLines, EVisionDistanceKind.PointToPoint);
     }
@@ -24,7 +25,8 @@ public sealed class GeometryMeasurer : IGeometryMeasurer
         EVisionLineDistanceMode mode = EVisionLineDistanceMode.InfiniteLines, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (point == null || line == null) throw new ArgumentNullException(nameof(point));
+        if (point == null) throw new ArgumentNullException(nameof(point));
+        if (line == null) throw new ArgumentNullException(nameof(line));
         Validate(point, line.A, space, mode);
         var position = point.Position(space);
         var foot = Project(position, line.A.Position(space), line.B.Position(space), mode == EVisionLineDistanceMode.Segments);
@@ -36,7 +38,8 @@ public sealed class GeometryMeasurer : IGeometryMeasurer
         EVisionLineDistanceMode mode = EVisionLineDistanceMode.InfiniteLines, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (a == null || b == null) throw new ArgumentNullException(nameof(a));
+        if (a == null) throw new ArgumentNullException(nameof(a));
+        if (b == null) throw new ArgumentNullException(nameof(b));
         Validate(a.A, b.A, space, mode);
         var p = a.A.Position(space); var q = b.A.Position(space);
         var aEnd = a.B.Position(space); var bEnd = b.B.Position(space);

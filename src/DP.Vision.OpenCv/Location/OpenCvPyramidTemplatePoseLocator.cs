@@ -38,7 +38,9 @@ public sealed class OpenCvPyramidTemplatePoseLocator : ITemplatePoseLocator, IDi
     /// <inheritdoc/>
     public TemplatePoseResult Locate(ImageFrame frame, ImageFrame template, PixelBounds bounds, TemplatePoseOptions options, CancellationToken token = default, RegionGeometry? regionMask = null)
     {
-        if (frame == null || template == null || options == null) throw new ArgumentNullException(nameof(frame));
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
+        if (template == null) throw new ArgumentNullException(nameof(template));
+        if (options == null) throw new ArgumentNullException(nameof(options));
         if (!bounds.Fits(frame.Image)) throw new ArgumentOutOfRangeException(nameof(bounds));
         VisionImage.RequireGray8(frame.Image, "模板匹配"); VisionImage.RequireGray8(template.Image, "模板匹配的模板图像");
         var info = template.Image.Info;

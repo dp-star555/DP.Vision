@@ -29,7 +29,7 @@ public abstract class EdgeMeasurerConformance
         Assert.IsTrue(found.PointCount >= size - 2, $"points={found.PointCount}");
         Assert.AreEqual(20.5, found.A.X, .01); Assert.AreEqual(20.5, found.B.X, .01);
         Assert.AreEqual(0, found.RmsError, .01);
-        Assert.ThrowsExactly<InvalidOperationException>(() => engine.Measure(frame, bounds, new EdgeMeasurementOptions(EEdgeModel.Line, 90, 90)));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => engine.Measure(frame, bounds, new EdgeMeasurementOptions(EEdgeModel.Line, 90, 90)));
     }
 
     /// <summary>斜直线：抗锯齿渲染的 x = 15.3 + 0.2·y，拟合方向与位置在像素级容差内。</summary>
@@ -84,14 +84,14 @@ public abstract class EdgeMeasurerConformance
         Assert.AreEqual(25.5, Math.Min(result.A.Y, result.B.Y), .01); Assert.AreEqual(28.5, Math.Max(result.A.Y, result.B.Y), .01);
     }
 
-    /// <summary>平坦图像没有边缘证据，明确抛出 InvalidOperationException。</summary>
+    /// <summary>平坦图像没有边缘证据，明确抛出证据不足的 AlgorithmStatusException。</summary>
     [TestMethod]
     public void FlatImage_ThrowsInsufficientEvidence()
     {
         var engine = Create();
         using var image = ConformanceImages.Gray(20, 20, (x, y) => 90);
         using var frame = new ImageFrame("edge-flat", image);
-        Assert.ThrowsExactly<InvalidOperationException>(() => engine.Measure(frame, new PixelBounds(0, 0, 20, 20), new EdgeMeasurementOptions(EEdgeModel.Circle)));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => engine.Measure(frame, new PixelBounds(0, 0, 20, 20), new EdgeMeasurementOptions(EEdgeModel.Circle)));
     }
 
     /// <summary>彩色输入不隐式转换。</summary>

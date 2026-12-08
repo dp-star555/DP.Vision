@@ -12,7 +12,8 @@ public sealed class CaliperMeasurer : ICaliperMeasurer
     /// <inheritdoc/>
     public unsafe CaliperResult Measure(ImageFrame frame, CaliperOptions options, CancellationToken token = default)
     {
-        if (frame == null || options == null) throw new ArgumentNullException(nameof(frame));
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
+        if (options == null) throw new ArgumentNullException(nameof(options));
         token.ThrowIfCancellationRequested();
         var info = frame.Image.Info;
         VisionImage.RequireGray8(frame.Image, "亚像素卡尺");

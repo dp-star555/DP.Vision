@@ -74,31 +74,31 @@ internal static class HalconNeutralFrames
         // 像素直接落进中立图像缓冲池里的写入方：灰度一次整块复制，彩色一次交错，不再经过整图托管数组。
         using var writer = VisionImage.CreateWriter(info, clear: false);
         var stopwatch = Stopwatch.StartNew();
-        if (layout == EPixelLayout.Bgr24)
+        if (layout == EPixelLayout.Bgr24 && frame is IHalconInterleavingFrame planar)
         {
+            // 原生三平面直接交错进中立缓冲：一次搬运，没有整图托管数组。
+            planar.InterleaveBgrInto(writer.Pointer, info.ByteLength, token);
+        }
+        else if (layout == EPixelLayout.Bgr24)
+        {
+            // 退回路径：复用一块通道缓冲，按 B、G、R 依次写进交错位置，托管分配从三块降到一块。
             var count = checked(frame.Width * frame.Height);
-            var red = new byte[count];
-            var green = new byte[count];
-            var blue = new byte[count];
-            frame.CopyChannelInto(0, red);
-            token.ThrowIfCancellationRequested();
-            frame.CopyChannelInto(1, green);
-            token.ThrowIfCancellationRequested();
-            frame.CopyChannelInto(2, blue);
-
-            // HALCON 三个通道是分离平面，中立布局要求 BGR 交错。
+            var plane = new byte[count];
             unsafe
             {
                 var bytes = (byte*)writer.Pointer;
-                for (var y = 0; y < frame.Height; y++)
+                for (var channel = 0; channel < 3; channel++)
                 {
                     token.ThrowIfCancellationRequested();
-                    for (var x = 0; x < frame.Width; x++)
+                    frame.CopyChannelInto(channel, plane);
+                    // HALCON 通道 0/1/2 为 R/G/B，中立布局字节序为 B/G/R。
+                    var offset = 2 - channel;
+                    for (var y = 0; y < frame.Height; y++)
                     {
-                        var index = (y * frame.Width) + x;
-                        bytes[(index * 3) + 0] = blue[index];
-                        bytes[(index * 3) + 1] = green[index];
-                        bytes[(index * 3) + 2] = red[index];
+                        token.ThrowIfCancellationRequested();
+                        var row = y * frame.Width;
+                        for (var x = 0; x < frame.Width; x++)
+                            bytes[((row + x) * 3) + offset] = plane[row + x];
                     }
                 }
             }

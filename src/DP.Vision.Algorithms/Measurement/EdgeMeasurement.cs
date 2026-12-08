@@ -68,14 +68,14 @@ public sealed class EdgeMeasurementResult
     /// </summary>
     /// <param name="frameId">输入身份。</param><param name="model">拟合模型。</param>
     /// <param name="points">原图像素边界坐标下的边缘点。</param><param name="minimumPoints">最少点数。</param><param name="token">取消。</param>
-    /// <returns>测量事实；点数不足或直线方向不唯一时抛出 <see cref="InvalidOperationException"/>。</returns>
+    /// <returns>测量事实；点数不足或直线方向不唯一时抛出 <see cref="AlgorithmStatusException"/>（证据不足）。</returns>
     public static EdgeMeasurementResult FromPoints(string frameId, EEdgeModel model, IReadOnlyList<Coordinate2D> points, int minimumPoints, CancellationToken token = default)
     {
         if (points == null) throw new ArgumentNullException(nameof(points));
-        if (points.Count < Math.Max(3, minimumPoints)) throw new InvalidOperationException("Insufficient edge evidence for measurement.");
+        if (points.Count < Math.Max(3, minimumPoints)) throw AlgorithmStatusException.InsufficientEvidence("insufficient_edge_points", "Insufficient edge evidence for measurement.");
         if (model == EEdgeModel.Circle)
         {
-            var center = CalibrationSolver.FitRotationCenter(points, token);
+            var center = GeometryFitting.FitCircleCenter(points, token);
             double radius = 0;
             foreach (var p in points) radius += Distance(p, center);
             radius /= points.Count;
@@ -90,7 +90,7 @@ public sealed class EdgeMeasurementResult
         double xx = 0, yy = 0, xy = 0;
         foreach (var p in points) { double x = p.X - mx, y = p.Y - my; xx += x * x; yy += y * y; xy += x * y; }
         double separation = Math.Sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
-        if (separation <= 1e-10 * (xx + yy)) throw new InvalidOperationException("Edge cloud has no unique line direction.");
+        if (separation <= 1e-10 * (xx + yy)) throw AlgorithmStatusException.InsufficientEvidence("ambiguous_line_direction", "Edge cloud has no unique line direction.");
         double angle = .5 * Math.Atan2(2 * xy, xx - yy), dx = Math.Cos(angle), dy = Math.Sin(angle);
         double min = double.PositiveInfinity, max = double.NegativeInfinity, residual = 0;
         foreach (var p in points)

@@ -86,7 +86,7 @@ public sealed class LocatedRangeTests
         var located = measured.InCoordinates(parent); Assert.AreEqual(measured.A.X, located.LocatedA!.ImagePosition.X);
         using var blankImage = VisionImage.CopyFrom(new ImageInfo(64, 64, EPixelLayout.Gray8), new byte[4096]);
         using var blank = new ImageFrame("blank", blankImage);
-        Assert.ThrowsExactly<InvalidOperationException>(() => new OpenCvEdgeMeasurer().Measure(blank, new PixelBounds(0, 0, 64, 64),
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => new OpenCvEdgeMeasurer().Measure(blank, new PixelBounds(0, 0, 64, 64),
             new EdgeMeasurementOptions(EEdgeModel.Line), regionMask: mask));
     }
 }

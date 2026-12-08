@@ -47,9 +47,9 @@ public sealed class RobustCircleFitterTests
     {
         var fitter = new RobustCircleFitter();
         var line = Enumerable.Range(0, 6).Select(i => new PointD(i, 2 * i)).ToArray();
-        Assert.ThrowsExactly<InvalidOperationException>(() => fitter.Fit("frame", line));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => fitter.Fit("frame", line));
         var sparse = new[] { new PointD(0, 0), new PointD(10, 0), new PointD(0, 10), new PointD(50, 50) };
-        Assert.ThrowsExactly<InvalidOperationException>(() => fitter.Fit("frame", sparse, .1, minimumInliers: 4));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => fitter.Fit("frame", sparse, .1, minimumInliers: 4));
         Assert.ThrowsExactly<ArgumentException>(() => fitter.Fit("frame", sparse.Take(2).ToArray()));
         Assert.ThrowsExactly<ArgumentException>(() => fitter.Fit("frame", sparse, distanceThreshold: 0));
     }

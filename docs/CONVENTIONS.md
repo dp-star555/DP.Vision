@@ -42,7 +42,7 @@
 
 ## 标定
 
-- **N 点标定**：在所选模型下最小化目标坐标中的残差平方和。相似允许镜像（取残差较小的一支），仿射为线性最小二乘，透视为非线性最小二乘。点数不足或共线抛 `InvalidOperationException`，不自动剔除离群点。
+- **N 点标定**：在所选模型下最小化目标坐标中的残差平方和。相似允许镜像（取残差较小的一支），仿射为线性最小二乘，透视为非线性最小二乘。点数不足或共线抛 `InvalidOperationException`，不自动剔除离群点。圆心与平面拟合在与领域无关的 `GeometryFitting` 里，测量和标定共用，互不引用。
 - 矩阵行优先、`H[8] = 1`；残差、RMS 统一由 `PlaneCalibration.FromMatrix` 计算。
 - **相机到世界坐标** `VisionCalibration`：可选镜头畸变 + 平面 N 点映射 + 可选旋转中心。畸变只在点上去除（原图像素 → 同一相机的理想像素），检测仍在原图上做；引擎只拟合平面映射，去畸变、旋转中心拟合（旋转轨迹点为原图像素，先映射到世界再拟合圆）和校验是共享规则。世界坐标方向由标定点决定，图像 Y 向下而机械 Y 向上时用相似/仿射的镜像。
 - **相机身份** `ImageFrame.SourceId`：采集时写入逻辑源身份；像素几何不变的派生图沿用，几何改变的派生图（几何变换、去畸变）换新身份或清空。标定记录相机身份和图像尺寸，映射前用 `ValidateFrame` 拒绝别的相机或尺寸不同的图像；任一方身份为空时不比较。
@@ -50,9 +50,10 @@
 
 ## 分数与结果
 
-- 分数在 0..1 之间，但含义由各引擎定义，不同引擎的分数不能直接比较，阈值需分别确认。
+- 分数在 0..1 之间，但含义由各引擎定义，不同引擎的分数不能直接比较，阈值需分别确认。平移模板定位（灰度平方差）默认阈值 0.95：平方差分数不对对比度归一，平坦区域对花纹模板也能得 0.9 以上。
 - **空结果是正常完成**（没找到 Blob、没有边缘），不是错误。
-- **明确失败**：参数非法抛 `ArgumentException`；像素格式不支持抛 `NotSupportedException`；证据不足、退化等无法给出结果的情况抛 `InvalidOperationException`；未部署引擎 SDK 抛 `PlatformNotSupportedException`。不静默降级，也不自动换引擎。
+- **明确失败**：参数非法抛 `ArgumentException`，参数名指向真正出错的那个参数；像素格式不支持抛 `NotSupportedException`；证据不足、退化等无法给出结果的情况抛 `AlgorithmStatusException`（继承 `InvalidOperationException`，带 `Status` 和稳定的 `ReasonCode`）；预算、不变量违反仍抛 `InvalidOperationException`；未部署引擎 SDK 抛 `PlatformNotSupportedException`。不静默降级，也不自动换引擎。
+- **两条失败通道**：结果类型自带状态的（读码、缺陷、字符比对等）用 `Status` 带内报告；"成功才构造"的结果类型（边缘、卡尺、拟合、Blob 等）`Status` 恒为 `Completed`，失败走异常。调用方用 `AlgorithmStatus.Classify(exception)` 把异常归成检测结论（证据不足 / 不支持的输入），返回 null 的才是故障。
 - 输入图像只读：算子不得修改借来的像素，输出是调用方拥有的新图像。
 
 ## 一致性测试
