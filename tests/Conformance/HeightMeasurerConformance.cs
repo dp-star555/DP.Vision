@@ -83,9 +83,10 @@ public abstract class HeightMeasurerConformance
     public void EmptyAndOutOfRange()
     {
         var map = VisionHeightMap.FromHeights(4, 4, Enumerable.Repeat(float.NaN, 16).ToArray());
-        var result = Create().Measure(map, Rect(1, 1, 2, 2));
+        var measurer = Create();
+        var result = measurer.Measure(map, Rect(1, 1, 2, 2));
         Assert.AreEqual(4, result.RegionCount); Assert.AreEqual(0, result.ValidCount); Assert.AreEqual(0, result.ValidRatio);
         Assert.IsTrue(double.IsNaN(result.Mean)); Assert.AreEqual(0, result.DisplayItems.Count);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Create().Measure(map, Rect(3, 0, 2, 1)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => measurer.Measure(map, Rect(3, 0, 2, 1)));
     }
 }

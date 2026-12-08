@@ -71,7 +71,8 @@ public abstract class PointCloudFilterConformance
     public void InvalidOptions_Rejected()
     {
         var cloud = Surface(0, out _);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Create().Filter(cloud, new PointCloudFilterOptions { VoxelSize = -1 }));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Create().Filter(cloud, new PointCloudFilterOptions { OutlierNeighbors = 500 }));
+        var filter = Create();
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => filter.Filter(cloud, new PointCloudFilterOptions { VoxelSize = -1 }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => filter.Filter(cloud, new PointCloudFilterOptions { OutlierNeighbors = 500 }));
     }
 }
