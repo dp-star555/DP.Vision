@@ -6,7 +6,7 @@ using System.Threading;
 namespace DP.Vision.Algorithms;
 
 /// <summary>鲁棒圆拟合的圆心、半径、内点索引和残差，不拥有图像。</summary>
-public sealed class RobustCircleResult
+public sealed class RobustCircleResult : IVisionDisplayFact
 {
     /// <summary>创建拟合结果；因为结果类型属于中立契约，任何引擎（托管、OpenCV、HALCON）都可以构造。</summary>
     /// <param name="frameId">来源帧。</param><param name="center">原图像素圆心。</param><param name="radius">原图像素半径。</param>
@@ -47,6 +47,14 @@ public sealed class RobustCircleResult
     public double RmsError { get; }
     /// <summary>完成状态，不是产品判定。</summary>
     public EAlgorithmStatus Status => EAlgorithmStatus.Completed;
+    /// <inheritdoc/>
+    public IReadOnlyList<VisionDisplayItem> DisplayItems => new[]
+    {
+        new VisionDisplayItem(new EllipseGeometry(Center, Radius, Radius), EVisionDisplayRole.Result, FormattableString.Invariant($"R {Radius:F3}")),
+        VisionDisplayItem.Point(Center, EVisionDisplayRole.Result)
+    };
+    /// <inheritdoc/>
+    public string Summary => FormattableString.Invariant($"鲁棒圆 圆心({Center.X:F3},{Center.Y:F3}) 半径 {Radius:F3}px；内点 {InlierCount}；RMS {RmsError:F4}px。");
 }
 
 /// <summary>确定性、有预算的RANSAC圆拟合能力。</summary>

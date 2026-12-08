@@ -290,3 +290,11 @@ public sealed class OnnxRuntimeDeepNetworkConformanceTests : DeepNetworkConforma
     /// <inheritdoc/>
     protected override IDeepNetwork Load(string path) => new DP.Vision.PPOcr.Onnx.OnnxRuntimeDeepNetwork(System.IO.File.ReadAllBytes(path));
 }
+
+/// <summary>OpenCV 图像保存一致性。</summary>
+[TestClass]
+public sealed class OpenCvImageFileWriterConformanceTests : ImageFileWriterConformance
+{
+    /// <inheritdoc/>
+    protected override IImageFileWriter Create() => new OpenCvImageFileWriter();
+}
