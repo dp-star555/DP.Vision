@@ -9,10 +9,12 @@ internal sealed class PointBuffer
     private float[] _xyz, _intensity, _normal; private byte[] _rgb;
     private readonly bool _hasIntensity, _hasNormal, _hasColor;
 
-    public PointBuffer(long expected, bool intensity, bool normal, bool color)
+    /// <param name="expected">头部声明的点数。</param><param name="intensity">有强度。</param><param name="normal">有法向。</param><param name="color">有颜色。</param>
+    /// <param name="capacityHint">按文件剩余长度估计的点数上限（见 <see cref="HeaderReader.CapacityHint"/>）；预分配取两者较小者，不够时再增长。</param>
+    public PointBuffer(long expected, bool intensity, bool normal, bool color, long capacityHint = long.MaxValue)
     {
         if (expected < 0 || expected > VisionPointCloud.MaxPoints) throw new InvalidDataException("点数超出上限：" + expected);
-        int capacity = (int)Math.Max(16, expected);
+        int capacity = (int)Math.Max(16, Math.Min(expected, Math.Max(0, capacityHint)));
         _hasIntensity = intensity; _hasNormal = normal; _hasColor = color;
         _xyz = new float[capacity * 3];
         _intensity = intensity ? new float[capacity] : Array.Empty<float>();

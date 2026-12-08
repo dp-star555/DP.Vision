@@ -71,8 +71,11 @@ public sealed class HeightMeasurer : IHeightMeasurer
         double sq = 0; foreach (var q in sqParts) sq += q;
         var counts = new int[groups]; for (int g = 0; g < groups; g++) counts[g] = parts[g].Count;
         double median = Median(partHeights, counts, min, max);
-        double flatness = 0;
-        var own = PlaneMath.FromSums(n, map.OffsetX, map.OffsetY, originZ, acc0.X, acc0.Y, acc0.Z, acc0.XX, acc0.XY, acc0.XZ, acc0.YY, acc0.YZ, acc0.ZZ);
+        // 平面度要求区域在 XY 上张成面：少于 3 点、单行/单列或共线区域的“自身平面”是竖直面，峰谷恒为 0，没有意义，记为 NaN。
+        double flatness = double.NaN;
+        double cxx = acc0.XX - acc0.X * acc0.X / n, cyy = acc0.YY - acc0.Y * acc0.Y / n, cxy = acc0.XY - acc0.X * acc0.Y / n;
+        bool spansArea = n >= 3 && cxx > 0 && cyy > 0 && cxx * cyy - cxy * cxy > 1e-9 * cxx * cyy;
+        var own = spansArea ? PlaneMath.FromSums(n, map.OffsetX, map.OffsetY, originZ, acc0.X, acc0.Y, acc0.Z, acc0.XX, acc0.XY, acc0.XZ, acc0.YY, acc0.YZ, acc0.ZZ) : null;
         if (own != null)
         {
             // 第二遍只为求平面度的峰谷：按组并行重扫有效点。

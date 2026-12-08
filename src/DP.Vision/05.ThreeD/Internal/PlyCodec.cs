@@ -65,10 +65,11 @@ internal static class PlyCodec
         int inx = Find(e, "nx", "normal_x"), iny = Find(e, "ny", "normal_y"), inz = Find(e, "nz", "normal_z");
         int ir = Find(e, "red", "r", "diffuse_red"), ig = Find(e, "green", "g", "diffuse_green"), ib = Find(e, "blue", "b", "diffuse_blue");
         bool hasN = inx >= 0 && iny >= 0 && inz >= 0, hasC = ir >= 0 && ig >= 0 && ib >= 0;
-        var buffer = new PointBuffer(e.Count, ii >= 0, hasN, hasC);
         var values = new double[e.Properties.Count];
         bool fixedSize = !e.Properties.Exists(p => p.IsList);
         int recordSize = 0; foreach (var p in e.Properties) if (!p.IsList) recordSize += ScalarCodec.Size(p.Type);
+        // 文本每个属性至少 "0 " 两个字节；二进制至少一条记录长。
+        var buffer = new PointBuffer(e.Count, ii >= 0, hasN, hasC, HeaderReader.CapacityHint(stream, reader != null ? 2 * e.Properties.Count : Math.Max(1, recordSize)));
         var offsets = new int[e.Properties.Count];
         for (int i = 0, o = 0; i < offsets.Length; i++) { offsets[i] = o; if (!e.Properties[i].IsList) o += ScalarCodec.Size(e.Properties[i].Type); }
         const int Batch = 4096;

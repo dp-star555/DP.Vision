@@ -11,7 +11,7 @@ namespace DP.Vision.Algorithms;
 public interface IPlaneFitter
 {
     /// <summary>拟合平面。</summary>
-    /// <param name="cloud">点云（有序或无序）。用高度图的局部区域拟合时先用 <see cref="HeightMapRegion.Extract"/> 取点。</param>
+    /// <param name="cloud">点云（有序或无序）。用高度图的局部区域拟合时用 <see cref="HeightMapRegion.FitPlane"/>（局部坐标拟合，避免大偏移下单精度丢位）。</param>
     /// <param name="options">参数；null 用默认值。</param><param name="token">取消。</param><returns>结果。</returns>
     PlaneFitResult Fit(VisionPointCloud cloud, PlaneFitOptions? options = null, CancellationToken token = default);
 }

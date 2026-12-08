@@ -55,16 +55,13 @@ public sealed class VisionHeightMap
         var heights = new float[info.Width * info.Height];
         using (var lease = image.AcquirePixels())
         {
-            if (info.Layout == EPixelLayout.Gray8)
+            IntPtr basePtr = lease.Pointer; bool gray8 = info.Layout == EPixelLayout.Gray8;
+            bool hasInvalid = invalidValue.HasValue; int invalid = invalidValue ?? 0;
+            Chunks.For(heights.Length, (_, s, e) =>
             {
-                byte* p = (byte*)lease.Pointer;
-                for (int i = 0; i < heights.Length; i++) heights[i] = invalidValue.HasValue && p[i] == invalidValue.Value ? float.NaN : (float)(p[i] * zScale + zOffset);
-            }
-            else
-            {
-                ushort* p = (ushort*)lease.Pointer;
-                for (int i = 0; i < heights.Length; i++) heights[i] = invalidValue.HasValue && p[i] == invalidValue.Value ? float.NaN : (float)(p[i] * zScale + zOffset);
-            }
+                if (gray8) { byte* p = (byte*)basePtr; for (long i = s; i < e; i++) heights[i] = hasInvalid && p[i] == invalid ? float.NaN : (float)(p[i] * zScale + zOffset); }
+                else { ushort* p = (ushort*)basePtr; for (long i = s; i < e; i++) heights[i] = hasInvalid && p[i] == invalid ? float.NaN : (float)(p[i] * zScale + zOffset); }
+            });
         }
         return Adopt(info.Width, info.Height, heights, scaleX, scaleY, 0, 0, unit);
     }
@@ -81,18 +78,32 @@ public sealed class VisionHeightMap
         double sy = scaleY ?? scaleX;
         if (!(scaleX > 0) || !(sy > 0)) throw new ArgumentOutOfRangeException(nameof(scaleX));
         var bounds = cloud.GetBounds() ?? throw new InvalidOperationException("点云没有有效点。");
-        long w = (long)Math.Floor((bounds.Max.X - bounds.Min.X) / scaleX + .5) + 1, h = (long)Math.Floor((bounds.Max.Y - bounds.Min.Y) / sy + .5) + 1;
-        if (w > ImageInfo.MaxDimension || h > ImageInfo.MaxDimension || w * h > 400_000_000) throw new ArgumentOutOfRangeException(nameof(scaleX), "采样间距过小，高度图过大。");
+        // 先用浮点判断尺寸：跨度/间距很大时直接转 long 会溢出成负数或任意值。
+        double cw = Math.Floor((bounds.Max.X - bounds.Min.X) / scaleX + .5) + 1, ch = Math.Floor((bounds.Max.Y - bounds.Min.Y) / sy + .5) + 1;
+        if (!(cw <= ImageInfo.MaxDimension) || !(ch <= ImageInfo.MaxDimension) || cw * ch > 400_000_000)
+            throw new ArgumentOutOfRangeException(nameof(scaleX), FormattableString.Invariant($"采样间距过小或点云跨度过大：高度图需要 {cw:G4}×{ch:G4}。"));
+        long w = (long)cw, h = (long)ch;
         var heights = new float[w * h];
-        for (int i = 0; i < heights.Length; i++) heights[i] = float.NaN;
-        var xyz = cloud.RawPositions;
-        for (int i = 0; i < xyz.Length; i += 3)
+        Chunks.For(heights.Length, (_, s, e) => { for (long i = s; i < e; i++) heights[i] = float.NaN; });
+        var xyz = cloud.RawPositions; int count = cloud.Count;
+        // 第一遍并行算出每点的格子（无效点记 -1），第二遍串行取每格最高点（取最大值与顺序无关）。
+        var cell = new int[count];
+        double minX = bounds.Min.X, minY = bounds.Min.Y;
+        Chunks.For(count, (_, s, e) =>
         {
-            float x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
-            if (!VisionPointCloud.Finite(x) || !VisionPointCloud.Finite(y) || !VisionPointCloud.Finite(z)) continue;
-            long c = (long)Math.Floor((x - bounds.Min.X) / scaleX + .5), r = (long)Math.Floor((y - bounds.Min.Y) / sy + .5);
-            long k = r * w + c;
-            if (float.IsNaN(heights[k]) || z > heights[k]) heights[k] = z;
+            for (long i = s; i < e; i++)
+            {
+                float x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2];
+                if (!(x - x == 0 && y - y == 0 && z - z == 0)) { cell[i] = -1; continue; }
+                long c = (long)Math.Floor((x - minX) / scaleX + .5), r = (long)Math.Floor((y - minY) / sy + .5);
+                cell[i] = (int)(r * w + c);
+            }
+        });
+        for (int i = 0; i < count; i++)
+        {
+            int k = cell[i]; if (k < 0) continue;
+            float z = xyz[i * 3 + 2], old = heights[k];
+            if (!(old >= z)) heights[k] = z; // old 为 NaN 时比较为假，直接写入
         }
         return Adopt((int)w, (int)h, heights, scaleX, sy, bounds.Min.X, bounds.Min.Y, cloud.Unit);
     }
@@ -142,32 +153,50 @@ public sealed class VisionHeightMap
     public float[] ToHeightArray() => (float[])_heights.Clone();
 
     /// <summary>有效点数。</summary><returns>个数。</returns>
-    public int CountValid() { int n = 0; foreach (var z in _heights) if (VisionPointCloud.Finite(z)) n++; return n; }
+    public int CountValid()
+    {
+        var h = _heights; var counts = new int[Math.Max(1, Chunks.Count(h.Length))];
+        Chunks.For(h.Length, (k, s, e) => { int n = 0; for (long i = s; i < e; i++) { float z = h[i]; if (z - z == 0) n++; } counts[k] = n; });
+        int total = 0; foreach (var c in counts) total += c;
+        return total;
+    }
 
     /// <summary>有效高度的最小、最大值；没有有效点时返回 null。</summary><returns>范围。</returns>
     public (double Min, double Max)? GetHeightRange()
     {
+        var h = _heights; int chunks = Chunks.Count(h.Length);
+        var lo = new float[Math.Max(1, chunks)]; var hi = new float[lo.Length];
+        Chunks.For(h.Length, (k, s, e) =>
+        {
+            float a = float.MaxValue, b = float.MinValue;
+            for (long i = s; i < e; i++) { float z = h[i]; if (z - z != 0) continue; if (z < a) a = z; if (z > b) b = z; }
+            lo[k] = a; hi[k] = b;
+        });
         double min = double.MaxValue, max = double.MinValue;
-        foreach (var z in _heights) { if (!VisionPointCloud.Finite(z)) continue; if (z < min) min = z; if (z > max) max = z; }
+        for (int k = 0; k < chunks; k++) if (lo[k] <= hi[k]) { if (lo[k] < min) min = lo[k]; if (hi[k] > max) max = hi[k]; }
         return min <= max ? (min, max) : ((double, double)?)null;
     }
 
     /// <summary>转成有序点云（保留 NaN 空洞，宽高与高度图相同）。</summary><returns>点云。</returns>
     public VisionPointCloud ToPointCloud()
     {
-        var xyz = new float[_heights.Length * 3];
-        for (int r = 0, k = 0; r < Height; r++)
+        var xyz = new float[_heights.Length * 3L];
+        var heights = _heights; int w = Width;
+        Chunks.For(Height, (_, s, e) =>
         {
-            float y = (float)(OffsetY + r * ScaleY);
-            for (int c = 0; c < Width; c++, k++)
+            for (long r = s; r < e; r++)
             {
-                float z = _heights[k];
-                bool valid = VisionPointCloud.Finite(z);
-                xyz[k * 3] = valid ? (float)(OffsetX + c * ScaleX) : float.NaN;
-                xyz[k * 3 + 1] = valid ? y : float.NaN;
-                xyz[k * 3 + 2] = z;
+                float y = (float)(OffsetY + r * ScaleY);
+                for (long c = 0, k = r * w; c < w; c++, k++)
+                {
+                    float z = heights[k];
+                    bool valid = z - z == 0;
+                    xyz[k * 3] = valid ? (float)(OffsetX + c * ScaleX) : float.NaN;
+                    xyz[k * 3 + 1] = valid ? y : float.NaN;
+                    xyz[k * 3 + 2] = z;
+                }
             }
-        }
+        }, 16);
         return VisionPointCloud.Adopt(xyz, Width, Height, unit: Unit);
     }
 
@@ -177,15 +206,19 @@ public sealed class VisionHeightMap
         if (reference == null) throw new ArgumentNullException(nameof(reference));
         if (reference.NormalZ < 1e-6) throw new ArgumentException("参考平面不能是竖直面。", nameof(reference));
         var result = new float[_heights.Length];
-        for (int r = 0, k = 0; r < Height; r++)
+        var heights = _heights; int w = Width;
+        Chunks.For(Height, (_, s, e) =>
         {
-            double y = OffsetY + r * ScaleY;
-            for (int c = 0; c < Width; c++, k++)
+            for (long r = s; r < e; r++)
             {
-                float z = _heights[k];
-                result[k] = VisionPointCloud.Finite(z) ? (float)(z - reference.ZAt(OffsetX + c * ScaleX, y)) : float.NaN;
+                double y = OffsetY + r * ScaleY;
+                for (long c = 0, k = r * w; c < w; c++, k++)
+                {
+                    float z = heights[k];
+                    result[k] = z - z == 0 ? (float)(z - reference.ZAt(OffsetX + c * ScaleX, y)) : float.NaN;
+                }
             }
-        }
+        }, 16);
         return Adopt(Width, Height, result, ScaleX, ScaleY, OffsetX, OffsetY, Unit);
     }
 }

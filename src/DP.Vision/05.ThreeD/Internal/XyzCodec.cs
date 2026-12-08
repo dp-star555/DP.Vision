@@ -18,12 +18,13 @@ internal static class XyzCodec
         var reader = new StreamReader(stream, Encoding.UTF8, true, 1 << 16);
         PointBuffer? buffer = null; int columns = 0; bool rgb6 = false;
         var values = new double[9];
-        string? line; long lineNo = 0;
+        string? line; long lineNo = 0, content = 0;
         while ((line = reader.ReadLine()) != null)
         {
             lineNo++;
             var trimmed = line.Trim();
             if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal) || trimmed.StartsWith("//", StringComparison.Ordinal)) continue;
+            content++;
             var t = trimmed.Split(Separators, StringSplitOptions.RemoveEmptyEntries);
             if (t.Length < 3) { if (buffer == null) continue; throw new InvalidDataException($"第 {lineNo} 行少于 3 列。"); }
             int n = Math.Min(t.Length, 9);
@@ -52,6 +53,8 @@ internal static class XyzCodec
             }
             buffer.Add((float)values[0], (float)values[1], (float)values[2], it, nx, ny, nz, r, g, b);
         }
+        // 有内容却一行都解析不出来：不是点云文本（或分隔符不认识），不能当成空点云静默通过。
+        if (buffer == null && content > 0) throw new InvalidDataException($"文本中没有可解析的点（{content} 行都不是“x y z”数字行）。");
         return (buffer ?? new PointBuffer(0, false, false, false)).Build(0, 0, unit);
     }
 

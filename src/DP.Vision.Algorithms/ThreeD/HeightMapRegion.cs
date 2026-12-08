@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace DP.Vision.Algorithms;
 
@@ -11,9 +13,71 @@ public static class HeightMapRegion
     public static VisionPointCloud Extract(VisionHeightMap map, RegionGeometry? region)
     {
         if (map == null) throw new ArgumentNullException(nameof(map));
-        var xyz = new List<float>();
-        ForEachValid(map, region, (c, r, z) => { xyz.Add((float)(map.OffsetX + c * map.ScaleX)); xyz.Add((float)(map.OffsetY + r * map.ScaleY)); xyz.Add(z); });
-        return VisionPointCloud.Adopt(xyz.ToArray(), unit: map.Unit);
+        return Extract(map, region, 0, 0);
+    }
+
+    /// <summary>
+    /// 在高度图区域上拟合平面：取点时以高度图原点为局部原点（X = 列×列间距，Y = 行×行间距），拟合后把平面平移回世界坐标。
+    /// 点云坐标是单精度：偏移很大（例如机床坐标上千毫米、间距微米级）时世界坐标的末位就超过了间距，局部坐标不受影响。
+    /// </summary>
+    /// <param name="fitter">平面拟合实现。</param><param name="map">高度图。</param><param name="region">区域；null 为整幅。</param>
+    /// <param name="options">拟合参数。</param><param name="token">取消。</param><returns>世界坐标下的拟合结果。</returns>
+    public static PlaneFitResult FitPlane(IPlaneFitter fitter, VisionHeightMap map, RegionGeometry? region, PlaneFitOptions? options = null, CancellationToken token = default)
+    {
+        if (fitter == null) throw new ArgumentNullException(nameof(fitter));
+        if (map == null) throw new ArgumentNullException(nameof(map));
+        var local = Extract(map, region, map.OffsetX, map.OffsetY);
+        var fit = fitter.Fit(local, options, token) ?? throw new InvalidOperationException("平面拟合返回空结果。");
+        var p = fit.Plane;
+        var world = new VisionPlane(p.NormalX, p.NormalY, p.NormalZ, p.Distance + p.NormalX * map.OffsetX + p.NormalY * map.OffsetY);
+        return new PlaneFitResult(world, fit.PointCount, fit.InlierCount, fit.RmsError, fit.Flatness, fit.Unit);
+    }
+
+    // 两遍：先按游程段数有效点，再按组并行直接写入结果数组（顺序与逐游程串行相同）。坐标减去 origin（世界坐标时为 0）。
+    private static unsafe VisionPointCloud Extract(VisionHeightMap map, RegionGeometry? region, double originX, double originY)
+    {
+        int w = map.Width;
+        var segments = new List<(int Row, int Start, int End)>();
+        if (region == null) for (int r = 0; r < map.Height; r++) segments.Add((r, 0, w));
+        else
+            foreach (var run in region.Runs)
+            {
+                if (run.Row < 0 || run.Row >= map.Height || run.Start < 0 || run.EndExclusive > w) throw new ArgumentOutOfRangeException(nameof(region), "区域越出高度图。");
+                if (run.EndExclusive > run.Start) segments.Add((run.Row, run.Start, run.EndExclusive));
+            }
+        using var lease = map.AcquireHeights();
+        IntPtr basePtr = lease.Heights;
+        int groups = Math.Max(1, Math.Min(256, segments.Count / 64));
+        var counts = new int[groups + 1];
+        Parallel.For(0, groups, g =>
+        {
+            float* all = (float*)basePtr; int n = 0;
+            for (int i = (int)((long)segments.Count * g / groups), e = (int)((long)segments.Count * (g + 1) / groups); i < e; i++)
+            {
+                var (row, start, end) = segments[i];
+                for (long k = (long)row * w + start, stop = (long)row * w + end; k < stop; k++) { float z = all[k]; if (z - z == 0) n++; }
+            }
+            counts[g + 1] = n;
+        });
+        for (int g = 0; g < groups; g++) counts[g + 1] += counts[g];
+        var xyz = new float[counts[groups] * 3L];
+        double sx = map.ScaleX, sy = map.ScaleY, ox = map.OffsetX - originX, oy = map.OffsetY - originY;
+        Parallel.For(0, groups, g =>
+        {
+            float* all = (float*)basePtr; long o = counts[g] * 3L;
+            for (int i = (int)((long)segments.Count * g / groups), e = (int)((long)segments.Count * (g + 1) / groups); i < e; i++)
+            {
+                var (row, start, end) = segments[i];
+                float y = (float)(oy + row * sy);
+                for (int c = start; c < end; c++)
+                {
+                    float z = all[(long)row * w + c];
+                    if (z - z != 0) continue;
+                    xyz[o] = (float)(ox + c * sx); xyz[o + 1] = y; xyz[o + 2] = z; o += 3;
+                }
+            }
+        });
+        return VisionPointCloud.Adopt(xyz, unit: map.Unit);
     }
 
     /// <summary>遍历区域内的每个像素（含无效），回调列、行、高度（NaN 为无效）；返回区域像素数。</summary>

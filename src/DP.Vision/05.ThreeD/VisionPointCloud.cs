@@ -134,26 +134,41 @@ public sealed class VisionPointCloud
     /// <summary>有效点数。</summary>
     public int CountValid()
     {
-        int n = 0; var p = _positions;
-        for (int i = 0; i + 2 < p.Length; i += 3) if (Finite3(p[i], p[i + 1], p[i + 2])) n++;
-        return n;
+        var p = _positions; int n = Count;
+        var counts = new int[Math.Max(1, Chunks.Count(n))];
+        Chunks.For(n, (k, s, e) => { int c = 0; for (long i = s * 3, end = e * 3; i < end; i += 3) if (Finite3(p[i], p[i + 1], p[i + 2])) c++; counts[k] = c; });
+        int total = 0; foreach (var c in counts) total += c;
+        return total;
     }
 
     /// <summary>有效点的包围盒；没有有效点时返回 null。</summary><returns>包围盒。</returns>
     public Box3D? GetBounds()
     {
-        double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
-        bool any = false;
-        for (int i = 0; i < _positions.Length; i += 3)
+        var p = _positions; int n = Count, chunks = Chunks.Count(n);
+        var parts = new double[Math.Max(1, chunks) * 6];
+        for (int k = 0; k < chunks; k++) { parts[k * 6] = parts[k * 6 + 1] = parts[k * 6 + 2] = double.MaxValue; parts[k * 6 + 3] = parts[k * 6 + 4] = parts[k * 6 + 5] = double.MinValue; }
+        Chunks.For(n, (k, s, e) =>
         {
-            float x = _positions[i], y = _positions[i + 1], z = _positions[i + 2];
-            if (!Finite3(x, y, z)) continue;
-            any = true;
-            if (x < minX) minX = x; if (x > maxX) maxX = x;
-            if (y < minY) minY = y; if (y > maxY) maxY = y;
-            if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            float ax = float.MaxValue, ay = float.MaxValue, az = float.MaxValue, bx = float.MinValue, by = float.MinValue, bz = float.MinValue;
+            for (long i = s * 3, end = e * 3; i < end; i += 3)
+            {
+                float x = p[i], y = p[i + 1], z = p[i + 2];
+                if (!Finite3(x, y, z)) continue;
+                if (x < ax) ax = x; if (x > bx) bx = x;
+                if (y < ay) ay = y; if (y > by) by = y;
+                if (z < az) az = z; if (z > bz) bz = z;
+            }
+            if (ax > bx) return;
+            int o = k * 6; parts[o] = ax; parts[o + 1] = ay; parts[o + 2] = az; parts[o + 3] = bx; parts[o + 4] = by; parts[o + 5] = bz;
+        });
+        double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
+        for (int k = 0; k < chunks; k++)
+        {
+            int o = k * 6; if (parts[o] > parts[o + 3]) continue;
+            minX = Math.Min(minX, parts[o]); minY = Math.Min(minY, parts[o + 1]); minZ = Math.Min(minZ, parts[o + 2]);
+            maxX = Math.Max(maxX, parts[o + 3]); maxY = Math.Max(maxY, parts[o + 4]); maxZ = Math.Max(maxZ, parts[o + 5]);
         }
-        return any ? new Box3D(new Point3D(minX, minY, minZ), new Point3D(maxX, maxY, maxZ)) : (Box3D?)null;
+        return minX <= maxX ? new Box3D(new Point3D(minX, minY, minZ), new Point3D(maxX, maxY, maxZ)) : (Box3D?)null;
     }
 
     /// <summary>按索引取子集，结果为无序点云并保留全部逐点属性。</summary><param name="indices">点索引。</param><returns>新点云。</returns>
@@ -162,14 +177,18 @@ public sealed class VisionPointCloud
         if (indices == null) throw new ArgumentNullException(nameof(indices));
         int n = indices.Count;
         var p = new float[n * 3]; var it = _intensities == null ? null : new float[n]; var nm = _normals == null ? null : new float[n * 3]; var c = _colors == null ? null : new byte[n * 3];
-        for (int k = 0; k < n; k++)
+        for (int k = 0; k < n; k++) Check(indices[k]);
+        Chunks.For(n, (_, s, e) =>
         {
-            int i = indices[k]; Check(i);
-            p[k * 3] = _positions[i * 3]; p[k * 3 + 1] = _positions[i * 3 + 1]; p[k * 3 + 2] = _positions[i * 3 + 2];
-            if (it != null) it[k] = _intensities![i];
-            if (nm != null) { nm[k * 3] = _normals![i * 3]; nm[k * 3 + 1] = _normals[i * 3 + 1]; nm[k * 3 + 2] = _normals[i * 3 + 2]; }
-            if (c != null) { c[k * 3] = _colors![i * 3]; c[k * 3 + 1] = _colors[i * 3 + 1]; c[k * 3 + 2] = _colors[i * 3 + 2]; }
-        }
+            for (int k = (int)s; k < e; k++)
+            {
+                int i = indices[k];
+                p[k * 3] = _positions[i * 3]; p[k * 3 + 1] = _positions[i * 3 + 1]; p[k * 3 + 2] = _positions[i * 3 + 2];
+                if (it != null) it[k] = _intensities![i];
+                if (nm != null) { nm[k * 3] = _normals![i * 3]; nm[k * 3 + 1] = _normals[i * 3 + 1]; nm[k * 3 + 2] = _normals[i * 3 + 2]; }
+                if (c != null) { c[k * 3] = _colors![i * 3]; c[k * 3 + 1] = _colors[i * 3 + 1]; c[k * 3 + 2] = _colors[i * 3 + 2]; }
+            }
+        });
         return Adopt(p, 0, 0, it, nm, c, Unit);
     }
 
@@ -179,9 +198,8 @@ public sealed class VisionPointCloud
         int valid = CountValid();
         if (valid == Count && !IsOrganized) return this;
         if (valid == Count) return Adopt((float[])_positions.Clone(), 0, 0, (float[]?)_intensities?.Clone(), (float[]?)_normals?.Clone(), (byte[]?)_colors?.Clone(), Unit);
-        var keep = new int[valid];
-        for (int i = 0, k = 0; i < Count; i++) { int o = i * 3; if (Finite3(_positions[o], _positions[o + 1], _positions[o + 2])) keep[k++] = i; }
-        return Select(keep);
+        var positions = _positions;
+        return Select(Chunks.Where(Count, i => Finite3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])));
     }
 
     /// <summary>对每个点做刚体/仿射变换 p' = R·p + t（3×4 行优先矩阵），法向只乘 R 后单位化。</summary>
