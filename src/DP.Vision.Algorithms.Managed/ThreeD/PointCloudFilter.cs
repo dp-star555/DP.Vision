@@ -20,16 +20,13 @@ public sealed class PointCloudFilter : IPointCloudFilter
         if (cloud == null) throw new ArgumentNullException(nameof(cloud));
         if (options == null) throw new ArgumentNullException(nameof(options));
         options.Validate();
-        var current = cloud.RemoveInvalid();
-        int valid = current.Count;
+        // 裁剪与体素下采样本身都跳过无效点，只有两者都不做时才单独去无效点，省掉一次整份复制。
+        int valid = cloud.CountValid();
         token.ThrowIfCancellationRequested();
-        if (options.CropBox is Box3D box)
-        {
-            var keep = new List<int>(current.Count);
-            for (int i = 0; i < current.Count; i++) { var p = current[i]; if (box.Contains(p.X, p.Y, p.Z)) keep.Add(i); }
-            current = current.Select(keep);
-        }
-        int cropped = current.Count;
+        var current = cloud;
+        if (options.CropBox is Box3D box) current = PointCloudFiltering.Crop(cloud, box);
+        else if (options.VoxelSize <= 0) current = cloud.RemoveInvalid();
+        int cropped = options.CropBox != null ? current.Count : valid;
         token.ThrowIfCancellationRequested();
         if (options.VoxelSize > 0) current = PointCloudFiltering.VoxelDownsample(current, options.VoxelSize, token);
         int voxel = current.Count;

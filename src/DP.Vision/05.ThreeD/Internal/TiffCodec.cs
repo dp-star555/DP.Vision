@@ -80,14 +80,18 @@ internal static class TiffCodec
                 var block = Decode(file, (int)offsets[index], (int)counts[index], compression, blockBytes);
                 int rowsInBlock = tiled ? blockH : Math.Min(blockH, height - by * blockH);
                 Unpredict(block, predictor, blockW, rowsInBlock, bps, big);
+                int cols = Math.Min(blockW, width - bx * blockW);
                 for (int y = 0; y < rowsInBlock; y++)
                 {
                     int row = by * blockH + y; if (row >= height) break;
-                    for (int x = 0; x < blockW; x++)
-                    {
-                        int col = bx * blockW + x; if (col >= width) break;
-                        result.Values[(long)row * width + col] = Sample(block, (y * blockW + x) * bps, bits, format, big);
-                    }
+                    long dst = (long)row * width + bx * blockW; int src = y * blockW * bps;
+                    if (src + cols * bps > block.Length) { for (int x = 0; x < cols; x++) result.Values[dst + x] = double.NaN; continue; }
+                    var values = result.Values;
+                    // 常见类型按行批量解码，避免逐样本分派。
+                    if (!big && bits == 16 && format != 2) for (int x = 0, o = src; x < cols; x++, o += 2) values[dst + x] = block[o] | block[o + 1] << 8;
+                    else if (!big && bits == 32 && format == 3 && BitConverter.IsLittleEndian) for (int x = 0, o = src; x < cols; x++, o += 4) values[dst + x] = BitConverter.ToSingle(block, o);
+                    else if (bits == 8 && format != 2) for (int x = 0, o = src; x < cols; x++, o++) values[dst + x] = block[o];
+                    else for (int x = 0; x < cols; x++) values[dst + x] = Sample(block, src + x * bps, bits, format, big);
                 }
             }
         return result;

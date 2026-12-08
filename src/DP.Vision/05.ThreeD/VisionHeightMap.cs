@@ -85,7 +85,7 @@ public sealed class VisionHeightMap
         if (w > ImageInfo.MaxDimension || h > ImageInfo.MaxDimension || w * h > 400_000_000) throw new ArgumentOutOfRangeException(nameof(scaleX), "采样间距过小，高度图过大。");
         var heights = new float[w * h];
         for (int i = 0; i < heights.Length; i++) heights[i] = float.NaN;
-        var xyz = cloud.ToPositionArray();
+        var xyz = cloud.RawPositions;
         for (int i = 0; i < xyz.Length; i += 3)
         {
             float x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
@@ -96,6 +96,9 @@ public sealed class VisionHeightMap
         }
         return Adopt((int)w, (int)h, heights, scaleX, sy, bounds.Min.X, bounds.Min.Y, cloud.Unit);
     }
+
+    // 同一程序集内的写文件、伪彩渲染只读使用内部数组，避免整份复制。
+    internal float[] RawHeights => _heights;
 
     /// <summary>列数。</summary>
     public int Width { get; }
@@ -131,6 +134,9 @@ public sealed class VisionHeightMap
         if (sourceIndex < 0 || count < 0 || (long)sourceIndex + count > _heights.Length) throw new ArgumentOutOfRangeException(nameof(count));
         Array.Copy(_heights, sourceIndex, destination, destinationIndex, count);
     }
+
+    /// <summary>零拷贝只读借用高度数组，调用方负责 Dispose。</summary><returns>借用。</returns>
+    public HeightMapData AcquireHeights() => new HeightMapData(_heights);
 
     /// <summary>复制全部高度。</summary><returns>独立副本。</returns>
     public float[] ToHeightArray() => (float[])_heights.Clone();

@@ -61,7 +61,7 @@ internal static class XyzCodec
     public static void Write(Stream stream, VisionPointCloud cloud)
     {
         var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n" };
-        var xyz = cloud.ToPositionArray(); var it = cloud.ToIntensityArray();
+        var xyz = cloud.RawPositions; var it = cloud.RawIntensities;
         var sb = new StringBuilder();
         for (int i = 0; i < cloud.Count; i++)
         {

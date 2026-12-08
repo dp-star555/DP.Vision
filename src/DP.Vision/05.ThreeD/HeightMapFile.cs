@@ -55,6 +55,6 @@ public static class HeightMapFile
     {
         if (stream == null) throw new ArgumentNullException(nameof(stream));
         if (map == null) throw new ArgumentNullException(nameof(map));
-        TiffCodec.WriteFloat(stream, map.Width, map.Height, map.ToHeightArray(), TiffCodec.Describe(map));
+        TiffCodec.WriteFloat(stream, map.Width, map.Height, map.RawHeights, TiffCodec.Describe(map));
     }
 }

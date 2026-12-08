@@ -1,36 +1,39 @@
 using System;
+using System.Threading.Tasks;
 
 namespace DP.Vision;
 
 /// <summary>
 /// 与 UI 框架无关的点云软件渲染器（Z 缓冲、方块点）：WPF/WinForms 控件只需把 <see cref="PointCloudFrame.Pixels"/> 贴到位图。
-/// 构造时复制一次坐标与颜色，之后每次换视角只做投影，百万点约十几毫秒。
+/// 构造时只读引用点云内部数据（不复制），之后每次换视角只做投影（并行）和按条带并行光栅化。同一实例不支持多线程同时渲染。
 /// </summary>
 public sealed class PointCloudRenderer
 {
     private readonly float[] _xyz;
     private readonly float[]? _intensity;
     private readonly byte[]? _rgb;
-    private readonly int[] _valid;
+    private readonly int[]? _valid; // 全部有效时为 null，省一份索引表
+    private readonly int _validCount;
     private readonly (double Low, double High) _heightRange, _intensityRange;
+    // 投影缓冲在多次渲染间复用（交互拖动时每秒数十帧）；因此同一个渲染器不能被多个线程同时 Render。
+    private int[]? _sx, _sy, _color; private float[]? _depth, _zbuffer;
 
-    /// <summary>准备渲染数据。</summary><param name="cloud">点云。</param>
+    /// <summary>准备渲染数据：直接只读引用点云内部数组（点云不可变），不复制坐标与颜色。</summary><param name="cloud">点云。</param>
     public PointCloudRenderer(VisionPointCloud cloud)
     {
         Cloud = cloud ?? throw new ArgumentNullException(nameof(cloud));
-        _xyz = cloud.ToPositionArray(); _intensity = cloud.ToIntensityArray(); _rgb = cloud.ToColorArray();
-        var valid = new int[cloud.Count]; int n = 0;
-        var z = new float[cloud.Count];
-        for (int i = 0; i < cloud.Count; i++)
+        _xyz = cloud.RawPositions; _intensity = cloud.RawIntensities; _rgb = cloud.RawColors;
+        int count = cloud.Count, n = 0; int[]? valid = null;
+        for (int i = 0; i < count; i++)
         {
-            float x = _xyz[i * 3], y = _xyz[i * 3 + 1], zz = _xyz[i * 3 + 2];
-            if (float.IsNaN(x) || float.IsNaN(y) || float.IsNaN(zz) || float.IsInfinity(x) || float.IsInfinity(y) || float.IsInfinity(zz)) continue;
-            valid[n] = i; z[n] = zz; n++;
+            float x = _xyz[i * 3], y = _xyz[i * 3 + 1], z = _xyz[i * 3 + 2];
+            if (x - x == 0 && y - y == 0 && z - z == 0) { if (valid != null) valid[n] = i; n++; }
+            else if (valid == null) { valid = new int[count]; for (int j = 0; j < n; j++) valid[j] = j; }
         }
-        Array.Resize(ref valid, n); Array.Resize(ref z, n);
-        _valid = valid;
-        _heightRange = HeightMapRendering.Percentiles(z, .005, .995);
-        if (_intensity != null) { var it = new float[n]; for (int k = 0; k < n; k++) it[k] = _intensity[valid[k]]; _intensityRange = HeightMapRendering.Percentiles(it, .005, .995); }
+        if (valid != null) Array.Resize(ref valid, n);
+        _valid = valid; _validCount = n;
+        _heightRange = HeightMapRendering.Percentiles(_xyz, 2, 3, count, .005, .995);
+        if (_intensity != null) _intensityRange = HeightMapRendering.Percentiles(_intensity, 0, 1, count, .005, .995);
         Bounds = cloud.GetBounds();
     }
 
@@ -39,20 +42,23 @@ public sealed class PointCloudRenderer
     /// <summary>有效点包围盒；没有有效点时为 null。</summary>
     public Box3D? Bounds { get; }
     /// <summary>有效点数。</summary>
-    public int ValidCount => _valid.Length;
+    public int ValidCount => _validCount;
     /// <summary>默认色阶（有效高度 0.5%/99.5% 分位）。</summary>
     public (double Low, double High) HeightRange => _heightRange;
 
     /// <summary>渲染一帧。</summary><param name="view">相机。</param><param name="width">像素宽。</param><param name="height">像素高。</param><param name="options">设置；null 用默认。</param><returns>帧。</returns>
-    public PointCloudFrame Render(PointCloudView view, int width, int height, PointCloudRenderOptions? options = null)
+    /// <param name="reuse">上一帧；尺寸相同时直接覆盖它的像素与索引缓冲（交互时避免每帧新分配数十 MB），返回的就是它。</param>
+    public PointCloudFrame Render(PointCloudView view, int width, int height, PointCloudRenderOptions? options = null, PointCloudFrame? reuse = null)
     {
         if (view == null) throw new ArgumentNullException(nameof(view));
         if (width < 1 || height < 1 || (long)width * height > 64_000_000) throw new ArgumentOutOfRangeException(nameof(width));
         options ??= new PointCloudRenderOptions();
         int size = Math.Max(1, Math.Min(8, options.PointSize));
-        var pixels = new byte[width * height * 4];
-        var indices = new int[width * height];
-        var depth = new float[width * height];
+        bool reusing = reuse != null && reuse.Width == width && reuse.Height == height;
+        var pixels = reusing ? reuse!.Pixels : new byte[width * height * 4];
+        var indices = reusing ? reuse!.Indices : new int[width * height];
+        if (_zbuffer == null || _zbuffer.Length != width * height) _zbuffer = new float[width * height];
+        var depth = _zbuffer;
         byte bgB = (byte)options.Background, bgG = (byte)(options.Background >> 8), bgR = (byte)(options.Background >> 16);
         for (int i = 0, o = 0; i < indices.Length; i++, o += 4) { pixels[o] = bgB; pixels[o + 1] = bgG; pixels[o + 2] = bgR; pixels[o + 3] = 255; indices[i] = -1; depth[i] = float.MaxValue; }
 
@@ -69,40 +75,61 @@ public sealed class PointCloudRenderer
         double k = 255 / (hi - lo);
         var table = HeightPalette.BuildBgrTable(coloring == EPointCloudColoring.Intensity ? EHeightPalette.Gray : options.Palette);
         byte sB = (byte)options.SolidColor, sG = (byte)(options.SolidColor >> 8), sR = (byte)(options.SolidColor >> 16);
-        int step = options.MaxPoints > 0 && _valid.Length > options.MaxPoints ? (_valid.Length + options.MaxPoints - 1) / options.MaxPoints : 1;
+        int step = options.MaxPoints > 0 && _validCount > options.MaxPoints ? (_validCount + options.MaxPoints - 1) / options.MaxPoints : 1;
         int half = (size - 1) / 2;
-        for (int v = 0; v < _valid.Length; v += step)
+        int drawn = (_validCount + step - 1) / step;
+        if (_sx == null || _sx.Length < drawn) { _sx = new int[drawn]; _sy = new int[drawn]; _depth = new float[drawn]; _color = new int[drawn]; }
+        int[] psx = _sx, psy = _sy!, pcol = _color!; float[] pdep = _depth!;
+        // 第一步并行投影：屏幕位置、深度、颜色；不可见的点 sx 记 int.MinValue。
+        const int Chunk = 1 << 15;
+        Parallel.For(0, (drawn + Chunk - 1) / Chunk, chunk =>
         {
-            int i = _valid[v], o3 = i * 3;
-            double dx = _xyz[o3] - eye.X, dy = _xyz[o3 + 1] - eye.Y, dz = _xyz[o3 + 2] - eye.Z;
-            double zc = dx * f.X + dy * f.Y + dz * f.Z;
-            if (zc <= near) continue;
-            double xc = dx * r.X + dy * r.Y + dz * r.Z, yc = dx * u.X + dy * u.Y + dz * u.Z;
-            double s = ortho ? orthoScale : focal / zc;
-            int sx = (int)Math.Floor(cx + xc * s) - half, sy = (int)Math.Floor(cy - yc * s) - half;
-            if (sx >= width || sy >= height || sx + size <= 0 || sy + size <= 0) continue;
-            byte b, g, rr;
-            switch (coloring)
+            for (int m = chunk * Chunk, end = Math.Min(drawn, m + Chunk); m < end; m++)
             {
-                case EPointCloudColoring.Rgb: rr = _rgb![o3]; g = _rgb[o3 + 1]; b = _rgb[o3 + 2]; break;
-                case EPointCloudColoring.Solid: b = sB; g = sG; rr = sR; break;
-                default:
+                int i = _valid == null ? m * step : _valid[m * step], o3 = i * 3;
+                double dx = _xyz[o3] - eye.X, dy = _xyz[o3 + 1] - eye.Y, dz = _xyz[o3 + 2] - eye.Z;
+                double zc = dx * f.X + dy * f.Y + dz * f.Z;
+                if (zc <= near) { psx[m] = int.MinValue; continue; }
+                double xc = dx * r.X + dy * r.Y + dz * r.Z, yc = dx * u.X + dy * u.Y + dz * u.Z;
+                double s = ortho ? orthoScale : focal / zc;
+                double fx = Math.Floor(cx + xc * s), fy = Math.Floor(cy - yc * s);
+                if (fx - half >= width || fy - half >= height || fx - half + size <= 0 || fy - half + size <= 0) { psx[m] = int.MinValue; continue; }
+                psx[m] = (int)fx - half; psy[m] = (int)fy - half; pdep[m] = (float)zc;
+                int color;
+                switch (coloring)
                 {
-                    double value = coloring == EPointCloudColoring.Intensity ? _intensity![i] : _xyz[o3 + 2];
-                    double q = (value - lo) * k; int qi = q <= 0 ? 0 : q >= 255 ? 255 : (int)(q + .5);
-                    b = table[qi * 3]; g = table[qi * 3 + 1]; rr = table[qi * 3 + 2]; break;
+                    case EPointCloudColoring.Rgb: color = _rgb![o3 + 2] | _rgb[o3 + 1] << 8 | _rgb[o3] << 16; break;
+                    case EPointCloudColoring.Solid: color = sB | sG << 8 | sR << 16; break;
+                    default:
+                    {
+                        double value = coloring == EPointCloudColoring.Intensity ? _intensity![i] : _xyz[o3 + 2];
+                        double q = (value - lo) * k; int qi = q <= 0 ? 0 : q >= 255 ? 255 : (int)(q + .5);
+                        color = table[qi * 3] | table[qi * 3 + 1] << 8 | table[qi * 3 + 2] << 16; break;
+                    }
                 }
+                pcol[m] = color;
             }
-            float d = (float)zc;
-            for (int yy = Math.Max(0, sy); yy < Math.Min(height, sy + size); yy++)
-                for (int xx = Math.Max(0, sx); xx < Math.Min(width, sx + size); xx++)
-                {
-                    int p = yy * width + xx;
-                    if (d >= depth[p]) continue;
-                    depth[p] = d; indices[p] = i;
-                    int o = p * 4; pixels[o] = b; pixels[o + 1] = g; pixels[o + 2] = rr;
-                }
-        }
-        return new PointCloudFrame(width, height, pixels, indices);
+        });
+        // 第二步按水平条带并行光栅化：每条带只写自己的行，点仍按原顺序处理，结果与串行逐点绘制完全相同。
+        int bands = Math.Max(1, Math.Min(Environment.ProcessorCount, height / 16));
+        Parallel.For(0, bands, band =>
+        {
+            int top = (int)((long)height * band / bands), bottom = (int)((long)height * (band + 1) / bands);
+            for (int m = 0; m < drawn; m++)
+            {
+                int sx = psx[m]; if (sx == int.MinValue) continue;
+                int sy = psy[m]; if (sy >= bottom || sy + size <= top) continue;
+                float d = pdep[m]; int color = pcol[m], i = _valid == null ? m * step : _valid[m * step];
+                for (int yy = Math.Max(top, sy); yy < Math.Min(bottom, sy + size); yy++)
+                    for (int xx = Math.Max(0, sx); xx < Math.Min(width, sx + size); xx++)
+                    {
+                        int p = yy * width + xx;
+                        if (d >= depth[p]) continue;
+                        depth[p] = d; indices[p] = i;
+                        int o = p * 4; pixels[o] = (byte)color; pixels[o + 1] = (byte)(color >> 8); pixels[o + 2] = (byte)(color >> 16);
+                    }
+            }
+        });
+        return reusing ? reuse! : new PointCloudFrame(width, height, pixels, indices);
     }
 }

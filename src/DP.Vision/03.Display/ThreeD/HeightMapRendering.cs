@@ -14,7 +14,7 @@ public static class HeightMapRendering
     public static unsafe IImageSource ToColorImage(VisionHeightMap map, EHeightPalette palette = EHeightPalette.Jet, double? low = null, double? high = null, int invalidColor = 0)
     {
         if (map == null) throw new ArgumentNullException(nameof(map));
-        var heights = map.ToHeightArray();
+        var heights = map.RawHeights;
         double lo, hi;
         if (low.HasValue && high.HasValue) { lo = low.Value; hi = high.Value; }
         else { var (pl, ph) = Percentiles(heights, .005, .995); lo = low ?? pl; hi = high ?? ph; }
@@ -39,13 +39,19 @@ public static class HeightMapRendering
     public static (double Low, double High) Percentiles(float[] values, double lowFraction, double highFraction)
     {
         if (values == null) throw new ArgumentNullException(nameof(values));
+        return Percentiles(values, 0, 1, values.Length, lowFraction, highFraction);
+    }
+
+    /// <summary>按步长取值的分位（如 xyz 交错数组里的 Z：offset 2、stride 3），不复制数据。</summary>
+    internal static (double Low, double High) Percentiles(float[] values, int offset, int stride, int count, double lowFraction, double highFraction)
+    {
         double min = double.MaxValue, max = double.MinValue; long n = 0;
-        foreach (var z in values) { if (float.IsNaN(z) || float.IsInfinity(z)) continue; n++; if (z < min) min = z; if (z > max) max = z; }
+        for (int k = 0, i = offset; k < count; k++, i += stride) { float z = values[i]; if (z - z != 0) continue; n++; if (z < min) min = z; if (z > max) max = z; }
         if (n == 0) return (0, 1);
         if (max <= min) return (min, max);
         const int Bins = 1024;
         var hist = new long[Bins]; double scale = (Bins - 1) / (max - min);
-        foreach (var z in values) { if (float.IsNaN(z) || float.IsInfinity(z)) continue; hist[(int)((z - min) * scale)]++; }
+        for (int k = 0, i = offset; k < count; k++, i += stride) { float z = values[i]; if (z - z != 0) continue; hist[(int)((z - min) * scale)]++; }
         double Find(double fraction)
         {
             long target = (long)Math.Floor(fraction * (n - 1)), seen = 0;

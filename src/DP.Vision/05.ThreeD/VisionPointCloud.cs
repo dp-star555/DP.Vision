@@ -61,6 +61,12 @@ public sealed class VisionPointCloud
         return Adopt(list.ToArray(), unit: unit);
     }
 
+    // 同一程序集内的显示代码（渲染器）直接只读使用内部数组，避免整份复制；外部引擎用 AcquireData 借用。
+    internal float[] RawPositions => _positions;
+    internal float[]? RawIntensities => _intensities;
+    internal byte[]? RawColors => _colors;
+    internal float[]? RawNormals => _normals;
+
     /// <summary>点数（含无效点）。</summary>
     public int Count { get; }
     /// <summary>有序点云宽度；无序为 0。</summary>
@@ -113,6 +119,9 @@ public sealed class VisionPointCloud
         Array.Copy(_positions, firstPoint * 3, destination, destinationOffset, pointCount * 3);
     }
 
+    /// <summary>零拷贝只读借用全部逐点数据，调用方负责 Dispose。</summary><returns>借用。</returns>
+    public PointCloudData AcquireData() => new PointCloudData(_positions, _intensities, _normals, _colors, Count);
+
     /// <summary>复制全部坐标为新数组。</summary><returns>x,y,z 交错的独立副本。</returns>
     public float[] ToPositionArray() => (float[])_positions.Clone();
     /// <summary>复制强度；没有时返回 null。</summary><returns>独立副本。</returns>
@@ -125,8 +134,8 @@ public sealed class VisionPointCloud
     /// <summary>有效点数。</summary>
     public int CountValid()
     {
-        int n = 0;
-        for (int i = 0; i < _positions.Length; i += 3) if (Finite(_positions[i]) && Finite(_positions[i + 1]) && Finite(_positions[i + 2])) n++;
+        int n = 0; var p = _positions;
+        for (int i = 0; i + 2 < p.Length; i += 3) if (Finite3(p[i], p[i + 1], p[i + 2])) n++;
         return n;
     }
 
@@ -138,7 +147,7 @@ public sealed class VisionPointCloud
         for (int i = 0; i < _positions.Length; i += 3)
         {
             float x = _positions[i], y = _positions[i + 1], z = _positions[i + 2];
-            if (!Finite(x) || !Finite(y) || !Finite(z)) continue;
+            if (!Finite3(x, y, z)) continue;
             any = true;
             if (x < minX) minX = x; if (x > maxX) maxX = x;
             if (y < minY) minY = y; if (y > maxY) maxY = y;
@@ -171,7 +180,7 @@ public sealed class VisionPointCloud
         if (valid == Count && !IsOrganized) return this;
         if (valid == Count) return Adopt((float[])_positions.Clone(), 0, 0, (float[]?)_intensities?.Clone(), (float[]?)_normals?.Clone(), (byte[]?)_colors?.Clone(), Unit);
         var keep = new int[valid];
-        for (int i = 0, k = 0; i < Count; i++) { int o = i * 3; if (Finite(_positions[o]) && Finite(_positions[o + 1]) && Finite(_positions[o + 2])) keep[k++] = i; }
+        for (int i = 0, k = 0; i < Count; i++) { int o = i * 3; if (Finite3(_positions[o], _positions[o + 1], _positions[o + 2])) keep[k++] = i; }
         return Select(keep);
     }
 
@@ -205,6 +214,8 @@ public sealed class VisionPointCloud
     }
 
     private void Check(int index) { if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index)); }
-    internal static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+    /// <remarks>有限值减自身为 0，NaN/无穷减自身为 NaN；比 IsNaN+IsInfinity 两次调用快。</remarks>
+    internal static bool Finite(double v) => v - v == 0;
+    private static bool Finite3(float x, float y, float z) => x - x == 0 && y - y == 0 && z - z == 0;
     private static float[]? Copy(float[]? a) => a == null ? null : (float[])a.Clone();
 }

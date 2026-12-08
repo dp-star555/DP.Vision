@@ -150,7 +150,7 @@ internal static class PcdCodec
         header.Append(binary ? "DATA binary\n" : "DATA ascii\n");
         var bytes = Encoding.ASCII.GetBytes(header.ToString());
         stream.Write(bytes, 0, bytes.Length);
-        var xyz = cloud.ToPositionArray(); var it = cloud.ToIntensityArray(); var nm = cloud.ToNormalArray(); var rgb = cloud.ToColorArray();
+        var xyz = cloud.RawPositions; var it = cloud.RawIntensities; var nm = cloud.RawNormals; var rgb = cloud.RawColors;
         float Packed(int i) => BitConverter.ToSingle(BitConverter.GetBytes((uint)(rgb![i * 3] << 16 | rgb[i * 3 + 1] << 8 | rgb[i * 3 + 2])), 0);
         if (!binary)
         {

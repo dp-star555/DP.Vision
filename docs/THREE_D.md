@@ -6,7 +6,7 @@
 
 | 类型 | 说明 |
 |---|---|
-| `VisionPointCloud` | 不可变点云，float 交错 xyz，可选强度、法向、RGB。有序点云（`Width`×`Height`，空洞为 NaN）与无序点云同一类型。不暴露内部数组，读取用索引或 `CopyPositions`；`Adopt` 接管新建数组避免大点云复制。 |
+| `VisionPointCloud` | 不可变点云，float 交错 xyz，可选强度、法向、RGB。有序点云（`Width`×`Height`，空洞为 NaN）与无序点云同一类型。不暴露内部数组，读取用索引、`CopyPositions` 或零拷贝租约 `AcquireData()`；`Adopt` 接管新建数组避免大点云复制。 |
 | `VisionHeightMap` | 行优先 float 高度，NaN 为无效。第 c 列第 r 行的世界坐标是 `(OffsetX + c×ScaleX, OffsetY + r×ScaleY, z)`。与二维图像共用行列，二维 ROI（`RegionGeometry`）直接可用。 |
 | `VisionPlane` | `n·p = d`，单位法向，约定 `NormalZ ≥ 0`，所以有向距离为正表示高于平面。所有引擎的平面结果都按此规范化。 |
 | `Point3D`、`Box3D` | 三维点、轴对齐包围盒。 |
@@ -40,16 +40,18 @@
 - 点云：`PointCloudRenderer`（`DP.Vision`，与 UI 无关的 Z 缓冲软件渲染）+ WPF `PointCloudViewControl`（左键旋转、右键/中键平移、滚轮缩放、双击复位、悬停显示坐标）。俯视时屏幕右 = +X、屏幕下 = +Y，与高度图一致。没有用 Viewport3D 或第三方 3D 库：百万级点云不会生成海量 WPF 对象，渲染核心也能在 Linux 上测试。WinForms 控件尚未提供。
 - 演示：`start-3d.cmd`（`DP.Vision.Demo.exe --3d`）。
 
-## 整图性能（5.2M 点 = 2560×2048 高度图，云端 Linux，net8，噪声约 ±30%）
+## 整图性能（5.2M 点 = 2560×2048 高度图，云端 Linux，net8 Release，噪声约 ±30%）
 
 | 操作 | 耗时 |
 |---|---|
 | 高度图 → 点云 | ~40 ms |
-| 整图高度测量（含中位数、平面度） | ~100–140 ms |
-| 整图基准面拟合（200 次采样） | ~300 ms |
-| 体素下采样 0.1 | ~200 ms |
-| 统计离群点 k=10（67 万点） | ~300 ms |
-| 点云渲染 1600×1000（全部点 / 拖动时 30 万点） | ~170 ms / ~30 ms |
+| 整图高度测量（含中位数、平面度） | ~30–50 ms |
+| 整图基准面拟合（200 次采样） | ~70–90 ms |
+| 体素下采样 0.1 | ~120–145 ms |
+| 统计离群点 k=10（67 万点） | ~120–140 ms |
+| 点云渲染 1600×1000（全部点 / 拖动时 30 万点） | ~90 ms / ~15 ms |
 | 伪彩图 | ~40–60 ms |
-| PLY/PCD 二进制写 / 读 | ~100 ms / ~80–140 ms |
-| TIFF 深度图写 / 读 | ~25 ms / ~115 ms |
+| PLY/PCD 二进制写 / 读 | ~100 ms / ~75–150 ms |
+| TIFF 深度图写 / 读 | ~20 ms / ~55–65 ms |
+
+内存：算子通过 `AcquireData()` / `AcquireHeights()`（固定内存租约，用完 `Dispose`）直接读点云和高度图，平面拟合、高度测量、渲染、裁剪、体素、离群点都不再整份复制点云；文件写出也直接读内部数组。并行部分固定分块、按序合并，结果与线程数无关。

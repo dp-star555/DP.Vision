@@ -200,7 +200,7 @@ internal static class PlyCodec
         header.Append("end_header\n");
         var bytes = Encoding.ASCII.GetBytes(header.ToString());
         stream.Write(bytes, 0, bytes.Length);
-        var xyz = cloud.ToPositionArray(); var it = cloud.ToIntensityArray(); var nm = cloud.ToNormalArray(); var rgb = cloud.ToColorArray();
+        var xyz = cloud.RawPositions; var it = cloud.RawIntensities; var nm = cloud.RawNormals; var rgb = cloud.RawColors;
         if (!binary)
         {
             var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n" };

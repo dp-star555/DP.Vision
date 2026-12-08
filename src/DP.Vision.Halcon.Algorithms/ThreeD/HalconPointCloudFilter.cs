@@ -72,12 +72,7 @@ public sealed class HalconPointCloudFilter : IPointCloudFilter
     private static PointCloudFilterResult FilterNeutral(VisionPointCloud cloud, PointCloudFilterOptions options, CancellationToken token)
     {
         var current = cloud.RemoveInvalid(); int valid = current.Count;
-        if (options.CropBox is Box3D box)
-        {
-            var keep = new System.Collections.Generic.List<int>(current.Count);
-            for (int i = 0; i < current.Count; i++) { var p = current[i]; if (box.Contains(p.X, p.Y, p.Z)) keep.Add(i); }
-            current = current.Select(keep);
-        }
+        if (options.CropBox is Box3D box) current = PointCloudFiltering.Crop(current, box);
         int cropped = current.Count;
         if (options.VoxelSize > 0) current = PointCloudFiltering.VoxelDownsample(current, options.VoxelSize, token);
         int voxel = current.Count, removed = 0;

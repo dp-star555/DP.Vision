@@ -82,7 +82,7 @@ public sealed class PointCloudViewControl : FrameworkElement
             Background = _options.Background, SolidColor = _options.SolidColor,
             MaxPoints = interactive && InteractiveMaxPoints > 0 ? (_options.MaxPoints > 0 ? Math.Min(_options.MaxPoints, InteractiveMaxPoints) : InteractiveMaxPoints) : _options.MaxPoints,
         };
-        _frame = _renderer.Render(View, pw, ph, options);
+        _frame = _renderer.Render(View, pw, ph, options, _frame);
         if (_bitmap == null || _bitmap.PixelWidth != pw || _bitmap.PixelHeight != ph)
             _bitmap = new WriteableBitmap(pw, ph, 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Bgra32, null);
         _bitmap.WritePixels(new Int32Rect(0, 0, pw, ph), _frame.Pixels, pw * 4, 0);
