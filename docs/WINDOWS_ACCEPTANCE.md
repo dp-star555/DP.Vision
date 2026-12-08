@@ -28,6 +28,8 @@ dotnet test tests/DP.Vision.Halcon.Algorithms.Tests -c Release
 | `HalconMatrixCodeGraderConformanceTests` | `quality_isoiec15415_labels` 的标签名与映射一致（`Contrast`、`Fixed Pattern Damage` 等），清晰码为 A |
 | `HalconDataMatrixReaderConformanceTests` | Data Matrix 设了 `symbol_shape`/`polarity`/`mirrored` = `any` 后，长方形与多数据区码都能读出 |
 | `HalconShapeTemplateConformanceTests`、`HalconNccTemplateConformanceTests` | 参考点与角度（HALCON 逆时针为正，契约顺时针为正） |
+| `HalconPlaneFitterConformanceTests` | `fit_primitives_object_model_3d` 的 `primitive_parameter` 为 [nx,ny,nz,d]（d 的符号已自动判别）；20% 外点下 Tukey 初值仍落在真平面附近 |
+| `HalconPointCloudFilterConformanceTests` | `select_points_object_model_3d` 三属性同时限定；`sample_object_model_3d`（fast）的体素网格原点与托管实现不同，点数应在测试容差内 |
 | 其余 `Halcon*ConformanceTests` | 与 OpenCV 共用同一套一致性测试，应无引擎特例 |
 
 另外在 `DP.Vision.Halcon.Algorithms.Tests` 里确认 `image.write`（HALCON 存图）能写中文路径。
@@ -42,4 +44,5 @@ dotnet test tests/DP.Vision.Halcon.Algorithms.Tests -c Release
 
 - WinForms、WPF 各打开演示程序：ROI 绘制/拖动/旋转、结果浏览器图层切换、直方图拖选。
 - WPF 物理鼠标与键盘路由（自动化测试覆盖不到）。
+- WPF 3D 演示（`start-3d.cmd` 或 `DP.Vision.Demo.exe --3d`）：示例台阶面在点云页可旋转/平移/缩放、悬停显示坐标；打开实际相机导出的 PLY/PCD/TIFF 深度图，方向与高度图页一致（俯视时屏幕右 = +X、下 = +Y）。
 - DP.WorkFlow 中 Vision 节点窗口：参数页、结果表格、直方图、显示开关；`UI.Windows` 测试在 Windows 上全部通过。

@@ -106,6 +106,20 @@ internal static class PcdCodec
                     columnStart += width1 * n;
                 }
             }
+            if (BitConverter.IsLittleEndian && fields.TrueForAll(f => f.Size == 4 && f.Count == 1 && (f.Type == EScalarType.Float32 || f.Name.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))))
+            {
+                // 常见情形（全部字段为 4 字节且无数组字段）：整块转成 float，按字段下标直接取值。
+                int stride = fields.Count;
+                var floats = new float[(long)stride * n];
+                Buffer.BlockCopy(raw, 0, floats, 0, raw.Length);
+                for (int k = 0, b = 0; k < n; k++, b += stride)
+                {
+                    uint rgb = irgb >= 0 ? BitConverter.ToUInt32(raw, b * 4 + fields[irgb].Offset) : 0;
+                    buffer.Add(floats[b + ix], floats[b + iy], floats[b + iz], ii >= 0 ? floats[b + ii] : 0,
+                        hasN ? floats[b + inx] : 0, hasN ? floats[b + iny] : 0, hasN ? floats[b + inz] : 0, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+                }
+                return buffer.Build(height > 1 ? width : 0, height > 1 ? height : 0, unit);
+            }
             for (int k = 0; k < n; k++)
             {
                 int o = k * record;
@@ -154,19 +168,22 @@ internal static class PcdCodec
             writer.Flush();
             return;
         }
-        const int Batch = 4096;
-        var block = new byte[fieldCount * 4 * Batch];
+        // 全部字段都是 4 字节浮点：先填 float 批次，再整块按字节复制（小端主机），避免逐值分配。
+        const int Batch = 8192;
+        var floats = new float[fieldCount * Batch]; var block = new byte[floats.Length * 4];
         for (int start = 0; start < cloud.Count; start += Batch)
         {
             int count = Math.Min(Batch, cloud.Count - start), o = 0;
             for (int i = start; i < start + count; i++)
             {
-                PlyCodec.Put(block, ref o, xyz[i * 3]); PlyCodec.Put(block, ref o, xyz[i * 3 + 1]); PlyCodec.Put(block, ref o, xyz[i * 3 + 2]);
-                if (it != null) PlyCodec.Put(block, ref o, it[i]);
-                if (nm != null) { PlyCodec.Put(block, ref o, nm[i * 3]); PlyCodec.Put(block, ref o, nm[i * 3 + 1]); PlyCodec.Put(block, ref o, nm[i * 3 + 2]); }
-                if (rgb != null) PlyCodec.Put(block, ref o, Packed(i));
+                floats[o++] = xyz[i * 3]; floats[o++] = xyz[i * 3 + 1]; floats[o++] = xyz[i * 3 + 2];
+                if (it != null) floats[o++] = it[i];
+                if (nm != null) { floats[o++] = nm[i * 3]; floats[o++] = nm[i * 3 + 1]; floats[o++] = nm[i * 3 + 2]; }
+                if (rgb != null) floats[o++] = Packed(i);
             }
-            stream.Write(block, 0, o);
+            Buffer.BlockCopy(floats, 0, block, 0, o * 4);
+            if (!BitConverter.IsLittleEndian) for (int b = 0; b < o * 4; b += 4) Array.Reverse(block, b, 4);
+            stream.Write(block, 0, o * 4);
         }
     }
 }

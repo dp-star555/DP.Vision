@@ -15,11 +15,13 @@ public static class PlaneMath
     {
         if (xyz == null) throw new ArgumentNullException(nameof(xyz));
         int n = indices?.Count ?? xyz.Length / 3;
+        var list = indices as List<int>; var array = indices as int[];
+        // 先求均值再求中心化二阶矩（两遍），大坐标偏移下数值稳定。
         double sx = 0, sy = 0, sz = 0; int m = 0;
         for (int k = 0; k < n; k++)
         {
-            int i = (indices?[k] ?? k) * 3; double x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
-            if (!Finite(x, y, z)) continue;
+            int i = (indices == null ? k : array != null ? array[k] : list != null ? list[k] : indices[k]) * 3; float x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
+            if (float.IsNaN(x) || float.IsNaN(y) || float.IsNaN(z) || float.IsInfinity(x) || float.IsInfinity(y) || float.IsInfinity(z)) continue;
             sx += x; sy += y; sz += z; m++;
         }
         if (m < 3) return null;
@@ -27,13 +29,31 @@ public static class PlaneMath
         double xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
         for (int k = 0; k < n; k++)
         {
-            int i = (indices?[k] ?? k) * 3; double x = xyz[i] - cx, y = xyz[i + 1] - cy, z = xyz[i + 2] - cz;
-            if (!Finite(x, y, z)) continue;
+            int i = (indices == null ? k : array != null ? array[k] : list != null ? list[k] : indices[k]) * 3; float fx = xyz[i], fy = xyz[i + 1], fz = xyz[i + 2];
+            if (float.IsNaN(fx) || float.IsNaN(fy) || float.IsNaN(fz) || float.IsInfinity(fx) || float.IsInfinity(fy) || float.IsInfinity(fz)) continue;
+            double x = fx - cx, y = fy - cy, z = fz - cz;
             xx += x * x; xy += x * y; xz += x * z; yy += y * y; yz += y * z; zz += z * z;
         }
         var (nx, ny, nz, ratio) = SmallestEigenvector(xx, xy, xz, yy, yz, zz);
         if (ratio > .5) return null; // 第二小特征值也接近 0：点共线或重合，平面不唯一。
         return VisionPlane.FromPointNormal(new Point3D(cx, cy, cz), nx, ny, nz);
+    }
+
+    /// <summary>
+    /// 由累加量求正交最小二乘平面：各量为以 (ox, oy, oz) 为原点的坐标和与二阶和（Σx、Σxx…），一遍扫描即可累加，
+    /// 原点取在数据附近（如区域首点）以保持数值稳定。点数不足或退化时返回 null。
+    /// </summary>
+    /// <param name="count">点数。</param><param name="ox">原点X。</param><param name="oy">原点Y。</param><param name="oz">原点Z。</param>
+    /// <param name="sx">Σx。</param><param name="sy">Σy。</param><param name="sz">Σz。</param>
+    /// <param name="sxx">Σxx。</param><param name="sxy">Σxy。</param><param name="sxz">Σxz。</param><param name="syy">Σyy。</param><param name="syz">Σyz。</param><param name="szz">Σzz。</param>
+    /// <returns>平面。</returns>
+    public static VisionPlane? FromSums(long count, double ox, double oy, double oz, double sx, double sy, double sz, double sxx, double sxy, double sxz, double syy, double syz, double szz)
+    {
+        if (count < 3) return null;
+        double n = count, mx = sx / n, my = sy / n, mz = sz / n;
+        var (nx, ny, nz, ratio) = SmallestEigenvector(sxx - n * mx * mx, sxy - n * mx * my, sxz - n * mx * mz, syy - n * my * my, syz - n * my * mz, szz - n * mz * mz);
+        if (ratio > .5 || double.IsNaN(nx)) return null;
+        return VisionPlane.FromPointNormal(new Point3D(ox + mx, oy + my, oz + mz), nx, ny, nz);
     }
 
     /// <summary>统计平面的内点。</summary>

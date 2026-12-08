@@ -167,9 +167,12 @@ public sealed class VisionPointCloud
     /// <summary>去掉无效点，结果为无序点云。</summary><returns>只含有效点的新点云；本身已无无效点且无序时返回自身。</returns>
     public VisionPointCloud RemoveInvalid()
     {
-        var keep = new List<int>(Count);
-        for (int i = 0; i < Count; i++) if (IsValid(i)) keep.Add(i);
-        return keep.Count == Count && !IsOrganized ? this : Select(keep);
+        int valid = CountValid();
+        if (valid == Count && !IsOrganized) return this;
+        if (valid == Count) return Adopt((float[])_positions.Clone(), 0, 0, (float[]?)_intensities?.Clone(), (float[]?)_normals?.Clone(), (byte[]?)_colors?.Clone(), Unit);
+        var keep = new int[valid];
+        for (int i = 0, k = 0; i < Count; i++) { int o = i * 3; if (Finite(_positions[o]) && Finite(_positions[o + 1]) && Finite(_positions[o + 2])) keep[k++] = i; }
+        return Select(keep);
     }
 
     /// <summary>对每个点做刚体/仿射变换 p' = R·p + t（3×4 行优先矩阵），法向只乘 R 后单位化。</summary>

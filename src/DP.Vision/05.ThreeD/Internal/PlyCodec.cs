@@ -74,6 +74,7 @@ internal static class PlyCodec
         const int Batch = 4096;
         var block = new byte[Math.Max(64, recordSize * Batch)];
         var one = new byte[8];
+        var floats = new float[0];
         for (long k = 0; k < e.Count;)
         {
             if (reader != null)
@@ -88,6 +89,21 @@ internal static class PlyCodec
                 }
                 Add(buffer, values, ix, iy, iz, ii, inx, iny, inz, ir, ig, ib, e, hasC);
                 k++;
+            }
+            else if (fixedSize && !big && BitConverter.IsLittleEndian && e.Properties.TrueForAll(p => p.Type == EScalarType.Float32))
+            {
+                int n = (int)Math.Min(Batch, e.Count - k);
+                HeaderReader.ReadExactly(stream, block, n * recordSize);
+                int fields = e.Properties.Count;
+                if (floats.Length < n * fields) floats = new float[n * fields];
+                Buffer.BlockCopy(block, 0, floats, 0, n * recordSize);
+                for (int r = 0; r < n; r++)
+                {
+                    int b = r * fields;
+                    for (int p = 0; p < fields; p++) values[p] = floats[b + p];
+                    Add(buffer, values, ix, iy, iz, ii, inx, iny, inz, ir, ig, ib, e, hasC);
+                }
+                k += n;
             }
             else if (fixedSize)
             {
@@ -201,7 +217,28 @@ internal static class PlyCodec
             writer.Flush();
             return;
         }
-        int record = 12 + (it != null ? 4 : 0) + (nm != null ? 12 : 0) + (rgb != null ? 3 : 0);
+        if (rgb == null)
+        {
+            // 没有颜色时每条记录都是 float：整块复制，避免逐值分配。
+            int fields = 3 + (it != null ? 1 : 0) + (nm != null ? 3 : 0);
+            const int FloatBatch = 8192;
+            var floats = new float[fields * FloatBatch]; var bytesOut = new byte[floats.Length * 4];
+            for (int start = 0; start < cloud.Count; start += FloatBatch)
+            {
+                int n = Math.Min(FloatBatch, cloud.Count - start), o = 0;
+                for (int i = start; i < start + n; i++)
+                {
+                    floats[o++] = xyz[i * 3]; floats[o++] = xyz[i * 3 + 1]; floats[o++] = xyz[i * 3 + 2];
+                    if (it != null) floats[o++] = it[i];
+                    if (nm != null) { floats[o++] = nm[i * 3]; floats[o++] = nm[i * 3 + 1]; floats[o++] = nm[i * 3 + 2]; }
+                }
+                Buffer.BlockCopy(floats, 0, bytesOut, 0, o * 4);
+                if (!BitConverter.IsLittleEndian) for (int b = 0; b < o * 4; b += 4) Array.Reverse(bytesOut, b, 4);
+                stream.Write(bytesOut, 0, o * 4);
+            }
+            return;
+        }
+        int record = 12 + (it != null ? 4 : 0) + (nm != null ? 12 : 0) + 3;
         const int Batch = 4096;
         var block = new byte[record * Batch];
         for (int start = 0; start < cloud.Count; start += Batch)
