@@ -282,6 +282,9 @@ public static class LinearBarcodeGrading
                 for (int d = 0; d < side; d++) { MultiWidth(3 + 4 * d, 4, 7); MultiWidth(3 + 4 * side + 5 + 4 * d, 4, 7); }
                 break;
             }
+            case LinearBarcodeDecoder.Code93:
+                for (int k = 0; k + 6 < n; k += 6) MultiWidth(k, 6, 9);
+                break;
             case LinearBarcodeDecoder.Code39:
                 for (int k = 0; k + 9 <= n; k += 10) TwoWidth(new ArraySegment<double>(w, k, 9), 3);
                 break;

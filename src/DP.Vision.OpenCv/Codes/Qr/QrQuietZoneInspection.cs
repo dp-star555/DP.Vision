@@ -71,10 +71,11 @@ internal static class QrQuietZoneInspection
                 || double.IsNaN(y)
                 || double.IsInfinity(x)
                 || double.IsInfinity(y)
-                || x < bounds.X - .01
-                || y < bounds.Y - .01
-                || x > bounds.X + bounds.Width + .01
-                || y > bounds.Y + bounds.Height + .01
+                // 网格变换在像素中心坐标里（中心 = 边界 − 0.5），ROI 的外缘边界是 −0.5 和 宽 − 0.5；留 0.01 的数值余量。
+                || x < bounds.X - .51
+                || y < bounds.Y - .51
+                || x > bounds.X + bounds.Width - .49
+                || y > bounds.Y + bounds.Height - .49
             )
             {
                 return Review();
