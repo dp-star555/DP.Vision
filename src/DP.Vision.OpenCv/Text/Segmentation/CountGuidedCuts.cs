@@ -92,12 +92,13 @@ internal static class CountGuidedCuts
         var crossing = new int[width + 1];
         int top = height,
             bottom = 0;
+        var inkAt = ink.GetUnsafeGenericIndexer<byte>();
         for (int y = 0; y < height; y++)
         {
             token.ThrowIfCancellationRequested();
             for (int x = 0; x < width; x++)
             {
-                if (ink.At<byte>(y, x) == 0)
+                if (inkAt[y, x] == 0)
                 {
                     continue;
                 }
@@ -106,7 +107,7 @@ internal static class CountGuidedCuts
                 top = Math.Min(top, y);
                 bottom = Math.Max(bottom, y + 1);
                 // 切线位于第x列左侧：左右两列同一行都有墨迹时，这一行墨迹被切断。
-                if (x > 0 && ink.At<byte>(y, x - 1) != 0)
+                if (x > 0 && inkAt[y, x - 1] != 0)
                 {
                     crossing[x]++;
                 }

@@ -3,7 +3,7 @@ using System;
 namespace DP.Vision.Algorithms;
 
 /// <summary>不可变二维仿射标定事实；RMS是目标坐标单位的点距离误差，不是产品合格判定。</summary>
-public sealed class AffineCalibration
+public sealed class AffineCalibration : IPlaneTransform
 {
     internal AffineCalibration(double m11, double m12, double tx, double m21, double m22, double ty,
         double rmsError, Coordinate2D? rotationCenter)

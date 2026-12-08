@@ -204,6 +204,7 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
 
         using var gray = CvPixels.Gray(image);
         using var map = new Mat(gray.Rows, gray.Cols, MatType.CV_32F, Scalar.All(0));
+        var mapAt = map.GetUnsafeGenericIndexer<float>(); // 逐像素访问不走原生调用
         double cell = _features.Cell;
         int side = Math.Max(1, (int)Math.Ceiling(cell));
         for (int y = 0; y < grid.Height; y++)
@@ -222,9 +223,9 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
                 {
                     for (int px = x0; px < Math.Min(gray.Cols, x0 + side); px++)
                     {
-                        if (map.At<float>(py, px) < s)
+                        if (mapAt[py, px] < s)
                         {
-                            map.Set(py, px, s);
+                            mapAt[py, px] = s;
                         }
                     }
                 }
@@ -412,12 +413,13 @@ public sealed partial class OpenCvCnnPatchAnomalyDetector : IPatchAnomalyDetecto
             Array.Copy(query.Values, index[i] * d, values, i * d, d);
         }
 
-        using var q = new Mat(index.Length, d, MatType.CV_32F);
-        System.Runtime.InteropServices.Marshal.Copy(values, 0, q.Data, values.Length);
-        using var matcher = new BFMatcher(NormTypes.L2, false);
-        foreach (var m in matcher.Match(q, bank))
+        // 精确最近邻（记忆库按长度排序剪枝 + 部分距离提前放弃，见 PatchNearest），比 BFMatcher 暴力计算快约一个数量级。
+        var memory = new float[bank.Rows * bank.Cols];
+        System.Runtime.InteropServices.Marshal.Copy(bank.Data, memory, 0, memory.Length);
+        var nearest = PatchNearest.Distances(values, index.Length, memory, bank.Rows, d);
+        for (int i = 0; i < index.Length; i++)
         {
-            scores[index[m.QueryIdx]] = m.Distance;
+            scores[index[i]] = nearest[i];
         }
 
         return scores;

@@ -175,28 +175,39 @@ public sealed class DeepClassificationResult : IVisionDisplayFact
     public IReadOnlyList<VisionDisplayItem> DisplayItems { get; }
 }
 
-/// <summary>一个检测目标（原图坐标轴对齐框）。</summary>
+/// <summary>一个检测目标（原图坐标的框；跟随定位时框随范围旋转）。</summary>
 public sealed class DeepDetection
 {
-    /// <summary>创建。</summary>
+    /// <summary>创建轴对齐框。</summary>
     public DeepDetection(string label, double score, double x, double y, double width, double height)
-    { Label = label; Score = score; X = x; Y = y; Width = width; Height = height; }
+        : this(label, score, new PointD(x + width / 2, y + height / 2), width, height, 0) { }
+
+    /// <summary>创建可旋转框。</summary>
+    /// <param name="label">类别名。</param><param name="score">置信度。</param><param name="center">原图中心。</param>
+    /// <param name="width">沿框方向的宽。</param><param name="height">高。</param><param name="angle">框方向（弧度，原图中顺时针为正）。</param>
+    public DeepDetection(string label, double score, PointD center, double width, double height, double angle)
+    {
+        Label = label; Score = score; Width = width; Height = height; Angle = angle;
+        X = center.X - width / 2; Y = center.Y - height / 2;
+    }
     /// <summary>类别名。</summary>
     public string Label { get; }
     /// <summary>置信度。</summary>
     public double Score { get; }
-    /// <summary>左边界。</summary>
+    /// <summary>未旋转时的左边界（中心 X − 宽/2）。</summary>
     public double X { get; }
-    /// <summary>上边界。</summary>
+    /// <summary>未旋转时的上边界（中心 Y − 高/2）。</summary>
     public double Y { get; }
     /// <summary>宽。</summary>
     public double Width { get; }
     /// <summary>高。</summary>
     public double Height { get; }
+    /// <summary>框方向（弧度，原图中顺时针为正）；不跟随定位时为 0。</summary>
+    public double Angle { get; }
     /// <summary>中心。</summary>
     public PointD Center => new(X + Width / 2, Y + Height / 2);
     /// <summary>框几何。</summary>
-    public RectangleGeometry Box => new(Center, Width, Height);
+    public RectangleGeometry Box => new(Center, Width, Height, Angle);
     /// <inheritdoc/>
     public override string ToString() => $"{Label} {Score:P0}";
 }
@@ -346,6 +357,27 @@ public static class DeepVision
         return new DeepClassificationResult(frameId, classes, minimumScore, area);
     }
 
+    /// <summary>
+    /// 把在摆正裁图上得到的检测框换回原图：中心按 <paramref name="cropToImage"/> 映射，框方向加上裁图方向，
+    /// 宽高按裁图两轴的尺度换算（裁图须为相似映射，摆正裁剪满足）。
+    /// </summary>
+    /// <param name="cropResult">裁图上的检测结果。</param><param name="frameId">原图身份。</param>
+    /// <param name="cropToImage">裁图坐标到原图坐标。</param><returns>原图坐标的检测结果。</returns>
+    public static DeepDetectionResult MapDetections(DeepDetectionResult cropResult, string frameId, CoordinateMatrix2D cropToImage)
+    {
+        if (cropResult == null) throw new ArgumentNullException(nameof(cropResult));
+        if (cropToImage == null) throw new ArgumentNullException(nameof(cropToImage));
+        double angle = Math.Atan2(cropToImage.M21, cropToImage.M11);
+        double su = Math.Sqrt(cropToImage.M11 * cropToImage.M11 + cropToImage.M21 * cropToImage.M21);
+        double sv = Math.Sqrt(cropToImage.M12 * cropToImage.M12 + cropToImage.M22 * cropToImage.M22);
+        var mapped = cropResult.Detections.Select(d =>
+        {
+            var c = cropToImage.Map(new Coordinate2D(d.Center.X, d.Center.Y));
+            return new DeepDetection(d.Label, d.Score, new PointD(c.X, c.Y), d.Width * su, d.Height * sv, d.Angle + angle);
+        }).ToArray();
+        return new DeepDetectionResult(frameId, mapped);
+    }
+
     /// <summary>YOLOv8 风格检测后处理：每个候选取最高类别分数，达到置信度后逐类 NMS，映射回原图。</summary>
     /// <param name="frameId">图像身份。</param><param name="output">网络输出，长度 = (4 + 类别数) × 候选数。</param>
     /// <param name="labels">类别名（决定类别数）。</param><param name="map">输入映射。</param>
@@ -412,32 +444,45 @@ public static class DeepVision
         double kx = (double)ow / map.NetworkWidth, ky = (double)oh / map.NetworkHeight;
         var runs = Enumerable.Range(0, foreground).Select(_ => new List<RegionRun>()).ToArray();
         var bounds = map.Bounds;
-        var columns = new int[bounds.Width];
+        // 性能：先对输出图逐点取一次最大类（输出通常远小于原图），再按“原图列 → 输出列”的单调映射把原图一行
+        // 切成若干等列段；连续映射到同一输出行的原图行共享同一组游程，只换行号。结果与逐像素最近邻取类完全相同。
+        var classMap = new int[plane];
+        for (int o = 0; o < plane; o++)
+        {
+            if ((o & 65535) == 0) token.ThrowIfCancellationRequested();
+            if (classes == 1) { classMap[o] = output.Data[o] > 0 ? 0 : -1; continue; }
+            int best = 0; float v = output.Data[o];
+            for (int k = 1; k < classes; k++) { float u = output.Data[k * plane + o]; if (u > v) { v = u; best = k; } }
+            classMap[o] = best - 1;
+        }
+        // 等列段：段 i 覆盖原图局部列 [segStart[i], segStart[i+1])，对应输出列 segColumn[i]。
+        var segStart = new List<int>(); var segColumn = new List<int>();
         for (int x = 0; x < bounds.Width; x++)
-            columns[x] = Math.Max(0, Math.Min(ow - 1, (int)Math.Floor(((x + .5) * map.ScaleX + map.PadX) * kx)));
+        {
+            int column = Math.Max(0, Math.Min(ow - 1, (int)Math.Floor(((x + .5) * map.ScaleX + map.PadX) * kx)));
+            if (segColumn.Count == 0 || segColumn[segColumn.Count - 1] != column) { segStart.Add(x); segColumn.Add(column); }
+        }
+        segStart.Add(bounds.Width);
+        var rowRuns = new List<(int Class, int Start, int End)>();
+        int cachedRow = -1;
         for (int y = 0; y < bounds.Height; y++)
         {
             if ((y & 63) == 0) token.ThrowIfCancellationRequested();
             int oy = Math.Max(0, Math.Min(oh - 1, (int)Math.Floor(((y + .5) * map.ScaleY + map.PadY) * ky)));
-            int current = -1, start = 0;
-            for (int x = 0; x <= bounds.Width; x++)
+            if (oy != cachedRow)
             {
-                int cls = -1;
-                if (x < bounds.Width)
+                cachedRow = oy; rowRuns.Clear();
+                int current = -1, start = 0, rowOffset = oy * ow;
+                for (int i = 0; i < segColumn.Count; i++)
                 {
-                    int o = oy * ow + columns[x];
-                    if (classes == 1) cls = output.Data[o] > 0 ? 0 : -1;
-                    else
-                    {
-                        int best = 0; float v = output.Data[o];
-                        for (int k = 1; k < classes; k++) if (output.Data[k * plane + o] > v) { v = output.Data[k * plane + o]; best = k; }
-                        cls = best - 1;
-                    }
+                    int cls = classMap[rowOffset + segColumn[i]];
+                    if (cls == current) continue;
+                    if (current >= 0) rowRuns.Add((current, start, segStart[i]));
+                    current = cls; start = segStart[i];
                 }
-                if (cls == current) continue;
-                if (current >= 0) runs[current].Add(new RegionRun(bounds.Y + y, bounds.X + start, bounds.X + x));
-                current = cls; start = x;
+                if (current >= 0) rowRuns.Add((current, start, bounds.Width));
             }
+            foreach (var r in rowRuns) runs[r.Class].Add(new RegionRun(bounds.Y + y, bounds.X + r.Start, bounds.X + r.End));
         }
         var segments = runs.Select((r, i) =>
         {

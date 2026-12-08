@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using DP.Vision.Algorithms;
 using OpenCvSharp;
 
@@ -15,6 +17,32 @@ internal static class CvPixels
     internal static Rect Rect(PixelBounds b)
     {
         return new Rect(b.X, b.Y, b.Width, b.Height);
+    }
+
+    /// <summary>
+    /// 把原图坐标的游程画进 8 位单通道 Mat（Mat 左上角对应原图 (originX, originY)，超出部分裁掉），返回画入的像素数。
+    /// 直接按数据指针和步长写；不为每个游程建子矩阵再 SetTo（每个游程两三次原生调用，游程上万时比形态学本身还慢）。
+    /// </summary>
+    internal static unsafe long FillRuns(Mat target, IReadOnlyList<RegionRun> runs, int originX, int originY, byte value, CancellationToken token = default)
+    {
+        if (target.Type() != MatType.CV_8UC1) throw new ArgumentException("FillRuns needs an 8-bit single-channel Mat.", nameof(target));
+        byte* data = (byte*)target.Data.ToPointer();
+        long step = target.Step();
+        int width = target.Cols, height = target.Rows;
+        long painted = 0;
+        for (int i = 0; i < runs.Count; i++)
+        {
+            if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+            var run = runs[i];
+            int y = run.Row - originY;
+            if ((uint)y >= (uint)height) continue;
+            int start = Math.Max(run.Start - originX, 0), end = Math.Min(run.EndExclusive - originX, width);
+            if (end <= start) continue;
+            byte* row = data + y * step;
+            for (int x = start; x < end; x++) row[x] = value;
+            painted += end - start;
+        }
+        return painted;
     }
 
     /// <summary>借用为同布局只读Mat（零拷贝）；仅支持Gray8与Bgr24。返回的Mat不得写入，Dispose时结束借用。</summary>
@@ -161,15 +189,16 @@ internal static class CvPixels
         }
     }
 
-    internal static Mat Otsu(Mat image)
+    internal static unsafe Mat Otsu(Mat image)
     {
         using var gray = Gray(image);
         var histogram = new int[256];
         for (int y = 0; y < gray.Rows; y++)
         {
+            byte* row = (byte*)gray.Ptr(y);
             for (int x = 0; x < gray.Cols; x++)
             {
-                histogram[gray.At<byte>(y, x)]++;
+                histogram[row[x]]++;
             }
         }
 

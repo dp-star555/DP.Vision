@@ -188,17 +188,27 @@ public sealed class OpenCvInkInspector : IBlankQualityInspector, IFixedQualityIn
     )
     {
         token.ThrowIfCancellationRequested();
+        // 良品时差异图通常全空：先求非零像素的外接框（空图直接返回），连通域只在外接框内计算。
+        // 连通域按光栅顺序编号，裁剪不改变各分量的相对顺序与统计，外接框位置加回裁剪原点即可。
+        var box = Cv2.BoundingRect(mask);
+        if (box.Width == 0 || box.Height == 0)
+        {
+            return;
+        }
+
+        using var crop = new Mat(mask, box);
         using var labels = new Mat();
         using var stats = new Mat();
         using var centroids = new Mat();
         int count = Cv2.ConnectedComponentsWithStats(
-            mask,
+            crop,
             labels,
             stats,
             centroids,
             PixelConnectivity.Connectivity8,
             MatType.CV_32S
         );
+        origin = new PointD(origin.X + box.X, origin.Y + box.Y);
         for (int i = 1; i < count; i++)
         {
             token.ThrowIfCancellationRequested();

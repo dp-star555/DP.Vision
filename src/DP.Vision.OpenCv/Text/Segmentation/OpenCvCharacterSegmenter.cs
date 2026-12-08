@@ -92,11 +92,12 @@ public sealed class OpenCvCharacterSegmenter : ICharacterSegmenter, IGlyphCandid
         if (chip.Channels() == 3)
         {
             int colored = 0;
+            var chipAt = chip.GetUnsafeGenericIndexer<Vec3b>();
             for (int y = 0; y < chip.Rows; y++)
             {
                 for (int x = 0; x < chip.Cols; x++)
                 {
-                    var p = chip.At<Vec3b>(y, x);
+                    var p = chipAt[y, x];
                     if (
                         Math.Max(p.Item0, Math.Max(p.Item1, p.Item2))
                             - Math.Min(p.Item0, Math.Min(p.Item1, p.Item2))
@@ -146,11 +147,13 @@ public sealed class OpenCvCharacterSegmenter : ICharacterSegmenter, IGlyphCandid
 
         var occupied = new bool[bounds.Width];
         bool clipped = false;
+        // 逐像素访问用缓存了数据指针与步长的索引器（At/Set 每次都是一次原生调用）。
+        var labelAt = labels.GetUnsafeGenericIndexer<int>();
         for (int y = 0; y < bounds.Height; y++)
         {
             for (int x = 0; x < bounds.Width; x++)
             {
-                if (keep[labels.At<int>(y, x)])
+                if (keep[labelAt[y, x]])
                 {
                     occupied[x] = true;
                     if (x == 0 || y == 0 || x == bounds.Width - 1 || y == bounds.Height - 1)
@@ -257,13 +260,14 @@ public sealed class OpenCvCharacterSegmenter : ICharacterSegmenter, IGlyphCandid
             // 数量对不上（粘连、断字、标点、噪点）时，按已知字符数求整行最优切割；
             // 只接受切线不穿过半个字高以上墨迹、各字宽度未严重偏离的结果。
             using var inkMask = new Mat(bounds.Height, bounds.Width, MatType.CV_8UC1, Scalar.All(0));
+            var inkAt = inkMask.GetUnsafeGenericIndexer<byte>();
             for (int y = 0; y < bounds.Height; y++)
             {
                 for (int x = 0; x < bounds.Width; x++)
                 {
-                    if (keep[labels.At<int>(y, x)])
+                    if (keep[labelAt[y, x]])
                     {
-                        inkMask.Set(y, x, (byte)255);
+                        inkAt[y, x] = 255;
                     }
                 }
             }
@@ -538,9 +542,10 @@ public sealed class OpenCvCharacterSegmenter : ICharacterSegmenter, IGlyphCandid
 
     private static bool ColumnHasInk(Mat mask, int x)
     {
+        var maskAt = mask.GetUnsafeGenericIndexer<byte>();
         for (int y = 0; y < mask.Rows; y++)
         {
-            if (mask.At<byte>(y, x) != 0)
+            if (maskAt[y, x] != 0)
             {
                 return true;
             }

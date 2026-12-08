@@ -8,6 +8,10 @@ OpenCV 插件提供三种模板资源匹配方式，都实现 `IPreparedVisionTe
 | `opencv.template-ncc-model` | 灰度NCC（金字塔） | `opencv.ncc-pyramid.v1` | 纹理丰富但边缘少的目标；对线性光照不敏感 |
 | `opencv.template-pose-model` / `opencv.template-model` | 灰度平方差（范围采样 / 固定姿态） | `opencv.gray-sqdiff.v1` | 旧模型兼容；逐像素全分辨率穷举，只适合小范围 |
 
+## 动态模板（运行时绑定的模板图像）
+
+模板图像在运行时由上游绑定（`ITemplatePoseLocator`）时，用 `opencv.template-pose-shape`（形状）或 `opencv.template-pose-ncc`（NCC）：每次调用用整张模板图即时制作同种金字塔模型，再走与资源模式相同的搜索，分数语义与对应资源引擎相同；模板参考为整张模板中心，结果的模板身份为模板帧标识（与旧 `opencv.template-pose` 一致）。模型按模板内容签名缓存最近一份，每个节点绑定独立实例，模板不变时不重复制作（256×256 模板制作约 30 ms）。旧 `opencv.template-pose`（全分辨率逐角度带掩码平方差）只为旧配方保留：256×256 模板在 5MP 整图上单个角度约 230 ms，±10° 即超出预算；金字塔版本 5MP/16MP 整图 ±10° 约 20～40 ms、±180° 约 30～85 ms。
+
 旧平方差引擎按“搜索位置 × 模板像素 × 角度/尺度组合”估算比较量，816×115 模板在 1620×2519 中搜 ±90° 约 2.3×10¹⁵ 次，必然超过预算。两个金字塔引擎按“位姿假设数”计预算，同样场景约 4×10⁷。
 
 ## 多目标（所有引擎共用语义）

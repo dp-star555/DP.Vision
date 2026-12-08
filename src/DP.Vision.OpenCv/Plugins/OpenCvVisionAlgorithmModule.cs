@@ -42,6 +42,18 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IContourExtractor>(registrations, "contours", () => new OpenCvContourExtractor());
         Add<ITemplateLocator>(registrations, "template", () => new OpenCvTemplateLocator());
         Add<ITemplatePoseLocator>(registrations, "template-pose", () => new OpenCvTemplatePoseLocator());
+        foreach (var kind in new[] { EOpenCvPyramidTemplateKind.Shape, EOpenCvPyramidTemplateKind.Ncc })
+            // 每个绑定独立实例：实例内缓存本节点模板的金字塔模型，多个节点共享会互相冲掉缓存。
+            registrations.Add(new VisionAlgorithmDescriptor(OpenCvPyramidTemplatePoseLocator.ImplementationIdOf(kind), "OpenCV", "1",
+                new VisionAlgorithmFactory<ITemplatePoseLocator>((configuration, dependencies, token) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (configuration.SettingsVersion != 1 || configuration.Settings.Count != 0) throw new ArgumentException("此实现只支持版本1的空初始化配置。");
+                    _ = OpenCvSharp.Cv2.GetVersionString();
+                    return Task.FromResult(new VisionAlgorithmActivation("pyramid-pose:v1", EVisionAlgorithmSharing.Exclusive,
+                        cancellation => Task.FromResult(new VisionAlgorithmResource(new OpenCvPyramidTemplatePoseLocator(kind)))));
+                }).WithConfigurationPolicy(configuration => VisionAlgorithmConfigurationRules.ValidateVersionOne(configuration, Array.Empty<string>())),
+                features: new[] { "translation", "rotation", "scale", "pyramid" }));
         foreach (bool pose in new[] { false, true })
         {
             var factory = new OpenCvTemplateModelFactory(pose);

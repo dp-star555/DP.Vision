@@ -351,6 +351,9 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
                 PixelConnectivity.Connectivity8,
                 MatType.CV_32S
             );
+            // 逐像素访问用缓存了数据指针与步长的索引器（At/Set 每次都是一次原生调用）。
+            var labelAt = labels.GetUnsafeGenericIndexer<int>();
+            var depthAt = depth.GetUnsafeGenericIndexer<float>();
             var deepest = new float[components];
             var deepestCell = new int[components];
             for (int y = 0; y < ph; y++)
@@ -358,8 +361,8 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
                 token.ThrowIfCancellationRequested();
                 for (int x = 0; x < pw; x++)
                 {
-                    int label = labels.At<int>(y, x);
-                    float d = depth.At<float>(y, x);
+                    int label = labelAt[y, x];
+                    float d = depthAt[y, x];
                     if (label > 0 && d > deepest[label])
                     {
                         deepest[label] = d;
@@ -369,6 +372,7 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
             }
 
             using var core = new Mat(ph, pw, MatType.CV_8UC1, Scalar.All(0));
+            var coreAt = core.GetUnsafeGenericIndexer<byte>();
             var significant = new bool[components];
             for (int i = 1; i < components; i++)
             {
@@ -379,14 +383,14 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
             {
                 for (int x = 0; x < pw; x++)
                 {
-                    int label = labels.At<int>(y, x);
+                    int label = labelAt[y, x];
                     if (
                         label > 0
                         && significant[label]
-                        && depth.At<float>(y, x) >= Math.Min(required, edgeBand + 1) - 1e-3
+                        && depthAt[y, x] >= Math.Min(required, edgeBand + 1) - 1e-3
                     )
                     {
-                        core.Set(y, x, (byte)255);
+                        coreAt[y, x] = 255;
                     }
                 }
             }
@@ -402,6 +406,8 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
                 Cv2.Dilate(core, core, grow);
             }
 
+            coreAt = core.GetUnsafeGenericIndexer<byte>();
+
             var area = new int[components];
             var minX = Enumerable.Repeat(int.MaxValue, components).ToArray();
             var minY = Enumerable.Repeat(int.MaxValue, components).ToArray();
@@ -411,8 +417,8 @@ public sealed class OpenCvQrPrintInspector : IQrQualityInspector
             {
                 for (int x = 0; x < pw; x++)
                 {
-                    int label = labels.At<int>(y, x);
-                    if (label == 0 || !significant[label] || core.At<byte>(y, x) == 0)
+                    int label = labelAt[y, x];
+                    if (label == 0 || !significant[label] || coreAt[y, x] == 0)
                     {
                         continue;
                     }

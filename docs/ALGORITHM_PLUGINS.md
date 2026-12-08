@@ -97,6 +97,8 @@ services.Add<IWorkflowRunResourceOwner>(frameScope);
 | FitRobustLine | managed.robust-line |
 | LocateTemplatePose | opencv.template-pose |
 
+新建的 LocateTemplatePose 节点默认用金字塔引擎：绑定模板图像为 `opencv.template-pose-shape`，节点内制作的模板为 `opencv.template-shape-model`；上表只用于缺字段的旧配方。
+
 新增节点的默认值由节点作者显式规定；空选择直接报错，不按发现顺序选实现。没有机器默认实现表；模型支持绝对路径、相对于已保存配方目录的路径，以及 `resource:` 机器资源引用。许可/设备环境由引擎工厂验证，不属于检测阈值。
 
 ## 检查、准备与配置升级

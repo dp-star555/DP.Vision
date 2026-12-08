@@ -66,7 +66,7 @@
 - `IRegionDynamicThreshold`（`region.dynamic-threshold`）：与 (2r+1)² 窗口均值 m = round(均值) 比较，亮 g − m ≥ d、暗 m − g ≥ d、亮或暗 |g − m| ≥ d；窗口取自整图，原图边界 Reflect101。OpenCV 用 boxFilter(32S) 得到精确窗口和，把比较化成整数不等式（不受 8 位 blur 舍入影响）；HALCON 不用 dyn_threshold（亮/暗非严格、not_equal 严格，且比较 8 位均值），改为实数均值差加闭区间 threshold，并按契约自行补边。逐像素一致性测试含图像边界。
 - 平场校正：`FlatFieldModel.Create(白参考, 暗参考?, 目标, 增益上限)` 是与引擎无关的模型数据；`IFlatFieldCorrector`（`image.flat-field`）按 round((g − 暗)·增益) 校正，±1。OpenCV 每帧一次饱和减法加一次 8U×32F→8U 乘法；HALCON 实数减、乘（加 0.5）再转 byte；两者都按模型实例缓存增益表。
 - `IImageBandPassFilter`（`image.band-pass`）：round(增益·(G_低 − G_高) + 偏置)，σ 为 0 表示不做该项（低通取原图、高通取 0），Reflect101；大 σ 允许近似，误差 ≤ 2 级。OpenCV：σ ≤ 8 直接高斯，σ > 8 在原分辨率补边后整数倍块平均降采样、小图高斯（扣除块平均方差）、线性放大；HALCON：σ ≤ 8 用 derivate_gauss，σ > 8 走频域（一次 rft、合成带通滤波器、一次逆变换）。
-- 4096×4096（16MP）OpenCV 实测（4 核容器）：直方图 3 ms，动态阈值 r=15 79 ms（亮或暗 106 ms），平场 12 ms，低通 σ=2 15 ms，去背景高通 σ=50 38 ms。
+- 4096×4096（16MP）OpenCV 实测（4 核容器）：直方图 3 ms，动态阈值 r=15 约 30 ms（128 行条带，32S 中间图留在缓存；5MP 约 9 ms），平场 12 ms，低通 σ=2 15 ms，去背景高通 σ=50 38 ms。
 - 一致性测试：`tests/Conformance/ImageCorrectionConformance.cs`；规则测试：`Preprocessing/ImageHistogramRuleTests.cs`。
 
 ## 差异模型（变化模型）
@@ -112,7 +112,7 @@
   - OpenCV：`cvtColor *2HSV_FULL`（色相本身就是 256 级，12 位定点除法个别像素差 1 级）。
   - HALCON：`trans_from_rgb 'hsv'` 对 byte 图把色相 [0, 2π) 映射到 0..255（255 级每圈）。颜色提取按 255 级换算阈值；颜色通道输出前用 `lut_trans` 换成中立 256 级。HALCON 实现未在云端运行过，需要在 Windows 上跑一致性测试确认这一缩放。
 - `IColorChannelExtractor`（`image.color-channel`）：取 R/G/B/色相/饱和度/明度成 Gray8，供灰度工具在该通道上工作。OpenCV：R/G/B 用 extractChannel 直接写进输出缓冲，HSV 先整图转换；HALCON：gen_image_interleaved 一次取图，明度用两次 max_image。
-- `IColorExtractor`（`color.extract`）：矩形（∩ 掩码）内 HSV 落在 `HsvRange` 内的像素组成 Region。色相最小 > 最大表示跨 0°（红色 340..20）。OpenCV：只转换矩形子图，一次 inRange 同时比较三通道，跨 0° 两次 inRange 再按位或（比三通道 LUT 快约一倍）；HALCON：只取矩形图，明度 threshold 后 reduce_domain 依次阈值饱和度、色相，跨 0° 用 threshold 多区间一次完成。全图（含读出 Region）OpenCV：5MP 约 7 ms（跨 0° 约 11 ms），16MP 约 29 ms（跨 0° 约 54 ms）。
+- `IColorExtractor`（`color.extract`）：矩形（∩ 掩码）内 HSV 落在 `HsvRange` 内的像素组成 Region。色相最小 > 最大表示跨 0°（红色 340..20）。OpenCV：只转换矩形子图，一次 inRange 同时比较三通道，跨 0° 两次 inRange 再按位或（比三通道 LUT 快约一倍）；HALCON：只取矩形图，明度 threshold 后 reduce_domain 依次阈值饱和度、色相，跨 0° 用 threshold 多区间一次完成。OpenCV 按 128 行条带转换+筛选（HSV 中间图不出缓存）。全图（含读出 Region）OpenCV：5MP 约 12 ms，16MP 约 40～50 ms（4 核容器，波动较大）。
 - `IColorAnalyzer`（`pixel.color`）新增 `opencv.color`（cv::mean 加掩码，5MP 约 4 ms，托管实现约 21 ms）与 `halcon.color`（区域上逐通道 intensity）。
 - 颜色判定 `ColorJudge`（规则，与引擎无关）：区域 RGB 均值换算 Lab，与各参考颜色比色差（默认 ΔE2000），最近且不超过最大色差者胜出，否则 no_match。先求 RGB 均值再换算，与多数商用颜色工具一致；区域内颜色不均时先用颜色提取或掩码挑出要比较的像素。
 - 一致性测试：`tests/Conformance/ColorConformance.cs`；规则测试：`Color/ColorMathTests.cs`。
@@ -121,7 +121,7 @@
 
 `Preprocessing/ImageQuality.cs`。只接受 Gray8。
 
-- `IImageSharpnessMeter`（`image.sharpness`）：拉普拉斯方差（4 邻域核 L 的总体方差）与 Tenengrad（3×3 Sobel 的 Gx²+Gy² 均值），只在 3×3 邻域完全在图内的像素上统计（图像最外一圈不参与），邻域取自整图。两个值随画面内容变化，只在同一场景下比较。整数核结果逐像素相同，各实现给出同样的累加量，再由 `SharpnessResult.FromSums` 统一换算。OpenCV：Laplacian(ksize=1)/Sobel 输出 16S，带掩码 norm(L2SQR) 直接求平方和，5MP 约 12 ms、16MP 约 57 ms；HALCON：转 int2 后 convol_image 自定义核（byte 上会钳掉负值，内置 laplace/sobel_amp 尺度不同），intensity 还原 ΣL、ΣL²。
+- `IImageSharpnessMeter`（`image.sharpness`）：拉普拉斯方差（4 邻域核 L 的总体方差）与 Tenengrad（3×3 Sobel 的 Gx²+Gy² 均值），只在 3×3 邻域完全在图内的像素上统计（图像最外一圈不参与），邻域取自整图。两个值随画面内容变化，只在同一场景下比较。整数核结果逐像素相同，各实现给出同样的累加量，再由 `SharpnessResult.FromSums` 统一换算。OpenCV：Laplacian(ksize=1)/Sobel 输出 16S，带掩码 norm(L2SQR) 直接求平方和，按 512 行条带累加，5MP 约 6 ms、16MP 约 17 ms；HALCON：转 int2 后 convol_image 自定义核（byte 上会钳掉负值，内置 laplace/sobel_amp 尺度不同），intensity 还原 ΣL、ΣL²。
 - 曝光：沿用 `image.histogram`（5MP 约 1 ms），由 `ImageQuality.Judge` 统一给出平均、标准差、过曝/欠曝比例和合格原因（限值为空的项不判）。用于产线自检：光源衰减、曝光漂移、失焦时报警。
 - `IImageAverager`（`image.average`）：2..64 幅同尺寸 Gray8 逐像素平均，结果 floor((Σ+⌊N/2⌋)/N)（.5 向上），各引擎逐像素相同。OpenCV：16U 累加后一次 convertTo（加 0.5/N 余量避免浮点落在整数下方），5MP 4 帧约 6 ms，16MP 约 30 ms；HALCON：实数 add_image 累加、scale_image 后转 byte（截断）。
 - 一致性测试：`tests/Conformance/ImageQualityConformance.cs`；规则测试：`Preprocessing/ImageQualityTests.cs`。
@@ -134,7 +134,7 @@
   - `Prepare`：原图范围双线性缩放到网络尺寸（像素中心对齐，同 OpenCV INTER_LINEAR 约定），拉伸或等比补边（补 114），RGB/BGR/灰度，(像素×比例 − 均值)/标准差；返回网络坐标与原图坐标的映射。
   - `Classify`：可选 softmax，最高概率不低于最小分数才完成（否则 low_score）。
   - `Detect`：YOLOv8 输出 [1, 4+C, N] 或 [1, N, 4+C]（按最后一维判断），每个候选取最高类别分，逐类 NMS，映射回原图并裁到范围。
-  - `Segment`：[1, C, h, w] 取最大类（类别 0 为背景）；C = 1 时按 logit > 0。原图每个像素按中心映射到输出图（最近邻），得到精确 Region。
+  - `Segment`：[1, C, h, w] 取最大类（类别 0 为背景）；C = 1 时按 logit > 0。原图每个像素按中心映射到输出图（最近邻），得到精确 Region。实现上先在输出图逐点取一次类，原图一行按“列→输出列”切成等列段，映射到同一输出行的原图行共用游程，结果与逐像素相同（5MP 0.4 ms）。
 - 实现：
   - `opencv.dl-network`：OpenCV DNN 从内存字节读 ONNX，CPU 后端。支持的算子是 ONNX 的子集（新的 YOLO 导出需 opset ≤ 17、静态尺寸）。Linux slim 运行库不含 dnn，云端测不了，靠 Windows CI。
   - `onnx.dl-network`（PP-OCR ONNX 包内）：ONNX Runtime，完整算子集与动态尺寸，CPU 上通常最快，推荐默认。
@@ -149,6 +149,8 @@
 - `IImageUndistorter`（`image.undistort`）：输出相机为 `Rectified(scale)`（同主点，焦距 × scale）。OpenCV 用 initUndistortRectifyMap（CV_16SC2 定点表，按参数缓存）+ remap，16MP 首次 141 ms、之后每帧约 34 ms。HALCON 的多项式模型方向相反，不能直接用 gen_radial_distortion_map，改用契约映射生成相对向量场 + unwarp_image_vector_field，几何与 OpenCV 一致。
 - `ICalibrationTargetDetector`（`calibration.target-detect`）：棋盘格（内角点）与对称圆点阵（浅底深圆）。点序由 `CalibrationGrid.Canonicalize` 统一（0 号点在左上，方阵右手），只给无序候选的引擎用 `CalibrationGrid.Order` 排点阵（透视、畸变、杂点下按外推生长）。OpenCV：findChessboardCornersSB + cornerSubPix 精化 / findCirclesGrid，大于约 1.2MP 先在缩小图上找（5MP 棋盘格 1.1 s → 0.13 s）。HALCON：find_calib_object 只认 HALCON 专用板，所以用 saddle_points_sub_pix（棋盘格）或阈值 + 灰度加权质心（圆点）给候选，再走契约排序。
 - `ICameraCalibrator`（`calibration.camera`）：≥3 个倾斜视图，`ECameraDistortion` 选择估计的畸变项（None / Radial / RadialTangential / Full）。结果 `CameraCalibration` 含内参、每视图位姿、重投影误差（由契约统一重算）。OpenCV：calibrateCamera，未选项用 Fix/Zero 标志。HALCON：calibrate_cameras，标定物以点元组传入，初值由单应正交约束估焦距；其多项式模型经 project_3d_point 采样后线性拟合成契约系数，残差如实反映换算精度。
+- 相机到世界坐标 `VisionCalibration`（`Calibration/VisionCalibration.cs`，与引擎无关，平面映射由 `calibration.points` 引擎求解）：镜头畸变只在点上去除，支持相似/仿射/透视、旋转中心、相机身份与图像尺寸校验、反算回图像；`IPlaneTransform` 是对位、坐标映射使用的统一接口（`AffineCalibration` 也实现它）。仿射且无畸变时 `VisionCoordinateBuilder.FromCalibration` 直接得到毫米坐标系。
+- 摆正裁剪 `LocatedRoiPreview.Straighten`：把原图中的旋转矩形按一个原图像素的间距摆正裁出（双线性或最近邻），供网络推理、字符验证等只接受矩形输入的算子跟随定位；`DeepVision.MapDetections` 把裁图上的检测框换回原图（框随之旋转，`DeepDetection.Angle`）。
 - 对位计算 `AlignmentSolver`（`Calibration/Alignment.cs`，纯几何、与引擎无关）：`MapPose` 把图像中的点 + 角度经标定映射成机械位姿，`FromPoints` 由两个 Mark 点得到位姿；`Solve` 求 XYθ 平台补偿（先绕旋转中心转 dθ 再平移，角度取最短转向），两点对位另报两点距离差；`AxisMoves` 把补偿换成 UVW/XXY 各轴位移。旋转中心来自 `CalibrationSolver.FitRotationCenter`。
 - 一致性测试：`tests/Conformance/ImageUndistortConformance.cs`、`CameraCalibrationConformance.cs`（合成渲染，点误差 ≤ 0.2 像素，标定焦距 < 0.5%）；规则测试：`Calibration/CameraModelTests.cs`、`Calibration/AlignmentTests.cs`。
 

@@ -73,6 +73,25 @@ public static class VisionCoordinateBuilder
         var calibration = CalibrationSolver.SolveAffine(points, token: token); rms = calibration.RmsError;
         return FromMatrix(definition, frame, CoordinateMatrix2D.FromAffine(calibration.M11, calibration.M12, calibration.Tx, calibration.M21, calibration.M22, calibration.Ty), "correspondences");
     }
+    /// <summary>
+    /// 以标定的目标平面（世界/机械坐标）作为本帧局部坐标：下游测量直接得到毫米。只接受能用仿射表达的标定
+    /// （相似/仿射且无镜头畸变）；透视或带畸变的标定不是单一仿射关系，请对结果点逐点映射。
+    /// </summary>
+    /// <param name="definition">坐标定义，单位须为毫米。</param><param name="frame">本帧，须来自标定的相机且尺寸相同。</param>
+    /// <param name="calibration">标定。</param><returns>局部（世界坐标）到原图的本帧映射。</returns>
+    public static VisionCoordinateSystem FromCalibration(VisionCoordinateDefinition definition, ImageFrame frame, VisionCalibration calibration)
+    {
+        if (definition == null) throw new ArgumentNullException(nameof(definition));
+        if (calibration == null) throw new ArgumentNullException(nameof(calibration));
+        calibration.ValidateFrame(frame);
+        if (!calibration.IsAffine)
+            throw new NotSupportedException("透视或带镜头畸变的标定不是单一仿射关系，不能作为本帧坐标系；请把结果点逐点映射到世界坐标。");
+        if (definition.Unit != EVisionCoordinateUnit.Millimeter || !string.Equals(calibration.Unit, "mm", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("由标定建立的坐标系单位必须是毫米，标定单位也必须是 mm。");
+        var h = calibration.Plane.Matrix;
+        var imageToWorld = CoordinateMatrix2D.FromAffine(h[0], h[1], h[2], h[3], h[4], h[5]);
+        return FromMatrix(definition, frame, imageToWorld.Inverse(), "calibration:" + calibration.WorldName);
+    }
     private static void ValidatePoint(VisionPoint point, ImageFrame frame)
     {
         if (point == null || frame == null) throw new ArgumentNullException(nameof(point));

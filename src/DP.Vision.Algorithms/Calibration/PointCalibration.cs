@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 
@@ -9,10 +10,13 @@ namespace DP.Vision.Algorithms;
 public enum ECalibrationModel
 {
     /// <summary>相似：统一缩放、旋转、平移，允许镜像（图像 Y 向下而机械 Y 向上时需要）；至少 2 点。</summary>
+    [Description("相似")]
     Similarity = 0,
     /// <summary>仿射：两轴独立缩放与错切；至少 3 个不共线的点。</summary>
+    [Description("仿射")]
     Affine = 1,
     /// <summary>透视（单应）：相机与平面不平行时使用；至少 4 个点，其中任意 3 点不共线。</summary>
+    [Description("透视")]
     Projective = 2
 }
 

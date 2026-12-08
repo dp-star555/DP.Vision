@@ -90,18 +90,7 @@ internal sealed class LinearSearchImage : IDisposable
         try
         {
             using var inside = new Mat(view.Rows, view.Cols, MatType.CV_8UC1, Scalar.All(0));
-            bool intersects = false;
-            foreach (var run in mask.Runs)
-            {
-                int y = run.Row - bounds.Y;
-                if (y < 0 || y >= bounds.Height) continue;
-                int start = Math.Max(run.Start, bounds.X) - bounds.X, end = Math.Min(run.EndExclusive, bounds.X + bounds.Width) - bounds.X;
-                if (end <= start) continue;
-                using var row = inside.Row(y);
-                using var span = row.ColRange(start, end);
-                span.SetTo(Scalar.All(255));
-                intersects = true;
-            }
+            bool intersects = CvPixels.FillRuns(inside, mask.Runs, bounds.X, bounds.Y, 255) > 0;
             if (!intersects) throw new ArgumentException("Mask and search bounds do not intersect.", nameof(mask));
             view.CopyTo(work, inside);
             return work;
