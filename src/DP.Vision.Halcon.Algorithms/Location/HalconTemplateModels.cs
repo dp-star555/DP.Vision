@@ -36,6 +36,8 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
             VisionAlgorithmFactory<IImageTransformer>.Stateless(() => new HalconImageTransformer(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImageArithmetic.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IImageArithmetic>.Stateless(() => new HalconImageArithmetic(), HalconPixels.CheckEnvironment)));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconImageFileWriter.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IImageFileWriter>.Stateless(() => new HalconImageFileWriter(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImageHistogram.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IImageHistogramProvider>.Stateless(() => new HalconImageHistogram(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconDynamicThreshold.ImplementationId, "HALCON", "1",

@@ -249,3 +249,11 @@ public sealed class HalconDeepNetworkConformanceTests : DeepNetworkConformance
     /// <inheritdoc/>
     protected override IDeepNetwork Load(string path) => HalconConformance.Engine<IDeepNetwork>(() => new HalconDeepNetwork(path));
 }
+
+/// <summary>HALCON 图像保存一致性。</summary>
+[TestClass]
+public sealed class HalconImageFileWriterConformanceTests : ImageFileWriterConformance
+{
+    /// <inheritdoc/>
+    protected override IImageFileWriter Create() => HalconConformance.Engine<IImageFileWriter>(() => new HalconImageFileWriter());
+}
