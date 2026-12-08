@@ -25,6 +25,7 @@ dotnet test tests/DP.Vision.Halcon.Algorithms.Tests -c Release
 | `HalconColor*ConformanceTests` | HALCON byte 色相按每圈 255 级换算（中立契约是 256 级） |
 | `HalconDeepNetworkConformanceTests` | 需要 HALCON 深度学习许可；没有许可应明确报错而不是崩溃 |
 | `HalconLinearBarcodeGraderConformanceTests` | `quality_isoiec15416` 各项标签与中立分级的对应 |
+| `HalconDataMatrixReaderConformanceTests` | Data Matrix 设了 `symbol_shape`/`polarity`/`mirrored` = `any` 后，长方形与多数据区码都能读出 |
 | `HalconShapeTemplateConformanceTests`、`HalconNccTemplateConformanceTests` | 参考点与角度（HALCON 逆时针为正，契约顺时针为正） |
 | 其余 `Halcon*ConformanceTests` | 与 OpenCV 共用同一套一致性测试，应无引擎特例 |
 

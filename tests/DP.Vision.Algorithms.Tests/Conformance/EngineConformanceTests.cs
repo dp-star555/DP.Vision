@@ -69,6 +69,14 @@ public sealed class OpenCvBarcodeReaderConformanceTests : BarcodeReaderConforman
     protected override IBarcodeReader Create() => new OpenCvQrCodeReader();
 }
 
+/// <summary>OpenCV Data Matrix 读码一致性。</summary>
+[TestClass]
+public sealed class OpenCvDataMatrixReaderConformanceTests : DataMatrixReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => new OpenCvDataMatrixReader();
+}
+
 /// <summary>OpenCV 几何重采样一致性。</summary>
 [TestClass]
 public sealed class OpenCvImageTransformConformanceTests : ImageTransformConformance

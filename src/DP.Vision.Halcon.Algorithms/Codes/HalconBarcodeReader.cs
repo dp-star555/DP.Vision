@@ -160,6 +160,9 @@ public sealed class HalconBarcodeReader : IMaskedBarcodeReader
     {
         token.ThrowIfCancellationRequested();
         using var model = new HDataCode2D(type, new HTuple(), new HTuple());
+        // 与 opencv.data-matrix 能力一致：长方形、深底浅码、镜像都读（HALCON 默认只读正方形、浅底深码）。
+        if (type == "Data Matrix ECC 200")
+            model.SetDataCode2dParam(new HTuple("symbol_shape", "polarity", "mirrored"), new HTuple("any", "any", "any"));
         using var symbols = model.FindDataCode2d(image, new HTuple(), new HTuple(), out HTuple handles, out HTuple texts);
         token.ThrowIfCancellationRequested();
         for (int i = 0; i < texts.Length; i++)

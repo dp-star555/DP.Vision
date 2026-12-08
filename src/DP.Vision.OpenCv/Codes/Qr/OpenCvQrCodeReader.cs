@@ -8,7 +8,7 @@ using OpenCvSharp;
 namespace DP.Vision.OpenCv;
 
 /// <summary>
-/// OpenCV QR 读码（<c>opencv.qr-code</c>）。只读 QR Code；一维码、DataMatrix 等请选 HALCON 读码实现。
+/// OpenCV QR 读码（<c>opencv.qr-code</c>）。只读 QR Code；一维码用 <c>opencv.barcode</c>，Data Matrix 用 <c>opencv.data-matrix</c>。
 /// 每个读出的码都附带实测模块网格，可直接交给 QR 印刷质量检查。掩码模式下掩码外像素按白色背景处理，不做修复预处理。
 /// </summary>
 public sealed class OpenCvQrCodeReader : IMaskedBarcodeReader
@@ -41,7 +41,7 @@ public sealed class OpenCvQrCodeReader : IMaskedBarcodeReader
         using var gray = CvPixels.Gray(frame);
         using var view = new Mat(gray, CvPixels.Rect(bounds));
         // 借用的原图只读：掩码模式在副本上把掩码外像素涂白。
-        using var work = mask == null ? view.Clone() : Masked(view, bounds, mask);
+        using var work = mask == null ? view.Clone() : CodeImages.Masked(view, bounds, mask);
         token.ThrowIfCancellationRequested();
 
         var direct = DecodeImage(work, 1, "", bounds, token);
@@ -223,21 +223,6 @@ public sealed class OpenCvQrCodeReader : IMaskedBarcodeReader
     }
 
     /// <summary>复制搜索范围，并把不在掩码内的像素设为白色；掩码与搜索范围不相交时报错。</summary>
-    private static Mat Masked(Mat view, PixelBounds bounds, RegionGeometry mask)
-    {
-        var work = new Mat(view.Rows, view.Cols, MatType.CV_8UC1, Scalar.All(255));
-        try
-        {
-            using var inside = new Mat(view.Rows, view.Cols, MatType.CV_8UC1, Scalar.All(0));
-            // 直接写行指针（原来每个游程 Row/ColRange 建两个子矩阵且未释放）。
-            bool intersects = CvPixels.FillRuns(inside, mask.Runs, bounds.X, bounds.Y, 255) > 0;
-            if (!intersects) throw new ArgumentException("Mask and search bounds do not intersect.", nameof(mask));
-            view.CopyTo(work, inside);
-            return work;
-        }
-        catch { work.Dispose(); throw; }
-    }
-
     /// <summary>
     /// OpenCV 输出的矫正码图每个模块一个像素、深色为 0；转成中立模块网格，尺寸不合法时不给网格。
     /// 镜像码不给网格：OpenCV 会把镜像码翻正后解码，但四角仍按图像里的几何给出，两者对不上；

@@ -74,6 +74,14 @@ public sealed class HalconBarcodeReaderConformanceTests : BarcodeReaderConforman
     protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
 }
 
+/// <summary>HALCON 读码一致性（Data Matrix）。</summary>
+[TestClass]
+public sealed class HalconDataMatrixReaderConformanceTests : DataMatrixReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
+}
+
 /// <summary>HALCON 几何重采样一致性。</summary>
 [TestClass]
 public sealed class HalconImageTransformConformanceTests : ImageTransformConformance
