@@ -31,6 +31,8 @@
 | `3d.plane-fit` 基准平面拟合 | `managed.3d-plane-fit`：固定种子三点 RANSAC + 内点正交最小二乘迭代 | `halcon.3d-plane-fit`：`fit_primitives_object_model_3d`（Tukey）作初值，再按契约选内点、中立最小二乘精修 | 内点 = 垂直距离 ≤ 阈值；无效点忽略；证据不足抛 `InsufficientEvidence` |
 | `3d.cloud-filter` 点云滤波 | `managed.3d-cloud-filter` | `halcon.3d-cloud-filter`：裁剪 `select_points_object_model_3d`，体素 `sample_object_model_3d`(fast) | 顺序：去无效 → 裁剪盒 → 体素质心 → 统计离群点（k 近邻平均距离 > μ + 倍数×σ 剔除）。HALCON 无统计离群点算子，用中立 `PointCloudFiltering`；带强度/法向/颜色的点云整体走中立实现以免丢属性 |
 | `3d.height-measure` 高度测量 | `managed.3d-height-measure` | 无（纯统计，HALCON 没有优势） | 区域为二维 `RegionGeometry`；有基准面时高度 = 到基准面的有向垂直距离；输出极值/均值/中位数/标准差/平面度（区域自身最小二乘面峰谷）/体积，最高最低点可叠加显示 |
+| `3d.height-threshold` 高度阈值分割 | `managed.3d-height-threshold` | 无 | 选出高度在 [下限, 上限]（含边界，单侧可空）内的有效点，输出与高度图同行同列的 `RegionGeometry`，可直接接连通域、区域运算；可相对基准面（垂直距离）；可改为选无效点 |
+| `3d.profile` 截面轮廓 | `managed.3d-profile` | 无 | 沿线段等距采样（图像坐标，像素中心 = 列/行 + 0.5）；双线性插值只用有效邻点；带宽内平行线取有效值平均；距离按列/行间距换算成世界单位；可相对基准面 |
 
 段差 = 两个区域的中位数（或均值）之差；用高度图的局部区域拟合基准面时，先 `HeightMapRegion.Extract(map, region)` 取点。
 
@@ -51,6 +53,8 @@
 | 统计离群点 k=10（67 万点） | ~120–140 ms |
 | 点云渲染 1600×1000（全部点 / 拖动时 30 万点） | ~90 ms / ~15 ms |
 | 伪彩图 | ~40–60 ms |
+| 高度阈值分割（整图，含/不含基准面） | ~5 ms |
+| 截面轮廓（对角线 3277 点 × 带宽 15） | ~1 ms |
 | PLY/PCD 二进制写 / 读 | ~100 ms / ~75–150 ms |
 | TIFF 深度图写 / 读 | ~20 ms / ~55–65 ms |
 

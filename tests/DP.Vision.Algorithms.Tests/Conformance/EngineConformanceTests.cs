@@ -338,3 +338,19 @@ public sealed class ManagedHeightMeasurerConformanceTests : HeightMeasurerConfor
     /// <inheritdoc/>
     protected override IHeightMeasurer Create() => new HeightMeasurer();
 }
+
+/// <summary>托管高度阈值分割一致性。</summary>
+[TestClass]
+public sealed class ManagedHeightThresholderConformanceTests : HeightThresholderConformance
+{
+    /// <inheritdoc/>
+    protected override IHeightThresholder Create() => new HeightThresholder();
+}
+
+/// <summary>托管截面轮廓一致性。</summary>
+[TestClass]
+public sealed class ManagedHeightProfilerConformanceTests : HeightProfilerConformance
+{
+    /// <inheritdoc/>
+    protected override IHeightProfiler Create() => new HeightProfiler();
+}
