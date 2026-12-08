@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace DP.Vision.Algorithms;
 
 /// <summary>
-/// 能力所属的七个域，即 <see cref="VisionCapabilityAttribute.Category"/> 的取值。域只用于分类与显示，
+/// 能力所属的域，即 <see cref="VisionCapabilityAttribute.Category"/> 的取值。域只用于分类与显示，
 /// 能力的持久化身份是 <see cref="VisionCapabilityAttribute.Id"/>，调整域不会影响已保存的配置。
 /// </summary>
 public static class VisionDomains
@@ -22,7 +22,9 @@ public static class VisionDomains
     public const string Recognition = "识别";
     /// <summary>检测：质量检查、颜色、异常检测等判定依据。</summary>
     public const string Inspection = "检测";
+    /// <summary>三维：点云与高度图的读写、滤波、基准面、高度/平面度/体积测量。</summary>
+    public const string ThreeD = "三维";
 
     /// <summary>按作业顺序排列的全部域。</summary>
-    public static IReadOnlyList<string> All { get; } = new[] { Image, Region, Location, Measurement, Calibration, Recognition, Inspection };
+    public static IReadOnlyList<string> All { get; } = new[] { Image, Region, Location, Measurement, Calibration, Recognition, Inspection, ThreeD };
 }
