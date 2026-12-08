@@ -4,7 +4,7 @@
 
 ## 能力与域
 
-每个能力归入七个域之一（`VisionDomains`，即 `VisionCapability` 的分类）。域只用于分类和显示，持久化身份是能力 Id，调整域不影响已保存的配置。`VisionDomainTests` 保证每个能力都有域、每个域都有能力。
+每个能力归入八个域之一（`VisionDomains`，即 `VisionCapability` 的分类）。域只用于分类和显示，持久化身份是能力 Id，调整域不影响已保存的配置。`VisionDomainTests` 保证每个能力都有域、每个域都有能力。
 
 | 域 | 能力（持久化 Id 与名称） |
 |---|---|
@@ -15,6 +15,7 @@
 | 标定 | `calibration.camera` 相机标定；`calibration.points` N点标定；`calibration.target-detect` 标定板检测；`image.undistort` 图像去畸变 |
 | 识别 | `code.read.masked` 掩码读码特征；`dl.network` 深度学习推理；`code.read` 条码读取；`text.detect-process` 文字检测前后处理；`text.detect` 文字区域检测；`text.glyph-compare` 单字比较；`text.match` 字符配对；`text.preprocess` 文字识别预处理；`text.recognize` 单行文字识别；`text.segment-candidates` 制库字符候选；`text.segment` 字符分割 |
 | 检测 | `anomaly.character` 字符异常检测；`anomaly.model` 厂商模型资产运行；`anomaly.patch-grouped-training` 分组良品训练；`anomaly.patch` 块异常检测；`code.grade-2d` 二维码等级；`code.grade-linear` 一维码等级；`code.linear-quality` 一维码印刷检查；`code.qr-quality` QR印刷检查；`code.quality` 码印刷检查；`pixel.color` RGB颜色统计；`surface.blank` 空白检查；`surface.fixed` 固定图案检查；`surface.variation` 差异模型检测；`text.quality` 文字质量 |
+| 三维 | `3d.cloud-filter` 点云滤波；`3d.height-measure` 高度测量；`3d.plane-fit` 基准平面拟合（数据模型、文件格式与显示见 [THREE_D.md](THREE_D.md)） |
 
 
 ### 模板定位与坐标系

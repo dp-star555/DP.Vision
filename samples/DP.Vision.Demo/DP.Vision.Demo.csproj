@@ -8,5 +8,6 @@
     <ItemGroup>
         <ProjectReference Include="../../src/DP.Vision.Winform/DP.Vision.Winform.csproj" />
         <ProjectReference Include="../../src/DP.Vision.WPF/DP.Vision.WPF.csproj" />
+        <ProjectReference Include="../../src/DP.Vision.Algorithms.Managed/DP.Vision.Algorithms.Managed.csproj" />
     </ItemGroup>
 </Project>

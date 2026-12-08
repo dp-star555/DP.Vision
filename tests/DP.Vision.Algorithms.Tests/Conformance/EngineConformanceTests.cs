@@ -314,3 +314,27 @@ public sealed class OpenCvMatrixCodeGraderConformanceTests : MatrixCodeGraderCon
     /// <inheritdoc/>
     protected override IMatrixCodeGrader Create() => new OpenCvMatrixCodeGrader();
 }
+
+/// <summary>托管基准平面拟合一致性。</summary>
+[TestClass]
+public sealed class ManagedPlaneFitterConformanceTests : PlaneFitterConformance
+{
+    /// <inheritdoc/>
+    protected override IPlaneFitter Create() => new PlaneFitter();
+}
+
+/// <summary>托管点云滤波一致性。</summary>
+[TestClass]
+public sealed class ManagedPointCloudFilterConformanceTests : PointCloudFilterConformance
+{
+    /// <inheritdoc/>
+    protected override IPointCloudFilter Create() => new PointCloudFilter();
+}
+
+/// <summary>托管高度测量一致性。</summary>
+[TestClass]
+public sealed class ManagedHeightMeasurerConformanceTests : HeightMeasurerConformance
+{
+    /// <inheritdoc/>
+    protected override IHeightMeasurer Create() => new HeightMeasurer();
+}

@@ -291,3 +291,19 @@ public sealed class HalconMatrixCodeGradeMappingTests
         Assert.AreEqual(3, parameters.Single(p => p.Id == MatrixCodeGrading.Modulation).Grade);
     }
 }
+
+/// <summary>HALCON 基准平面拟合一致性。</summary>
+[TestClass]
+public sealed class HalconPlaneFitterConformanceTests : PlaneFitterConformance
+{
+    /// <inheritdoc/>
+    protected override IPlaneFitter Create() => HalconConformance.Engine<IPlaneFitter>(() => new HalconPlaneFitter());
+}
+
+/// <summary>HALCON 点云滤波一致性。</summary>
+[TestClass]
+public sealed class HalconPointCloudFilterConformanceTests : PointCloudFilterConformance
+{
+    /// <inheritdoc/>
+    protected override IPointCloudFilter Create() => HalconConformance.Engine<IPointCloudFilter>(() => new HalconPointCloudFilter());
+}

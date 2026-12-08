@@ -24,6 +24,12 @@ internal static partial class Program
             _smokeOutput = args[smoke + 1];
         }
 
+        if (args.Contains("--3d"))
+        {
+            ThreeDDemo.Run();
+            return;
+        }
+
         if (args.Contains("--results"))
         {
             ResultBrowserDemo.Run(args.Contains("--wpf"), _smokeOutput);
