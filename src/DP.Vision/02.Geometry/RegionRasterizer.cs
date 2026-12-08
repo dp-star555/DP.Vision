@@ -96,6 +96,23 @@ public static class RegionRasterizer
             throw new ArgumentException("形状的采样计算量超过转换工作量上限。", nameof(maximumWork));
         }
 
+        // 矩形和椭圆是凸形状，每行至多一段：先解析求出该行的交段，再用 Contains 校正两端像素，
+        // 结果与逐像素判断完全一致，代价从“面积”降到“行数”。
+        if (shape is RectangleGeometry or EllipseGeometry)
+        {
+            for (int y = top; y < bottom; y++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (ConvexRowSpan(shape, y, left, right, out int start, out int end))
+                {
+                    runs.Add(new RegionRun(y, start, end));
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            return new RegionGeometry(runs);
+        }
+
         var contourRows = shape is ContourGeometry filled ? new ContourScanline(filled, left, right) : null;
         for (int y = top; y < bottom; y++)
         {
@@ -125,6 +142,90 @@ public static class RegionRasterizer
 
         token.ThrowIfCancellationRequested();
         return new RegionGeometry(runs);
+    }
+
+    // 凸形状在第 y 行（像素中心 y+0.5）上的像素段 [start, end)；没有像素时返回 false。
+    private static bool ConvexRowSpan(Geometry shape, int y, int left, int right, out int start, out int end)
+    {
+        start = end = 0;
+        double low, high;
+        if (shape is EllipseGeometry e)
+        {
+            double c = Math.Cos(e.Angle), s = Math.Sin(e.Angle), a2 = e.RadiusX * e.RadiusX, b2 = e.RadiusY * e.RadiusY, dy = y + .5 - e.Center.Y;
+            // ((c·dx + s·dy)/a)² + ((−s·dx + c·dy)/b)² ≤ 1 → A·dx² + B·dx + C ≤ 0
+            double qa = c * c / a2 + s * s / b2, qb = 2 * dy * c * s * (1 / a2 - 1 / b2), qc = dy * dy * (s * s / a2 + c * c / b2) - 1;
+            double disc = qb * qb - 4 * qa * qc, mid = -qb / (2 * qa);
+            double half = disc > 0 ? Math.Sqrt(disc) / (2 * qa) : 0;
+            low = e.Center.X + mid - half; high = e.Center.X + mid + half;
+        }
+        else
+        {
+            var r = (RectangleGeometry)shape;
+            double c = Math.Cos(r.Angle), s = Math.Sin(r.Angle), dy = y + .5 - r.Center.Y;
+            // −W/2 ≤ c·dx + s·dy < W/2，−H/2 ≤ −s·dx + c·dy < H/2
+            low = double.NegativeInfinity; high = double.PositiveInfinity;
+            if (!Slab(c, s * dy, r.Width / 2, ref low, ref high) || !Slab(-s, c * dy, r.Height / 2, ref low, ref high))
+            {
+                low = high = double.NaN;
+            }
+            else
+            {
+                low += r.Center.X; high += r.Center.X;
+            }
+        }
+
+        // 像素中心 x+0.5 落在 [low, high] 的列为估计段；两端用 Contains 校正浮点误差和半开边界。
+        bool Inside(int x) => shape.Contains(new PointD(x + .5, y + .5));
+        int first, last;
+        if (double.IsNaN(low) || double.IsNaN(high))
+        {
+            return false;
+        }
+
+        first = (int)Math.Max(left, Math.Min(right, Math.Ceiling(low - .5)));
+        last = (int)Math.Max(left - 1, Math.Min(right - 1, Math.Floor(high - .5)));
+        if (first > last)
+        {
+            // 估计为空：只可能在切线附近差一两个像素，检查估计中点附近。
+            int center = (int)Math.Max(left, Math.Min(right - 1, Math.Floor((low + high) / 2)));
+            first = -1;
+            for (int x = Math.Max(left, center - 2); x <= Math.Min(right - 1, center + 2); x++)
+            {
+                if (Inside(x)) { first = last = x; break; }
+            }
+
+            if (first < 0)
+            {
+                return false;
+            }
+        }
+
+        while (first <= last && !Inside(first)) first++;
+        if (first > last)
+        {
+            return false;
+        }
+
+        while (first > left && Inside(first - 1)) first--;
+        while (last >= first && !Inside(last)) last--;
+        while (last < right - 1 && Inside(last + 1)) last++;
+        start = first; end = last + 1;
+        return true;
+
+        // lo ≤ k·x + m < hi，hi = −lo = h；把 x 的可行区间并入 [low, high]。
+        static bool Slab(double k, double m, double h, ref double low, ref double high)
+        {
+            // 系数接近 0（轴对齐）时 Contains 里该项只剩舍入量级，按略放宽的条件保留整行，交给两端校正。
+            if (Math.Abs(k) < 1e-9)
+            {
+                return m >= -h - 1e-6 && m < h + 1e-6;
+            }
+
+            double x1 = (-h - m) / k, x2 = (h - m) / k;
+            low = Math.Max(low, Math.Min(x1, x2));
+            high = Math.Min(high, Math.Max(x1, x2));
+            return low <= high + 1e-6;
+        }
     }
 
     /// <summary>
