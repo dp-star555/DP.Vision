@@ -43,6 +43,7 @@ public sealed class AlgorithmRuntimeTests
         CollectionAssert.Contains(catalog.GetRequired("opencv.qr-code").Features.ToArray(), "masked");
         CollectionAssert.Contains(catalog.GetRequired("opencv.barcode").Features.ToArray(), "masked");
         Assert.AreEqual(1, catalog.Implementations.Count(d => d.CapabilityId == "code.grade-linear"));
+        Assert.AreEqual(1, catalog.Implementations.Count(d => d.CapabilityId == "code.grade-2d"));
     }
 
     /// <summary>失败模块原子撤销，身份冲突的两个贡献都不可用。</summary>

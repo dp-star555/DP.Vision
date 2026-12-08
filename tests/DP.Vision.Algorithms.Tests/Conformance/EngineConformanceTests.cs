@@ -306,3 +306,11 @@ public sealed class OpenCvImageFileWriterConformanceTests : ImageFileWriterConfo
     /// <inheritdoc/>
     protected override IImageFileWriter Create() => new OpenCvImageFileWriter();
 }
+
+/// <summary>OpenCV 二维码等级一致性。</summary>
+[TestClass]
+public sealed class OpenCvMatrixCodeGraderConformanceTests : MatrixCodeGraderConformance
+{
+    /// <inheritdoc/>
+    protected override IMatrixCodeGrader Create() => new OpenCvMatrixCodeGrader();
+}

@@ -98,10 +98,52 @@ public static class DataMatrixDecoder
         if (modules.Count != rows * columns) throw new ArgumentException("模块数与行列数不符。", nameof(modules));
         var size = Size(rows, columns);
         if (size == null) return null;
-        var codewords = ReadCodewords(modules, size);
+        var codewords = ReadCodewords(modules, size, out _);
         if (codewords == null) return null;
-        var data = Correct(codewords, size, out correctedErrors);
-        return data == null ? null : DecodeData(data);
+        var corrected = Correct(codewords, size, out var blocks);
+        if (corrected == null) return null;
+        correctedErrors = blocks.Sum(b => b.Corrected);
+        return DecodeData(corrected.Take(size.DataCodewords).ToArray());
+    }
+
+    /// <summary>
+    /// 解码并给出 ISO/IEC 15415 分级所需的结构：纠错后重新布放的标准模块图、码字位置、纠错块（误码保护 p = 0）、
+    /// 固定图形分段（左实线 L1、下实线 L2、两侧一模块宽的静区、上/右时序及多数据区内的定位图形）。无法解码时返回 null。
+    /// </summary>
+    public static MatrixSymbolStructure? Analyze(IReadOnlyList<bool> modules, int rows, int columns)
+    {
+        if (modules == null) throw new ArgumentNullException(nameof(modules));
+        if (modules.Count != rows * columns) throw new ArgumentException("模块数与行列数不符。", nameof(modules));
+        var size = Size(rows, columns);
+        if (size == null) return null;
+        var codewords = ReadCodewords(modules, size, out var positions);
+        if (codewords == null) return null;
+        var corrected = Correct(codewords, size, out var blocks);
+        if (corrected == null || DecodeData(corrected.Take(size.DataCodewords).ToArray()) == null) return null;
+        var ideal = modules.ToArray();
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < columns; c++)
+                if (FixedPattern(size, r, c) is { } dark) ideal[r * columns + c] = dark;
+        for (int k = 0; k < positions.Count; k++)
+            for (int bit = 0; bit < 8; bit++) ideal[positions[k][bit]] = (corrected[k] >> (7 - bit) & 1) == 1;
+        int ecc = size.EccCodewords / size.Blocks;
+        var segments = new List<MatrixPatternSegment>
+        {
+            new("L1", Enumerable.Range(0, rows).Select(r => new MatrixModule(r, 0, true)), false),
+            new("L2", Enumerable.Range(0, columns).Select(c => new MatrixModule(rows - 1, c, true)), false),
+            new("QZL1", Enumerable.Range(-1, rows + 1).Select(r => new MatrixModule(r, -1, false)), false),
+            new("QZL2", Enumerable.Range(-1, columns + 2).Select(c => new MatrixModule(rows, c, false)), false),
+            new("clock", Enumerable.Range(0, columns).Select(c => new MatrixModule(0, c, (c & 1) == 0))
+                .Concat(Enumerable.Range(1, rows - 2).Select(r => new MatrixModule(r, columns - 1, (r & 1) == 1))), false),
+        };
+        // 多数据区：内部的实线与时序（定位图形）。
+        var alignment = new List<MatrixModule>();
+        for (int r = 1; r < rows - 1; r++)
+            for (int c = 1; c < columns - 1; c++)
+                if (FixedPattern(size, r, c) is { } dark) alignment.Add(new MatrixModule(r, c, dark));
+        if (alignment.Count > 0) segments.Add(new MatrixPatternSegment("alignment", alignment, false));
+        return new MatrixSymbolStructure(Format, rows, columns, ideal, positions,
+            blocks.Select(b => new MatrixCodeBlock(b.Codewords, ecc, 0, b.Corrected)), segments);
     }
 
     /// <summary>
@@ -122,8 +164,9 @@ public static class DataMatrixDecoder
     #region 码字布放（ISO/IEC 16022 附录 F）
 
     /// <summary>去掉寻边图形得到映射矩阵，再按"犹他"形状取出全部码字。</summary>
-    internal static byte[]? ReadCodewords(IReadOnlyList<bool> modules, DataMatrixSymbolSize size)
+    internal static byte[]? ReadCodewords(IReadOnlyList<bool> modules, DataMatrixSymbolSize size, out List<int[]> positions)
     {
+        positions = new List<int[]>();
         int vertical = size.VerticalRegions, horizontal = size.HorizontalRegions;
         int mappingRows = vertical * size.RegionRows, mappingColumns = horizontal * size.RegionColumns;
         var mapping = new bool[mappingRows, mappingColumns];
@@ -138,6 +181,11 @@ public static class DataMatrixDecoder
         }
         var reader = new PlacementReader(mapping, mappingRows, mappingColumns);
         var result = reader.ReadAll(size.DataCodewords + size.EccCodewords);
+        // 映射矩阵位置换回符号模块序号。
+        foreach (var cells in reader.Positions)
+            positions.Add(cells.Select(p =>
+                (p.Row / size.RegionRows * (size.RegionRows + 2) + p.Row % size.RegionRows + 1) * size.Columns
+                + p.Column / size.RegionColumns * (size.RegionColumns + 2) + p.Column % size.RegionColumns + 1).ToArray());
         return result;
     }
 
@@ -146,6 +194,11 @@ public static class DataMatrixDecoder
         private readonly bool[,] _mapping;
         private readonly bool[,] _read;
         private readonly int _rows, _columns;
+
+        private (int Row, int Column)[] _last = Array.Empty<(int, int)>();
+
+        /// <summary>每个码字的 8 个映射矩阵位置（高位在前）。</summary>
+        public List<(int Row, int Column)[]> Positions { get; } = new();
 
         public PlacementReader(bool[,] mapping, int rows, int columns)
         {
@@ -198,26 +251,33 @@ public static class DataMatrixDecoder
             return offset == total ? result : null;
         }
 
-        private static bool Put(byte[] result, ref int offset, int value)
+        private bool Put(byte[] result, ref int offset, int value)
         {
             if (offset >= result.Length) return false;
             result[offset++] = (byte)value;
+            Positions.Add(_last);
             return true;
         }
 
-        private bool Module(int row, int column)
+        private (int Row, int Column) Module(int row, int column)
         {
             if (row < 0) { row += _rows; column += 4 - ((_rows + 4) & 7); }
             if (column < 0) { column += _columns; row += 4 - ((_columns + 4) & 7); }
             if (row >= _rows) row -= _rows;
             _read[row, column] = true;
-            return _mapping[row, column];
+            return (row, column);
         }
 
         private int Bits(params (int Row, int Column)[] cells)
         {
             int value = 0;
-            foreach (var (r, c) in cells) value = value << 1 | (Module(r, c) ? 1 : 0);
+            _last = new (int, int)[cells.Length];
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var cell = Module(cells[i].Row, cells[i].Column);
+                _last[i] = cell;
+                value = value << 1 | (_mapping[cell.Row, cell.Column] ? 1 : 0);
+            }
             return value;
         }
 
@@ -234,129 +294,39 @@ public static class DataMatrixDecoder
 
     #endregion
 
-    #region Reed-Solomon（GF(256)，本原多项式 0x12D，生成多项式根 α¹..αⁿ）
+    #region 纠错（Reed-Solomon，GF(256) 本原多项式 0x12D，根 α¹..αⁿ）
 
-    private static readonly int[] Exp = new int[512];
-    private static readonly int[] Log = new int[256];
-
-    static DataMatrixDecoder()
+    /// <summary>按块拆分交织的码字逐块纠错；返回纠错后的全部码字（数据 + 纠错）与各块的码字序号和纠正数，无法纠正时返回 null。</summary>
+    private static byte[]? Correct(byte[] codewords, DataMatrixSymbolSize size, out List<(int[] Codewords, int Corrected)> blocks)
     {
-        int x = 1;
-        for (int i = 0; i < 255; i++)
-        {
-            Exp[i] = x; Log[x] = i;
-            x <<= 1;
-            if (x >= 256) x ^= 0x12D;
-        }
-        for (int i = 255; i < 512; i++) Exp[i] = Exp[i - 255];
-    }
-
-    private static int Mul(int a, int b) => a == 0 || b == 0 ? 0 : Exp[Log[a] + Log[b]];
-
-    private static int Div(int a, int b) => a == 0 ? 0 : Exp[(Log[a] - Log[b] + 255) % 255];
-
-    /// <summary>按块拆分交织的码字，逐块纠错，再拼回数据码字。</summary>
-    private static byte[]? Correct(byte[] codewords, DataMatrixSymbolSize size, out int corrected)
-    {
-        corrected = 0;
         // 144×144 的纠错码字交织存在两种实现（标准表格与常见编码器相差两块的轮转），两种都试，靠伴随式区分。
         foreach (int rotation in size.Rows == 144 ? new[] { 0, 2 } : new[] { 0 })
         {
-            var data = CorrectInterleaved(codewords, size, rotation, out corrected);
-            if (data != null) return data;
+            var fixedCodewords = CorrectInterleaved(codewords, size, rotation, out blocks);
+            if (fixedCodewords != null) return fixedCodewords;
         }
+        blocks = new List<(int[], int)>();
         return null;
     }
 
-    private static byte[]? CorrectInterleaved(byte[] codewords, DataMatrixSymbolSize size, int rotation, out int corrected)
+    private static byte[]? CorrectInterleaved(byte[] codewords, DataMatrixSymbolSize size, int rotation, out List<(int[] Codewords, int Corrected)> blocks)
     {
-        corrected = 0;
-        int blocks = size.Blocks, eccPerBlock = size.EccCodewords / blocks;
-        var data = new byte[size.DataCodewords];
+        blocks = new List<(int[], int)>();
+        int count = size.Blocks, eccPerBlock = size.EccCodewords / count;
+        var result = (byte[])codewords.Clone();
         // 144×144：前 8 块 156 个数据码字，后 2 块 155 个。
-        for (int b = 0; b < blocks; b++)
+        for (int b = 0; b < count; b++)
         {
-            var dataIndexes = new List<int>();
-            for (int i = b; i < size.DataCodewords; i += blocks) dataIndexes.Add(i);
-            var block = new int[dataIndexes.Count + eccPerBlock];
-            for (int i = 0; i < dataIndexes.Count; i++) block[i] = codewords[dataIndexes[i]];
-            for (int i = 0; i < eccPerBlock; i++) block[dataIndexes.Count + i] = codewords[size.DataCodewords + (b + rotation) % blocks + i * blocks];
-            int fixedCount = CorrectBlock(block, eccPerBlock);
+            var indexes = new List<int>();
+            for (int i = b; i < size.DataCodewords; i += count) indexes.Add(i);
+            for (int i = 0; i < eccPerBlock; i++) indexes.Add(size.DataCodewords + (b + rotation) % count + i * count);
+            var block = indexes.Select(i => (int)codewords[i]).ToArray();
+            int fixedCount = ReedSolomon.DataMatrix.Correct(block, eccPerBlock);
             if (fixedCount < 0) return null;
-            corrected += fixedCount;
-            for (int i = 0; i < dataIndexes.Count; i++) data[dataIndexes[i]] = (byte)block[i];
+            for (int i = 0; i < indexes.Count; i++) result[indexes[i]] = (byte)block[i];
+            blocks.Add((indexes.ToArray(), fixedCount));
         }
-        return data;
-    }
-
-    /// <summary>Berlekamp-Massey + Chien + Forney；返回纠正的码字数，无法纠正时返回 -1。码字顺序为最高次在前。</summary>
-    private static int CorrectBlock(int[] block, int ecc)
-    {
-        int n = block.Length;
-        var syndromes = new int[ecc];
-        bool clean = true;
-        for (int j = 0; j < ecc; j++)
-        {
-            int s = 0, root = Exp[j + 1];
-            foreach (int c in block) s = Mul(s, root) ^ c;
-            syndromes[j] = s;
-            if (s != 0) clean = false;
-        }
-        if (clean) return 0;
-
-        // Berlekamp-Massey：求错误位置多项式 Λ（低次在前）。
-        var lambda = new int[ecc + 1]; lambda[0] = 1;
-        var previous = new int[ecc + 1]; previous[0] = 1;
-        int length = 0, shift = 1, lastDiscrepancy = 1;
-        for (int k = 0; k < ecc; k++)
-        {
-            int d = syndromes[k];
-            for (int i = 1; i <= length; i++) d ^= Mul(lambda[i], syndromes[k - i]);
-            if (d == 0) { shift++; continue; }
-            var copy = (int[])lambda.Clone();
-            int factor = Div(d, lastDiscrepancy);
-            for (int i = 0; i + shift <= ecc; i++) lambda[i + shift] ^= Mul(factor, previous[i]);
-            if (2 * length <= k)
-            {
-                length = k + 1 - length; previous = copy; lastDiscrepancy = d; shift = 1;
-            }
-            else shift++;
-        }
-        if (length == 0 || 2 * length > ecc) return -1;
-
-        // Chien 搜索：码字位置 p（自末尾起第 e 个，e = n-1-p）对应 X = α^e。
-        var positions = new List<int>();
-        for (int e = 0; e < n; e++)
-        {
-            int inverse = Exp[(255 - e) % 255], value = 0;
-            for (int i = length; i >= 0; i--) value = Mul(value, inverse) ^ lambda[i];
-            if (value == 0) positions.Add(e);
-        }
-        if (positions.Count != length) return -1;
-
-        // Forney：Ω = S·Λ mod x^ecc，误差值 = X·Ω(X⁻¹)/Λ'(X⁻¹)（根从 α¹ 开始，b=1）。
-        var omega = new int[ecc];
-        for (int i = 0; i < ecc; i++)
-            for (int j = 0; j <= Math.Min(i, length); j++) omega[i] ^= Mul(syndromes[i - j], lambda[j]);
-        foreach (int e in positions)
-        {
-            int inverse = Exp[(255 - e) % 255];
-            int numerator = 0;
-            for (int i = ecc - 1; i >= 0; i--) numerator = Mul(numerator, inverse) ^ omega[i];
-            int derivative = 0;
-            for (int i = 1; i <= length; i += 2) derivative ^= Mul(lambda[i], Exp[(Log[inverse] * (i - 1)) % 255]);
-            if (derivative == 0) return -1;
-            // b=1 时误差值 = Ω(X⁻¹)/Λ'(X⁻¹)，与 X 无关。
-            block[n - 1 - e] ^= Div(numerator, derivative);
-        }
-        // 复查伴随式，防止误纠。
-        for (int j = 0; j < ecc; j++)
-        {
-            int s = 0, root = Exp[j + 1];
-            foreach (int c in block) s = Mul(s, root) ^ c;
-            if (s != 0) return -1;
-        }
-        return positions.Count;
+        return result;
     }
 
     #endregion

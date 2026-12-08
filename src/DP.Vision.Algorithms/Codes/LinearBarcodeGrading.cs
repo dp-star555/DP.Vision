@@ -137,7 +137,7 @@ public static class LinearBarcodeGrading
         Defects => "缺陷度",
         Decodability => "可译码度",
         AdditionalRequirements => "附加要求",
-        _ => id,
+        _ => MatrixCodeGrading.NameOf(id),
     };
 
     /// <summary>等级字母：≥3.5 A，≥2.5 B，≥1.5 C，≥0.5 D，否则 F（ISO 15416 的平均等级换算）。</summary>

@@ -30,6 +30,9 @@ public sealed class HalconVisionAlgorithmModule : IVisionAlgorithmModule
         registrations.Add(new VisionAlgorithmDescriptor(HalconLinearBarcodeGrader.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<ILinearBarcodeGrader>.Stateless(() => new HalconLinearBarcodeGrader(), HalconTemplateNative.CheckEnvironment),
             features: new[] { "masked" }));
+        registrations.Add(new VisionAlgorithmDescriptor(HalconMatrixCodeGrader.ImplementationId, "HALCON", "1",
+            VisionAlgorithmFactory<IMatrixCodeGrader>.Stateless(() => new HalconMatrixCodeGrader(), HalconTemplateNative.CheckEnvironment),
+            features: new[] { "masked", "qr", "data-matrix" }));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImagePreprocessor.ImplementationId, "HALCON", "1",
             VisionAlgorithmFactory<IImagePreprocessor>.Stateless(() => new HalconImagePreprocessor(), HalconPixels.CheckEnvironment)));
         registrations.Add(new VisionAlgorithmDescriptor(HalconImageTransformer.ImplementationId, "HALCON", "1",

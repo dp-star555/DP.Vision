@@ -86,6 +86,7 @@ public sealed class OpenCvVisionAlgorithmModule : IVisionAlgorithmModule
         Add<IBarcodeReader>(registrations, "barcode", () => new OpenCvLinearBarcodeReader(), "masked", "linear");
         Add<IBarcodeReader>(registrations, "data-matrix", () => new OpenCvDataMatrixReader(), "masked", "module-grid");
         Add<ILinearBarcodeGrader>(registrations, "barcode-grade", () => new OpenCvLinearBarcodeGrader(), "masked");
+        Add<IMatrixCodeGrader>(registrations, "matrix-grade", () => new OpenCvMatrixCodeGrader(), "masked", "qr", "data-matrix");
         Add<IPatchAnomalyDetector>(registrations, "patch", () => new OpenCvPatchAnomalyDetector(), "grouped-training");
         registrations.Add(new VisionAlgorithmDescriptor("opencv.cnn-patch", "OpenCV", "1", new VisionAlgorithmFactory<IPatchAnomalyDetector>(PrepareCnnAsync)
             .WithConfigurationPolicy(c => VisionAlgorithmConfigurationRules.ValidateVersionOne(c, new[] { "backbonePath", "scale" }, "backbonePath")),
