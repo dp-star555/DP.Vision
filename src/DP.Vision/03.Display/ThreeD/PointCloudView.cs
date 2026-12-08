@@ -58,6 +58,25 @@ public sealed class PointCloudView
     /// <summary>相机位置。</summary>
     public Point3D Eye { get { var f = Basis().Forward; return new Point3D(Target.X - f.X * Distance, Target.Y - f.Y * Distance, Target.Z - f.Z * Distance); } }
 
+    /// <summary>
+    /// 把三维点投到 <paramref name="width"/>×<paramref name="height"/> 视口（与 <see cref="PointCloudRenderer.Render"/> 同一投影，用于画叠加线框）。
+    /// 点在相机后方或非有限时返回 null。
+    /// </summary>
+    /// <param name="point">世界坐标点。</param><param name="width">视口宽。</param><param name="height">视口高。</param><returns>视口坐标（左上为原点）。</returns>
+    public PointD? Project(Point3D point, double width, double height)
+    {
+        if (!(width > 0) || !(height > 0)) return null;
+        var (r, u, f) = Basis(); var eye = Eye;
+        double dx = point.X - eye.X, dy = point.Y - eye.Y, dz = point.Z - eye.Z;
+        double zc = dx * f.X + dy * f.Y + dz * f.Z;
+        if (!(zc > Distance * 1e-3)) return null;
+        bool ortho = FieldOfView <= 0;
+        double focal = height / 2.0 / Math.Tan((ortho ? 30 : FieldOfView) * Math.PI / 360);
+        double s = ortho ? focal / Distance : focal / zc;
+        double x = width / 2.0 + (dx * r.X + dy * r.Y + dz * r.Z) * s, y = height / 2.0 - (dx * u.X + dy * u.Y + dz * u.Z) * s;
+        return x - x == 0 && y - y == 0 && Math.Abs(x) < 1e7 && Math.Abs(y) < 1e7 ? new PointD(x, y) : (PointD?)null;
+    }
+
     /// <summary>复制。</summary><returns>独立副本。</returns>
     public PointCloudView Clone() => (PointCloudView)MemberwiseClone();
 }

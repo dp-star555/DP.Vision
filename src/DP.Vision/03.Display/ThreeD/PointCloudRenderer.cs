@@ -17,6 +17,7 @@ public sealed class PointCloudRenderer
     private readonly (double Low, double High) _heightRange, _intensityRange;
     // 投影缓冲在多次渲染间复用（交互拖动时每秒数十帧）；因此同一个渲染器不能被多个线程同时 Render。
     private int[]? _sx, _sy, _color; private float[]? _depth, _zbuffer;
+    private RegionGeometry? _focusRegion; private bool[]? _focusMask;
 
     /// <summary>准备渲染数据：直接只读引用点云内部数组（点云不可变），不复制坐标与颜色。</summary><param name="cloud">点云。</param>
     public PointCloudRenderer(VisionPointCloud cloud)
@@ -77,6 +78,9 @@ public sealed class PointCloudRenderer
         byte sB = (byte)options.SolidColor, sG = (byte)(options.SolidColor >> 8), sR = (byte)(options.SolidColor >> 16);
         int step = options.MaxPoints > 0 && _validCount > options.MaxPoints ? (_validCount + options.MaxPoints - 1) / options.MaxPoints : 1;
         int half = (size - 1) / 2;
+        var focus = FocusMask(options.Focus);
+        double dim = double.IsNaN(options.FocusDim) ? .3 : Math.Max(0, Math.Min(1, options.FocusDim));
+        int dimScale = (int)Math.Round(dim * 256);
         int drawn = (_validCount + step - 1) / step;
         if (_sx == null || _sx.Length < drawn) { _sx = new int[drawn]; _sy = new int[drawn]; _depth = new float[drawn]; _color = new int[drawn]; }
         int[] psx = _sx, psy = _sy!, pcol = _color!; float[] pdep = _depth!;
@@ -107,6 +111,8 @@ public sealed class PointCloudRenderer
                         color = table[qi * 3] | table[qi * 3 + 1] << 8 | table[qi * 3 + 2] << 16; break;
                     }
                 }
+                if (focus != null && !focus[i])
+                    color = ((color & 0xFF) * dimScale >> 8) | (((color >> 8) & 0xFF) * dimScale >> 8) << 8 | (((color >> 16) & 0xFF) * dimScale >> 8) << 16;
                 pcol[m] = color;
             }
         });
@@ -131,5 +137,22 @@ public sealed class PointCloudRenderer
             }
         });
         return reusing ? reuse! : new PointCloudFrame(width, height, pixels, indices);
+    }
+
+    // 关注掩膜按区域实例缓存：同一区域反复重绘（拖动视角）时只展开一次游程。
+    private bool[]? FocusMask(RegionGeometry? region)
+    {
+        if (region == null || !Cloud.IsOrganized) return null;
+        if (ReferenceEquals(region, _focusRegion)) return _focusMask;
+        int w = Cloud.Width, h = Cloud.Height;
+        var mask = new bool[Cloud.Count];
+        foreach (var run in region.Runs)
+        {
+            if (run.Row < 0 || run.Row >= h) continue;
+            int start = Math.Max(0, run.Start), end = Math.Min(w, run.EndExclusive);
+            for (int c = start, o = run.Row * w + start; c < end; c++, o++) mask[o] = true;
+        }
+        _focusRegion = region; _focusMask = mask;
+        return mask;
     }
 }

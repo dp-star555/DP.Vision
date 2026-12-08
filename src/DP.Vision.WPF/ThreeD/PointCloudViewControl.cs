@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
@@ -21,6 +22,7 @@ public sealed class PointCloudViewControl : FrameworkElement
     private Point? _drag; private MouseButton _dragButton;
     private int? _hover;
     private PointCloudRenderOptions _options = new PointCloudRenderOptions();
+    private IReadOnlyList<PointCloudOverlay> _overlays = Array.Empty<PointCloudOverlay>();
 
     /// <summary>创建控件。</summary>
     public PointCloudViewControl()
@@ -37,6 +39,13 @@ public sealed class PointCloudViewControl : FrameworkElement
     {
         get => _options;
         set { _options = value ?? throw new ArgumentNullException(nameof(value)); Redraw(false); }
+    }
+
+    /// <summary>三维线框叠加（基准面、裁剪盒、截面线）；赋值后重绘。null 视为无叠加。</summary>
+    public IReadOnlyList<PointCloudOverlay> Overlays
+    {
+        get => _overlays;
+        set { _overlays = value ?? Array.Empty<PointCloudOverlay>(); InvalidateVisual(); }
     }
 
     /// <summary>拖动时最多绘制的点数，保证交互帧率；0 表示不抽稀。</summary>
@@ -79,7 +88,7 @@ public sealed class PointCloudViewControl : FrameworkElement
         var options = new PointCloudRenderOptions
         {
             Coloring = _options.Coloring, Palette = _options.Palette, Low = _options.Low, High = _options.High, PointSize = _options.PointSize,
-            Background = _options.Background, SolidColor = _options.SolidColor,
+            Background = _options.Background, SolidColor = _options.SolidColor, Focus = _options.Focus, FocusDim = _options.FocusDim,
             MaxPoints = interactive && InteractiveMaxPoints > 0 ? (_options.MaxPoints > 0 ? Math.Min(_options.MaxPoints, InteractiveMaxPoints) : InteractiveMaxPoints) : _options.MaxPoints,
         };
         _frame = _renderer.Render(View, pw, ph, options, _frame);
@@ -95,10 +104,44 @@ public sealed class PointCloudViewControl : FrameworkElement
         var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
         drawingContext.DrawRectangle(new SolidColorBrush(Color.FromRgb((byte)(_options.Background >> 16), (byte)(_options.Background >> 8), (byte)_options.Background)), null, bounds);
         if (_bitmap != null && _frame != null) drawingContext.DrawImage(_bitmap, bounds);
+        if (_renderer != null) DrawOverlays(drawingContext);
         string text = _renderer == null ? "无点云" : _hover is int i ? Describe(i) : FormattableString.Invariant($"{_renderer.ValidCount} 点  左键旋转 · 右键平移 · 滚轮缩放 · 双击复位");
         var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Microsoft YaHei UI"), 12, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         drawingContext.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), null, new Rect(4, ActualHeight - formatted.Height - 8, formatted.Width + 8, formatted.Height + 4));
         drawingContext.DrawText(formatted, new Point(8, ActualHeight - formatted.Height - 6));
+    }
+
+    // 叠加线框按当前相机投影后直接画线（逻辑像素）；线框总在点云之上，便于看清基准面和截面位置。
+    private void DrawOverlays(DrawingContext drawingContext)
+    {
+        double legendY = 6;
+        foreach (var overlay in _overlays)
+        {
+            var color = Color.FromRgb((byte)(overlay.Color >> 16), (byte)(overlay.Color >> 8), (byte)overlay.Color);
+            var pen = new Pen(new SolidColorBrush(color), 1.5); pen.Freeze();
+            var geometry = new StreamGeometry();
+            using (var g = geometry.Open())
+            {
+                foreach (var line in overlay.Polylines)
+                {
+                    bool open = false;
+                    foreach (var vertex in line)
+                    {
+                        if (View.Project(vertex, ActualWidth, ActualHeight) is not PointD p) { open = false; continue; }
+                        var point = new Point(p.X, p.Y);
+                        if (open) g.LineTo(point, true, false); else { g.BeginFigure(point, false, false); open = true; }
+                    }
+                }
+            }
+            geometry.Freeze();
+            drawingContext.DrawGeometry(null, pen, geometry);
+            if (overlay.Name.Length == 0) continue;
+            var label = new FormattedText(overlay.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Microsoft YaHei UI"), 12, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            drawingContext.DrawRectangle(new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), null, new Rect(4, legendY - 2, label.Width + 26, label.Height + 4));
+            drawingContext.DrawLine(pen, new Point(8, legendY + label.Height / 2), new Point(24, legendY + label.Height / 2));
+            drawingContext.DrawText(label, new Point(28, legendY));
+            legendY += label.Height + 6;
+        }
     }
 
     private string Describe(int index)
