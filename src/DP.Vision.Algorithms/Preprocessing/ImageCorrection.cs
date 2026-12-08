@@ -128,9 +128,10 @@ public static class ImageCorrectionChecks
         VisionImage.RequireGray8(image, "频带滤波");
         if ((long)image.Info.Width * image.Info.Height > 16777216) throw new ArgumentException("输入超过1600万像素预算。");
         static bool Valid(double sigma) => sigma == 0 || sigma >= .3 && sigma <= 200;
-        if (!Valid(lowPassSigma) || !Valid(highPassSigma)) throw new ArgumentOutOfRangeException(nameof(lowPassSigma), "σ必须为0或0.3..200。");
+        if (!Valid(lowPassSigma)) throw new ArgumentOutOfRangeException(nameof(lowPassSigma), "σ必须为0或0.3..200。");
+        if (!Valid(highPassSigma)) throw new ArgumentOutOfRangeException(nameof(highPassSigma), "σ必须为0或0.3..200。");
         if (lowPassSigma == 0 && highPassSigma == 0) throw new ArgumentException("低通σ和高通σ不能都为0。");
-        if (highPassSigma > 0 && highPassSigma <= lowPassSigma) throw new ArgumentException("高通σ必须大于低通σ。");
+        if (highPassSigma > 0 && highPassSigma <= lowPassSigma) throw new ArgumentException("高通σ必须大于低通σ。", nameof(highPassSigma));
         if (double.IsNaN(gain) || double.IsInfinity(gain) || double.IsNaN(offset) || double.IsInfinity(offset)) throw new ArgumentException("增益和偏置必须为有限数。");
     }
 }

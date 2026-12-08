@@ -61,11 +61,13 @@ DP.Vision（图像、几何；不依赖任何上层和SDK）
 
 ## 读码
 
-ZXing 引擎已删除，条码契约 `IBarcodeReader` / `IMaskedBarcodeReader` 保留，由两个引擎实现：
+ZXing 引擎已删除，条码契约 `IBarcodeReader` / `IMaskedBarcodeReader` 保留，由两个引擎实现（多码制混读用 `DP.Vision.Tools` 的 `BarcodeReaderSet` 组合）：
 
 | 实现 | 码制 | 说明 |
 |---|---|---|
 | `opencv.qr-code` | QR Code | 无需额外授权；附带实测模块网格，可直接交给 QR 印刷质量检查 |
+| `opencv.barcode` | Code 128、Code 39、Code 93、EAN-13/UPC-A、EAN-8、ITF | 无需额外授权；任意角度 |
+| `opencv.data-matrix` | Data Matrix ECC 200（正方形、长方形） | 无需额外授权；解码规则在中立层 `DataMatrixDecoder`；附带实测模块网格 |
 | `halcon.code` | 一维码（自动识别码制）、QR Code、Data Matrix ECC 200、PDF417 | 需要 HALCON 运行环境和许可；不提供 QR 模块网格 |
 
 两者的码制名称统一（`CODE_128`、`EAN_13`、`QR_CODE`、`DATA_MATRIX` 等），和印刷质量检查使用的名称一致。

@@ -1,3 +1,4 @@
+using System.Linq;
 using DP.Vision.Algorithms;
 using DP.Vision.Conformance;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -69,6 +70,14 @@ public sealed class HalconPointCalibratorConformanceTests : PointCalibratorConfo
 /// <summary>HALCON 读码一致性（QR）。</summary>
 [TestClass]
 public sealed class HalconBarcodeReaderConformanceTests : BarcodeReaderConformance
+{
+    /// <inheritdoc/>
+    protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
+}
+
+/// <summary>HALCON 读码一致性（Data Matrix）。</summary>
+[TestClass]
+public sealed class HalconDataMatrixReaderConformanceTests : DataMatrixReaderConformance
 {
     /// <inheritdoc/>
     protected override IBarcodeReader Create() => HalconConformance.Engine<IBarcodeReader>(() => new HalconBarcodeReader());
@@ -202,6 +211,14 @@ public sealed class HalconLinearBarcodeGraderConformanceTests : LinearBarcodeGra
     protected override ILinearBarcodeGrader Create() => HalconConformance.Engine<ILinearBarcodeGrader>(() => new HalconLinearBarcodeGrader());
 }
 
+/// <summary>HALCON 二维码等级一致性。</summary>
+[TestClass]
+public sealed class HalconMatrixCodeGraderConformanceTests : MatrixCodeGraderConformance
+{
+    /// <inheritdoc/>
+    protected override IMatrixCodeGrader Create() => HalconConformance.Engine<IMatrixCodeGrader>(() => new HalconMatrixCodeGrader());
+}
+
 /// <summary>HALCON 颜色通道一致性。</summary>
 [TestClass]
 public sealed class HalconColorChannelConformanceTests : ColorChannelConformance
@@ -256,4 +273,21 @@ public sealed class HalconImageFileWriterConformanceTests : ImageFileWriterConfo
 {
     /// <inheritdoc/>
     protected override IImageFileWriter Create() => HalconConformance.Engine<IImageFileWriter>(() => new HalconImageFileWriter());
+}
+
+/// <summary>HALCON quality_isoiec15415 标签到中立参数的映射（无需 SDK）。</summary>
+[TestClass]
+public sealed class HalconMatrixCodeGradeMappingTests
+{
+    /// <summary>总等级取 Overall Quality；已知标签按中立顺序排列，未知标签忽略。</summary>
+    [TestMethod]
+    public void Map_UsesLabelsAndNeutralOrder()
+    {
+        var (overall, parameters) = HalconMatrixCodeGrader.Map(
+            new[] { "Overall Quality", "Contrast", "Modulation", "Fixed Pattern Damage", "Decode", "Axial Nonuniformity", "Grid Nonuniformity", "Unused Error Correction", "Reflectance Margin", "Print Growth" },
+            new double[] { 2, 4, 3, 2, 4, 4, 4, 4, 3, 1 });
+        Assert.AreEqual(2, overall);
+        CollectionAssert.AreEqual(MatrixCodeGrading.ParameterIds.ToArray(), parameters.Select(p => p.Id).ToArray());
+        Assert.AreEqual(3, parameters.Single(p => p.Id == MatrixCodeGrading.Modulation).Grade);
+    }
 }

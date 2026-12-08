@@ -137,7 +137,7 @@ public static class LinearBarcodeGrading
         Defects => "缺陷度",
         Decodability => "可译码度",
         AdditionalRequirements => "附加要求",
-        _ => id,
+        _ => MatrixCodeGrading.NameOf(id),
     };
 
     /// <summary>等级字母：≥3.5 A，≥2.5 B，≥1.5 C，≥0.5 D，否则 F（ISO 15416 的平均等级换算）。</summary>
@@ -282,6 +282,9 @@ public static class LinearBarcodeGrading
                 for (int d = 0; d < side; d++) { MultiWidth(3 + 4 * d, 4, 7); MultiWidth(3 + 4 * side + 5 + 4 * d, 4, 7); }
                 break;
             }
+            case LinearBarcodeDecoder.Code93:
+                for (int k = 0; k + 6 < n; k += 6) MultiWidth(k, 6, 9);
+                break;
             case LinearBarcodeDecoder.Code39:
                 for (int k = 0; k + 9 <= n; k += 10) TwoWidth(new ArraySegment<double>(w, k, 9), 3);
                 break;

@@ -204,7 +204,8 @@ public static class ImageTransformChecks
     /// <summary>检查图像运算参数。</summary>
     public static void Arithmetic(IImageSource a, IImageSource b, EImageArithmetic operation, double scale, double offset)
     {
-        if (a == null || b == null) throw new ArgumentNullException(nameof(a));
+        if (a == null) throw new ArgumentNullException(nameof(a));
+        if (b == null) throw new ArgumentNullException(nameof(b));
         VisionImage.RequireGray8(a, "图像运算"); VisionImage.RequireGray8(b, "图像运算");
         if (a.Info.Width != b.Info.Width || a.Info.Height != b.Info.Height) throw new ArgumentException("两幅图像尺寸必须相同。");
         if ((long)a.Info.Width * a.Info.Height > 16777216) throw new ArgumentException("图像超过1600万像素预算。");

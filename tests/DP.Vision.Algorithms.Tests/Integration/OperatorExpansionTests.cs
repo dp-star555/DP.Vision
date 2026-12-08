@@ -128,8 +128,8 @@ public sealed class OperatorExpansionTests
         Assert.AreEqual(20, line.InlierCount); Assert.AreEqual(0d, line.RmsError, 1e-10);
         Assert.AreEqual(2 * line.A.X + 3, line.A.Y, 1e-10); Assert.AreEqual(2 * line.B.X + 3, line.B.Y, 1e-10);
         CollectionAssert.AreEqual(line.InlierIndices.ToArray(), fitter.Fit("line", points, .1).InlierIndices.ToArray());
-        Assert.ThrowsExactly<InvalidOperationException>(() => fitter.Fit("same", Enumerable.Repeat(new PointD(1, 1), 4).ToArray()));
-        Assert.ThrowsExactly<InvalidOperationException>(() => fitter.Fit("isotropic", new[] { new PointD(0, 0), new PointD(1, 0), new PointD(1, 1), new PointD(0, 1) }, distanceThreshold: 10));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => fitter.Fit("same", Enumerable.Repeat(new PointD(1, 1), 4).ToArray()));
+        Assert.ThrowsExactly<AlgorithmStatusException>(() => fitter.Fit("isotropic", new[] { new PointD(0, 0), new PointD(1, 0), new PointD(1, 1), new PointD(0, 1) }, distanceThreshold: 10));
         Assert.ThrowsExactly<ArgumentException>(() => fitter.Fit("budget", points, iterations: 1025));
         Assert.ThrowsExactly<OperationCanceledException>(() => fitter.Fit("cancel", points, token: new CancellationToken(true)));
     }

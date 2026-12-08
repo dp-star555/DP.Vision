@@ -16,7 +16,9 @@ public static class InspectionMask
     /// <returns>独立精确Region，可为空。</returns>
     public static RegionGeometry Compose(IImageSource image, IEnumerable<Geometry> include, IEnumerable<Geometry> exclude, CancellationToken token = default)
     {
-        if (image == null || include == null || exclude == null) throw new ArgumentNullException(nameof(image));
+        if (image == null) throw new ArgumentNullException(nameof(image));
+        if (include == null) throw new ArgumentNullException(nameof(include));
+        if (exclude == null) throw new ArgumentNullException(nameof(exclude));
         int width = image.Info.Width, height = image.Info.Height;
         if ((long)width * height > 16777216) throw new InvalidOperationException("Inspection mask exceeds 16M pixel budget.");
         var included = include.ToArray(); var excluded = exclude.ToArray();

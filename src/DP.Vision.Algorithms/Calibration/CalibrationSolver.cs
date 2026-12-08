@@ -44,36 +44,10 @@ public static class CalibrationSolver
     public static Coordinate2D FitRotationCenter(IReadOnlyList<Coordinate2D> samples, CancellationToken token = default)
     {
         if (samples == null) throw new ArgumentNullException(nameof(samples));
-        token.ThrowIfCancellationRequested();
-        var copy = samples.ToArray();
-        if (copy.Length < 3) throw new ArgumentException("旋转中心拟合至少需要三个点。", nameof(samples));
-        double mx = copy.Average(p => p.X), my = copy.Average(p => p.Y);
-        double scale = copy.Max(p => Math.Max(Math.Abs(p.X - mx), Math.Abs(p.Y - my)));
-        if (scale == 0 || double.IsInfinity(scale)) throw new InvalidOperationException("旋转轨迹退化或数值范围过大。");
-        var local = copy.Select(p => new Coordinate2D((p.X - mx) / scale, (p.Y - my) / scale)).ToArray();
-        var rhs = local.Select(p => p.X * p.X + p.Y * p.Y).ToArray();
-        var coefficients = FitPlane(local, rhs, token);
-        return new Coordinate2D(mx + coefficients[0] * scale / 2, my + coefficients[1] * scale / 2);
+        if (samples.Count < 3) throw new ArgumentException("旋转中心拟合至少需要三个点。", nameof(samples));
+        return GeometryFitting.FitCircleCenter(samples, token);
     }
 
-    private static double[] FitPlane(Coordinate2D[] points, double[] values, CancellationToken token)
-    {
-        double mx = points.Average(p => p.X), my = points.Average(p => p.Y), mv = values.Average();
-        double sx = points.Max(p => Math.Abs(p.X - mx)), sy = points.Max(p => Math.Abs(p.Y - my));
-        if (sx == 0 || sy == 0 || double.IsInfinity(sx) || double.IsInfinity(sy))
-            throw new InvalidOperationException("标定点退化或数值范围过大。");
-        double xx = 0, xy = 0, yy = 0, xv = 0, yv = 0;
-        for (int i = 0; i < points.Length; i++)
-        {
-            token.ThrowIfCancellationRequested();
-            double x = (points[i].X - mx) / sx, y = (points[i].Y - my) / sy, v = values[i] - mv;
-            xx += x * x; xy += x * y; yy += y * y; xv += x * v; yv += y * v;
-        }
-        double determinant = xx * yy - xy * xy;
-        if (double.IsNaN(determinant) || determinant <= 1e-12 * xx * yy)
-            throw new InvalidOperationException("标定点共线或接近共线，无法稳定求解。");
-        double a = (xv * yy - yv * xy) / determinant / sx;
-        double b = (yv * xx - xv * xy) / determinant / sy;
-        return new[] { a, b, mv - a * mx - b * my };
-    }
+    private static double[] FitPlane(Coordinate2D[] points, double[] values, CancellationToken token) =>
+        GeometryFitting.FitPlane(points, values, token);
 }

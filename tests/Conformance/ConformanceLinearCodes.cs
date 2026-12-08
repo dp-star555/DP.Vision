@@ -109,6 +109,35 @@ internal static class ConformanceLinearCodes
         return widths.ToArray();
     }
 
+    private const string Code93Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%abcd*";
+
+    /// <summary>Code 93 条空模块宽度（AIM USS Code 93 字符表；a..d 为 ($)(%)(/)(+)）。</summary>
+    private static readonly string[] Code93 =
+    {
+        "131112", "111213", "111312", "111411", "121113", "121212", "121311", "111114", "131211", "141111",
+        "211113", "211212", "211311", "221112", "221211", "231111", "112113", "112212", "112311", "122112",
+        "132111", "111123", "111222", "111321", "121122", "131121", "212112", "212211", "211122", "211221",
+        "221121", "222111", "112122", "112221", "122121", "123111", "121131", "311112", "311211", "321111",
+        "112131", "113121", "211131", "121221", "312111", "311121", "122211", "111141",
+    };
+
+    /// <summary>Code 93：text 按 Code93Alphabet 的字符给出（全 ASCII 用 a..d 加字母），自动加 C、K 校验与起止符、终止条。</summary>
+    public static double[] Code93Widths(string text)
+    {
+        var values = text.Select(c => Code93Alphabet.IndexOf(c)).ToList();
+        foreach (int max in new[] { 20, 15 })
+        {
+            int sum = 0, weight = 1;
+            for (int i = values.Count - 1; i >= 0; i--) { sum += weight * values[i]; if (++weight > max) weight = 1; }
+            values.Add(sum % 47);
+        }
+        var widths = new List<double>();
+        foreach (int v in new[] { 47 }.Concat(values).Concat(new[] { 47 }))
+            widths.AddRange(Code93[v].Select(c => (double)(c - '0')));
+        widths.Add(1);
+        return widths.ToArray();
+    }
+
     private static readonly string[] Itf = { "nnwwn", "wnnnw", "nwnnw", "wwnnn", "nnwnw", "wnwnn", "nwwnn", "nnnww", "wnnwn", "nwnwn" };
 
     /// <summary>ITF（偶数位，宽窄比 ratio）。</summary>

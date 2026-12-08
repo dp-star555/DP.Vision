@@ -17,5 +17,5 @@ public interface ITemplateLocator
     /// <param name="searchCoordinates">固定父姿态，模板在该姿态下仅搜索平移；需使用完整模板。</param>
     /// <returns>最佳位置或明确空检出；模板参考取模板矩形中心。</returns>
     TemplatePoseResult Locate(ImageFrame frame, PixelBounds search, ImageFrame template, PixelBounds templateBounds,
-        double minimumScore = .9, CancellationToken token = default, RegionGeometry? regionMask = null, VisionCoordinateSystem? searchCoordinates = null);
+        double minimumScore = .95, CancellationToken token = default, RegionGeometry? regionMask = null, VisionCoordinateSystem? searchCoordinates = null);
 }

@@ -31,7 +31,7 @@ public sealed class RobustLineFitter : IRobustLineFitter
             if (indices.Length > best.Length || indices.Length == best.Length && error < bestError) { best = indices; bestError = error; }
             if (best.Length == copy.Length) break;
         }
-        if (best.Length < minimumInliers) throw new InvalidOperationException("Insufficient line inliers.");
+        if (best.Length < minimumInliers) throw AlgorithmStatusException.InsufficientEvidence("insufficient_inliers", "Insufficient line inliers.");
         for (int refinement = 0; refinement < 16; refinement++)
         {
             token.ThrowIfCancellationRequested();
@@ -40,12 +40,12 @@ public sealed class RobustLineFitter : IRobustLineFitter
             var center = new PointD(x / best.Length, y / best.Length);
             double xx = 0, xy = 0, yy = 0;
             foreach (int i in best) { x = copy[i].X - center.X; y = copy[i].Y - center.Y; xx += x * x; xy += x * y; yy += y * y; }
-            if (xx + yy < 1e-12) throw new InvalidOperationException("Coincident line observations.");
+            if (xx + yy < 1e-12) throw AlgorithmStatusException.InsufficientEvidence("degenerate_points", "Coincident line observations.");
             if (Math.Sqrt((xx - yy) * (xx - yy) + 4 * xy * xy) <= 1e-12 * (xx + yy))
-                throw new InvalidOperationException("Line direction is not identifiable from isotropic observations.");
+                throw AlgorithmStatusException.InsufficientEvidence("ambiguous_line_direction", "Line direction is not identifiable from isotropic observations.");
             double angle = .5 * Math.Atan2(2 * xy, xx - yy), dx = Math.Cos(angle), dy = Math.Sin(angle);
             var next = Classify(copy, center, dx, dy, distanceThreshold, token, out var error);
-            if (next.Length < minimumInliers) throw new InvalidOperationException("Insufficient refined line inliers.");
+            if (next.Length < minimumInliers) throw AlgorithmStatusException.InsufficientEvidence("insufficient_inliers", "Insufficient refined line inliers.");
             if (next.SequenceEqual(best))
             {
                 var projections = best.Select(i => (copy[i].X - center.X) * dx + (copy[i].Y - center.Y) * dy).ToArray();

@@ -33,7 +33,7 @@ public sealed class LinearScanDecode
 }
 
 /// <summary>
-/// 扫描线上的一维码解码规则（ISO/IEC 15417 Code 128、16388 Code 39、15420 EAN/UPC、16390 ITF）。
+/// 扫描线上的一维码解码规则（ISO/IEC 15417 Code 128、16388 Code 39、AIM USS Code 93、15420 EAN/UPC、16390 ITF）。
 /// 与引擎无关：引擎只负责定位码并给出垂直于条的灰度剖面，解码规则在此统一，保证不同引擎对同一剖面给出同样结果。
 /// 元素边界取剖面越过全局阈值（ISO 15416 的 GT=(Rmax+Rmin)/2）的线性插值位置，带 5% 对比度的滞回以抑制噪声；
 /// 宽度按字符宽度归一化后判读，允许整体缩放和轻度印刷增减。静区要求至少 5 个模块。
@@ -44,6 +44,8 @@ public static class LinearBarcodeDecoder
     public const string Code128 = "CODE_128";
     /// <summary>Code 39。</summary>
     public const string Code39 = "CODE_39";
+    /// <summary>Code 93（含全 ASCII 扩展）。</summary>
+    public const string Code93 = "CODE_93";
     /// <summary>EAN-13。</summary>
     public const string Ean13 = "EAN_13";
     /// <summary>EAN-8。</summary>
@@ -54,7 +56,7 @@ public static class LinearBarcodeDecoder
     public const string Itf = "ITF";
 
     /// <summary>支持的码制。</summary>
-    public static IReadOnlyList<string> SupportedFormats { get; } = new[] { Code128, Code39, Ean13, Ean8, UpcA, Itf };
+    public static IReadOnlyList<string> SupportedFormats { get; } = new[] { Code128, Code39, Code93, Ean13, Ean8, UpcA, Itf };
 
     /// <summary>可解码的最小剖面对比度（灰度级）。</summary>
     public const double MinimumContrast = 20;
@@ -154,7 +156,7 @@ public static class LinearBarcodeDecoder
         return null;
     }
 
-    private static readonly Func<double[], int, Hit?>[] Decoders = { DecodeCode128, DecodeEan13, DecodeEan8, DecodeCode39, DecodeItf };
+    private static readonly Func<double[], int, Hit?>[] Decoders = { DecodeCode128, DecodeEan13, DecodeEan8, DecodeCode39, DecodeCode93, DecodeItf };
 
     #region Code 128
 
@@ -434,6 +436,123 @@ public static class LinearBarcodeDecoder
             if (chars > 80) return null;
         }
         return null;
+    }
+
+    #endregion
+
+    #region Code 93
+
+    private const string Code93Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%abcd*";
+
+    /// <summary>Code 93 字符的 9 模块位图（最高位为首模块，1=条），与 <see cref="Code93Alphabet"/> 对应；a..d 为全 ASCII 移位字符。</summary>
+    internal static readonly int[] Code93Patterns =
+    {
+        0x114, 0x148, 0x144, 0x142, 0x128, 0x124, 0x122, 0x150, 0x112, 0x10A,
+        0x1A8, 0x1A4, 0x1A2, 0x194, 0x192, 0x18A, 0x168, 0x164, 0x162, 0x134,
+        0x11A, 0x158, 0x14C, 0x146, 0x12C, 0x116, 0x1B4, 0x1B2, 0x1AC, 0x1A6,
+        0x196, 0x19A, 0x16C, 0x166, 0x136, 0x13A, 0x12E, 0x1D4, 0x1D2, 0x1CA,
+        0x16E, 0x176, 0x1AE, 0x126, 0x1DA, 0x1D6, 0x132, 0x15E,
+    };
+
+    /// <summary>判读一个 6 元素、9 模块的字符：元素按字符宽度归一化取整（1..4 模块，合计 9）。</summary>
+    private static int Code93Symbol(double[] w, int k, out double width)
+    {
+        width = 0;
+        if (k + 6 > w.Length) return -1;
+        for (int j = 0; j < 6; j++) width += w[k + j];
+        int bits = 0, total = 0;
+        for (int j = 0; j < 6; j++)
+        {
+            int modules = (int)Math.Round(w[k + j] * 9 / width);
+            if (modules < 1 || modules > 4) return -1;
+            total += modules;
+            for (int m = 0; m < modules; m++) bits = bits << 1 | (j % 2 == 0 ? 1 : 0);
+        }
+        return total == 9 ? Array.IndexOf(Code93Patterns, bits) : -1;
+    }
+
+    private static Hit? DecodeCode93(double[] w, int s)
+    {
+        int start = Code93Symbol(w, s, out double reference);
+        if (start < 0 || Code93Alphabet[start] != '*') return null;
+        var values = new List<int>();
+        int k = s + 6;
+        while (true)
+        {
+            int v = Code93Symbol(w, k, out double width);
+            if (v < 0 || Math.Abs(width - reference) > .25 * reference) return null;
+            if (Code93Alphabet[v] == '*')
+            {
+                // 终止符后还有 1 模块宽的终止条。
+                if (k + 6 >= w.Length) return null;
+                double bar = w[k + 6] * 9 / width;
+                if (bar < .5 || bar > 1.8) return null;
+                k += 7;
+                break;
+            }
+            values.Add(v);
+            k += 6;
+            if (values.Count > 200) return null;
+        }
+        if (values.Count < 3) return null; // 至少一个数据 + C、K 两个校验符
+        if (Code93Check(values, values.Count - 2, 20) != values[values.Count - 2]) return null;
+        if (Code93Check(values, values.Count - 1, 15) != values[values.Count - 1]) return null;
+        var text = Code93Text(values.Take(values.Count - 2).ToList());
+        if (text == null) return null;
+        return new Hit { Text = text, Format = Code93, End = k - 1, Module = EdgesWidth(w, s, k) / ((values.Count + 2) * 9 + 1) };
+    }
+
+    /// <summary>对前 count 个值按从右往左 1..maxWeight 循环加权，模 47。</summary>
+    private static int Code93Check(List<int> values, int count, int maxWeight)
+    {
+        int sum = 0, weight = 1;
+        for (int i = count - 1; i >= 0; i--)
+        {
+            sum += weight * values[i];
+            if (++weight > maxWeight) weight = 1;
+        }
+        return sum % 47;
+    }
+
+    /// <summary>全 ASCII 扩展：a/b/c/d（即 ($)、(%)、(/)、(+)）加后一个字母组成一个 ASCII 字符。</summary>
+    private static string? Code93Text(List<int> values)
+    {
+        var text = new StringBuilder();
+        for (int i = 0; i < values.Count; i++)
+        {
+            char c = Code93Alphabet[values[i]];
+            if (c < 'a' || c > 'd') { text.Append(c); continue; }
+            if (++i >= values.Count) return null;
+            char next = Code93Alphabet[values[i]];
+            int decoded;
+            switch (c)
+            {
+                case 'a': // ($) 控制字符
+                    if (next < 'A' || next > 'Z') return null;
+                    decoded = next - 64; break;
+                case 'b': // (%)
+                    if (next >= 'A' && next <= 'E') decoded = next - 38;
+                    else if (next >= 'F' && next <= 'J') decoded = next - 11;
+                    else if (next >= 'K' && next <= 'O') decoded = next + 16;
+                    else if (next >= 'P' && next <= 'T') decoded = next + 43;
+                    else if (next == 'U') decoded = 0;
+                    else if (next == 'V') decoded = '@';
+                    else if (next == 'W') decoded = '`';
+                    else if (next >= 'X' && next <= 'Z') decoded = 127;
+                    else return null;
+                    break;
+                case 'c': // (/)
+                    if (next >= 'A' && next <= 'O') decoded = next - 32;
+                    else if (next == 'Z') decoded = ':';
+                    else return null;
+                    break;
+                default: // 'd' (+) 小写
+                    if (next < 'A' || next > 'Z') return null;
+                    decoded = next + 32; break;
+            }
+            text.Append((char)decoded);
+        }
+        return text.ToString();
     }
 
     #endregion

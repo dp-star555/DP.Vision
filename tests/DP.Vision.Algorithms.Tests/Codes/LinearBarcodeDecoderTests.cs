@@ -69,6 +69,9 @@ public sealed class LinearBarcodeDecoderTests
             (ConformanceLinearCodes.Code128Widths("Hello, World!"), "Hello, World!", LinearBarcodeDecoder.Code128),
             (ConformanceLinearCodes.Code128Widths("20261206"), "20261206", LinearBarcodeDecoder.Code128),
             (ConformanceLinearCodes.Code39Widths("CODE 39"), "CODE 39", LinearBarcodeDecoder.Code39),
+            (ConformanceLinearCodes.Code93Widths("CODE-93"), "CODE-93", LinearBarcodeDecoder.Code93),
+            // 全 ASCII：(+)O(+)K = "ok"，(%)K = '['。
+            (ConformanceLinearCodes.Code93Widths("dOdKbK"), "ok[", LinearBarcodeDecoder.Code93),
             (ConformanceLinearCodes.ItfWidths("00123456"), "00123456", LinearBarcodeDecoder.Itf),
             (ConformanceLinearCodes.EanWidths("1234567", out var ean8), ean8, LinearBarcodeDecoder.Ean8),
         };

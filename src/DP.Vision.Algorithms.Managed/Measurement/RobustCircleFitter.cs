@@ -29,13 +29,13 @@ public sealed class RobustCircleFitter : IRobustCircleFitter
             if (indices.Length > best.Length || indices.Length == best.Length && error < bestError) { best = indices; bestError = error; }
             if (best.Length == copy.Length) break;
         }
-        if (best.Length < minimumInliers) throw new InvalidOperationException($"圆的内点不足：找到 {best.Length} 个，至少需要 {minimumInliers} 个。");
+        if (best.Length < minimumInliers) throw AlgorithmStatusException.InsufficientEvidence("insufficient_inliers", $"圆的内点不足：找到 {best.Length} 个，至少需要 {minimumInliers} 个。");
         for (int refinement = 0; refinement < 16; refinement++)
         {
             token.ThrowIfCancellationRequested();
             var (center, radius) = Refine(copy, best);
             var next = Classify(copy, center, radius, distanceThreshold, token, out var error);
-            if (next.Length < minimumInliers) throw new InvalidOperationException($"细化后圆的内点不足：{next.Length} 个，至少需要 {minimumInliers} 个。");
+            if (next.Length < minimumInliers) throw AlgorithmStatusException.InsufficientEvidence("insufficient_inliers", $"细化后圆的内点不足：{next.Length} 个，至少需要 {minimumInliers} 个。");
             if (next.SequenceEqual(best)) return new RobustCircleResult(frameId, center, radius, best, Math.Sqrt(error / best.Length));
             best = next;
         }
@@ -79,9 +79,9 @@ public sealed class RobustCircleFitter : IRobustCircleFitter
             sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sxz += x * z; syz += y * z; sz += z;
         }
         var abc = Solve(new[,] { { sxx, sxy, sx }, { sxy, syy, sy }, { sx, sy, n } }, new[] { -sxz, -syz, -sz })
-            ?? throw new InvalidOperationException("圆拟合退化：内点共线或重合。");
+            ?? throw AlgorithmStatusException.InsufficientEvidence("degenerate_points", "圆拟合退化：内点共线或重合。");
         double a = -abc[0] / 2, b = -abc[1] / 2, r2 = a * a + b * b - abc[2];
-        if (r2 <= 0) throw new InvalidOperationException("圆拟合退化：内点共线或重合。");
+        if (r2 <= 0) throw AlgorithmStatusException.InsufficientEvidence("degenerate_points", "圆拟合退化：内点共线或重合。");
         double r = Math.Sqrt(r2);
         for (int step = 0; step < 20; step++)
         {

@@ -58,7 +58,8 @@ public sealed class ImagePreprocessingOptions
 [VisionCapability("image.preprocess", VisionDomains.Image, "图像预处理")]
 public interface IImagePreprocessor
 {
-    /// <summary>借用输入，返回调用者拥有的新像素源；包装帧时必须产生新FrameId。</summary>
+    /// <summary>借用输入，返回调用者拥有的新像素源（尺寸与像素坐标不变）。</summary>
+    /// <remarks>返回的是像素源而非帧；调用方把它包装成 <see cref="ImageFrame"/> 时须分配新的 FrameId，不得沿用输入帧的。</remarks>
     /// <param name="image">借用图像。</param><param name="options">配置。</param><param name="token">取消。</param>
     /// <returns>独立Gray8图像。</returns>
     IImageSource Process(IImageSource image, ImagePreprocessingOptions options, CancellationToken token = default);
