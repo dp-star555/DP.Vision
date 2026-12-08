@@ -28,17 +28,24 @@ public sealed class GeometryTests
         Assert.AreEqual(3000, compared);
     }
 
-    /// <summary>矩形与椭圆仍按像素中心成员关系栅格化。</summary>
+    /// <summary>
+    /// 矩形与椭圆（按行解析求段再校正两端）与逐像素中心 Contains 逐游程一致，
+    /// 包括轴对齐、旋转 90°/180°、中心和边恰好落在像素中心或像素边界上的情形。
+    /// </summary>
     [TestMethod]
     public void RectangleAndEllipseRasterizationMatchesPixelCenterContains()
     {
         var random = new Random(7);
-        for (int i = 0; i < 500; i++)
+        double[] aligned = { 0, Math.PI / 2, Math.PI, -Math.PI / 2, Math.PI / 4 };
+        for (int i = 0; i < 2000; i++)
         {
-            var center = new PointD(16 + random.NextDouble() * 16, 16 + random.NextDouble() * 16);
-            double angle = random.NextDouble() * Math.PI,
-                a = 1 + random.NextDouble() * 10,
-                b = 1 + random.NextDouble() * 10;
+            bool snap = i % 3 == 0;
+            var center = snap
+                ? new PointD(16 + random.Next(16) + (i % 2) * .5, 16 + random.Next(16) + (i % 4 < 2 ? .5 : 0))
+                : new PointD(16 + random.NextDouble() * 16, 16 + random.NextDouble() * 16);
+            double angle = i % 2 == 0 ? aligned[random.Next(aligned.Length)] : random.NextDouble() * Math.PI,
+                a = snap ? 1 + random.Next(10) : 1 + random.NextDouble() * 10,
+                b = snap ? 1 + random.Next(10) : 1 + random.NextDouble() * 10;
             foreach (Geometry shape in new Geometry[]
             {
                 new RectangleGeometry(center, a, b, angle),
