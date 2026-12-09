@@ -32,6 +32,7 @@ public sealed class ManagedVisionAlgorithmModule : IVisionAlgorithmModule
         registrations.Add(new VisionAlgorithmDescriptor(PrimitiveFitter.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IPrimitiveFitter>.Stateless(() => new PrimitiveFitter())));
         registrations.Add(new VisionAlgorithmDescriptor(PointCloudRegistrar.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IPointCloudRegistrar>.Stateless(() => new PointCloudRegistrar())));
         registrations.Add(new VisionAlgorithmDescriptor(SurfaceMatcher.ImplementationId, "Managed", "1", VisionAlgorithmFactory<ISurfaceMatcher>.Stateless(() => new SurfaceMatcher())));
+        registrations.Add(new VisionAlgorithmDescriptor(HandEyeCalibrator.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHandEyeCalibrator>.Stateless(() => new HandEyeCalibrator())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.character-match", "Managed", "1", VisionAlgorithmFactory<ICharacterMatcher>.Stateless(() => new OrdinalCharacterMatcher())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.text-quality", "Managed", "1", new VisionAlgorithmFactory<ITextQualityInspector>((configuration, dependencies, token) =>
         {
