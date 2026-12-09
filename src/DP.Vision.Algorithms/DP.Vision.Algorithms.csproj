@@ -6,4 +6,9 @@
     <ItemGroup>
         <ProjectReference Include="../DP.Vision/DP.Vision.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <!-- 近邻索引的内部顺序访问只给同仓库的算子实现用，不进公开契约。 -->
+        <InternalsVisibleTo Include="DP.Vision.Algorithms.Managed" />
+        <InternalsVisibleTo Include="DP.Vision.Algorithms.Tests" />
+    </ItemGroup>
 </Project>

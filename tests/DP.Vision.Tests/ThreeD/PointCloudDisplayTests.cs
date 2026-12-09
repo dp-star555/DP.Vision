@@ -119,4 +119,34 @@ public sealed class PointCloudDisplayTests
         Assert.AreEqual(0, PointCloudOverlay.PlaneGrid(new VisionPlane(1, 0, 0, 0), 0, 0, 1, 1, 0).Polylines.Count);
         Assert.ThrowsExactly<ArgumentException>(() => PointCloudOverlay.Polyline(new Point3D[PointCloudOverlay.MaxVertices + 1], 0));
     }
+
+    /// <summary>位姿相关叠加：坐标轴端点、有向盒角点、球与圆柱线框都落在几何上。</summary>
+    [TestMethod]
+    public void Overlay_PoseShapes()
+    {
+        var pose = Pose3D.FromEuler(10, 20, 30, 0, 0, 90);
+        var axes = PointCloudOverlay.PoseAxes(pose, 5, "工件");
+        Assert.AreEqual(3, axes.Count); Assert.AreEqual("工件X", axes[0].Name);
+        var xEnd = axes[0].Polylines[0][1];
+        Assert.AreEqual(10, xEnd.X, 1e-9); Assert.AreEqual(25, xEnd.Y, 1e-9); Assert.AreEqual(30, xEnd.Z, 1e-9);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PointCloudOverlay.PoseAxes(pose, 0));
+
+        var box = PointCloudOverlay.OrientedBox(pose, 4, 2, 6, 1);
+        Assert.AreEqual(6, box.Polylines.Count);
+        foreach (var p in box.Polylines.SelectMany(l => l))
+        {
+            var local = pose.Inverse().Apply(p);
+            Assert.AreEqual(2, Math.Abs(local.X), 1e-9); Assert.AreEqual(1, Math.Abs(local.Y), 1e-9); Assert.AreEqual(3, Math.Abs(local.Z), 1e-9);
+        }
+        var sphere = PointCloudOverlay.Sphere(new Point3D(1, 2, 3), 4, 1);
+        Assert.AreEqual(3, sphere.Polylines.Count);
+        Assert.IsTrue(sphere.Polylines.SelectMany(l => l).All(p => Math.Abs(p.DistanceTo(new Point3D(1, 2, 3)) - 4) < 1e-9));
+        var cylinder = PointCloudOverlay.Cylinder(pose, 3, 10, 1);
+        Assert.AreEqual(6, cylinder.Polylines.Count);
+        foreach (var p in cylinder.Polylines.SelectMany(l => l))
+        {
+            var local = pose.Inverse().Apply(p);
+            Assert.AreEqual(3, Math.Sqrt(local.X * local.X + local.Y * local.Y), 1e-9); Assert.IsTrue(Math.Abs(local.Z) <= 5 + 1e-9);
+        }
+    }
 }

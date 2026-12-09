@@ -340,6 +340,9 @@ public sealed class CameraPose
     /// <summary>平移 Z。</summary>
     public double Tz { get; }
 
+    /// <summary>转成通用三维位姿（标定板在相机坐标系中），用于手眼标定等三维计算。</summary>
+    public Pose3D ToPose3D() => Pose3D.FromMatrix(_r, Tx, Ty, Tz, orthonormalize: true);
+
     /// <summary>板面点 (x, y, 0) 在相机中的归一化坐标 (X/Z, Y/Z)。</summary>
     public PointD Normalized(double x, double y)
     {
