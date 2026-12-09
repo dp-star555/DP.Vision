@@ -8,7 +8,8 @@ namespace DP.Vision.Algorithms;
 /// <summary>
 /// 托管形状拟合（<c>managed.3d-primitive-fit</c>）：固定种子 RANSAC（球 4 点、直线 2 点、圆柱 2 点 + 法向），
 /// 点多时候选只在等距抽取的 2 万点上计分，按 99% 置信度提前结束；最好候选在全部点上取内点，
-/// 再做几何距离高斯-牛顿/LM 精修（直线为主成分），重取内点再精修一次。坐标先减去有效点质心，避免大偏移丢精度。
+/// 再做几何距离高斯-牛顿/LM 精修（直线为主成分），重取内点再精修一次。
+/// 坐标先减去抽样点逐轴中位数（不用均值：个别离谱的点，例如传感器给出的 1e30，会把均值拖走、让其余点在减法里丢光精度），避免大偏移丢精度。
 /// </summary>
 public sealed class PrimitiveFitter : IPrimitiveFitter
 {
@@ -37,9 +38,8 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
         int validCount = 0; for (int i = 0; i < cloud.Count; i++) if (cloud.IsValid(i)) validCount++;
         int n = ids.Count, minimal = options.Kind == EPrimitiveKind.Sphere ? 4 : 2;
         if (n < Math.Max(minimal, options.MinInliers)) throw AlgorithmStatusException.InsufficientEvidence("too-few-points", $"可用点 {n} 个，少于需要的 {Math.Max(minimal, options.MinInliers)} 个。");
-        double ox = 0, oy = 0, oz = 0;
-        foreach (int i in ids) { ox += all[i * 3]; oy += all[i * 3 + 1]; oz += all[i * 3 + 2]; }
-        ox /= n; oy /= n; oz /= n;
+        var sample = Stride(n, ScoreSample);
+        double ox = Median(all, ids, sample, 0), oy = Median(all, ids, sample, 1), oz = Median(all, ids, sample, 2);
         var p = new double[n * 3]; var nm = normalsAll == null ? null : new double[n * 3];
         for (int k = 0; k < n; k++)
         {
@@ -48,7 +48,6 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
             if (nm != null) { nm[k * 3] = normalsAll![i * 3]; nm[k * 3 + 1] = normalsAll[i * 3 + 1]; nm[k * 3 + 2] = normalsAll[i * 3 + 2]; }
         }
         var model = new Model(options, p, nm);
-        var sample = Stride(n, ScoreSample);
         var random = new Random(12345);
         Shape? best = null; int bestScore = -1, target = options.MaxIterations, iteration = 0;
         var pick = new int[minimal];
@@ -63,7 +62,7 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
             }
             var shape = model.Hypothesis(pick);
             if (shape == null) continue;
-            int score = model.Count(shape, sample);
+            int score = model.Count(shape, sample, bestScore);
             if (score > bestScore)
             {
                 bestScore = score; best = shape;
@@ -100,6 +99,15 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
         var (ax, ay, az) = Canonical(best.Ax, best.Ay, best.Az);
         var center = new Point3D(best.Cx + best.Ax * mid + ox, best.Cy + best.Ay * mid + oy, best.Cz + best.Az * mid + oz);
         return new PrimitiveFitResult(options.Kind, center, new Point3D(ax, ay, az), options.Kind == EPrimitiveKind.Line ? 0 : best.R, tMax - tMin, result, validCount, rms);
+    }
+
+    /// <summary>抽样点某一轴坐标的中位数。</summary>
+    private static double Median(float[] all, List<int> ids, int[] sample, int axis)
+    {
+        var v = new float[sample.Length];
+        for (int k = 0; k < v.Length; k++) v[k] = all[ids[sample[k]] * 3 + axis];
+        Array.Sort(v);
+        return v[v.Length / 2];
     }
 
     private static (double, double, double) Canonical(double x, double y, double z)
@@ -227,10 +235,15 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
             }
         }
 
-        public int Count(Shape s, int[] sample)
+        /// <summary>抽样内点数；确定赢不了 <paramref name="beat"/> 时提前返回（返回值只用于和它比较，提前返回不影响结果）。</summary>
+        public int Count(Shape s, int[] sample, int beat)
         {
-            int c = 0; double thr = _o.DistanceThreshold;
-            foreach (int k in sample) if (Distance(s, k) <= thr) c++;
+            int c = 0, left = sample.Length; double thr = _o.DistanceThreshold;
+            foreach (int k in sample)
+            {
+                if (Distance(s, k) <= thr) c++;
+                if (c + --left <= beat) return c;
+            }
             return c;
         }
 
@@ -238,7 +251,7 @@ public sealed class PrimitiveFitter : IPrimitiveFitter
         {
             int n = _p.Length / 3, chunks = Math.Max(1, Math.Min(64, n / 65536));
             var parts = new List<int>[chunks]; double thr = _o.DistanceThreshold;
-            Parallel.For(0, chunks, c =>
+            Parallel.For(0, chunks, VisionParallel.Options(), c =>
             {
                 var part = new List<int>();
                 for (int k = (int)((long)n * c / chunks), e = (int)((long)n * (c + 1) / chunks); k < e; k++) if (Distance(s, k) <= thr) part.Add(k);

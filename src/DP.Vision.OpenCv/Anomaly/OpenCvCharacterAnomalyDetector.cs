@@ -254,7 +254,7 @@ public sealed partial class OpenCvCharacterAnomalyDetector : ICharacterAnomalyDe
             )
             {
                 // 手工特征实现线程安全，各字符相互独立。
-                Parallel.For(0, work.Count, new ParallelOptions { CancellationToken = token }, Run);
+                Parallel.For(0, work.Count, VisionParallel.Options(token), Run);
             }
             else
             {

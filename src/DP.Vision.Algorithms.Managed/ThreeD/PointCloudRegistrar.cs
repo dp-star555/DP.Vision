@@ -22,7 +22,7 @@ public sealed class PointCloudRegistrar : IPointCloudRegistrar
         if (target == null) throw new ArgumentNullException(nameof(target));
         if (options == null) throw new ArgumentNullException(nameof(options));
         options.Validate();
-        var index = new PointCloudIndex(target);
+        var index = new PointCloudIndex(target, token);
         if (index.Count < 3) throw AlgorithmStatusException.InsufficientEvidence("too-few-points", "目标点云有效点少于 3 个。");
         bool gate = options.MaxNormalAngle > 0 && source.HasNormals;
         float[]? normals = null;
@@ -76,7 +76,7 @@ public sealed class PointCloudRegistrar : IPointCloudRegistrar
         {
             token.ThrowIfCancellationRequested();
             var current = pose;
-            Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+            Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
             {
                 // 点到面：JᵀJ(21) + Jᵀr(6) + Σr² + 计数；点到点：Σp(3) Σq(3) Σp·qᵀ(9) Σ|p|²+|q|²… 统一用 40 个槽。
                 var acc = new double[40]; var rank = new int[1]; var d2 = new double[1];

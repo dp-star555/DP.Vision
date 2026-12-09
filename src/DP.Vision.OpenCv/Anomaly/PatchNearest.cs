@@ -51,7 +51,7 @@ internal static class PatchNearest
 
         const int Block = 256;
         int blocks = (queryCount + Block - 1) / Block;
-        Parallel.For(0, blocks, new ParallelOptions { CancellationToken = token }, b =>
+        Parallel.For(0, blocks, VisionParallel.Options(token), b =>
         {
             int end = Math.Min(queryCount, (b + 1) * Block);
             for (int q = b * Block; q < end; q++)

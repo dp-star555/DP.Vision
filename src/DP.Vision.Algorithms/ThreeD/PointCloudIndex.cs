@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DP.Vision.Algorithms;
@@ -7,6 +8,7 @@ namespace DP.Vision.Algorithms;
 /// <summary>
 /// 点云近邻索引（k-d 树）：只收有效点，k 近邻与半径查询都是精确结果，返回原点云下标。
 /// 每层沿包围盒最长轴按中位数二分（结构只取决于点数，大子树并行构建，结果与线程数无关），叶子不超过 12 点，坐标按叶子顺序连续存放。
+/// 每个节点记录紧包围盒，查询时按查询点到盒的距离剪枝：查询点远离点云（例如配准初值偏差大、薄片点云上方）时不会退化成遍历大片子树。
 /// 建好后只读，可多线程同时查询。供法向估计、聚类、配准、匹配等算子共用。
 /// </summary>
 public sealed class PointCloudIndex
@@ -14,6 +16,7 @@ public sealed class PointCloudIndex
     private const int Leaf = 12;
     private readonly float[] _pts; private readonly int[] _ids;
     private readonly int[] _lo, _hi; private readonly sbyte[] _axis; private readonly float[] _split;
+    private readonly float[] _box; // 每节点 minX minY minZ maxX maxY maxZ；空节点为反向盒（距离恒为无穷）。
     private readonly int _depth;
     // 深度最多 31 层（点数 < 2^31），栈最多 2 × 33 项；每线程一份，查询不分配内存。
     private const int StackSize = 72;
@@ -21,12 +24,18 @@ public sealed class PointCloudIndex
     [ThreadStatic] private static double[]? _oneDistance;
 
     /// <summary>为点云建立索引。</summary><param name="cloud">点云；无效点不进索引。</param>
-    public PointCloudIndex(VisionPointCloud cloud) : this(Positions(cloud, out var ids), ids, owned: true) { }
+    public PointCloudIndex(VisionPointCloud cloud) : this(cloud, default) { }
+
+    /// <summary>为点云建立索引，可取消。</summary><param name="cloud">点云；无效点不进索引。</param><param name="token">取消令牌。</param>
+    public PointCloudIndex(VisionPointCloud cloud, CancellationToken token) : this(Positions(cloud, out var ids), ids, owned: true, token) { }
 
     /// <summary>为交错 xyz 坐标建立索引。</summary><param name="xyz">x0 y0 z0 x1 …（会被复制）。</param><param name="ids">每个点对外报告的下标；null 为 0..n−1。</param>
-    public PointCloudIndex(float[] xyz, int[]? ids = null) : this(xyz, ids, owned: false) { }
+    public PointCloudIndex(float[] xyz, int[]? ids = null) : this(xyz, ids, owned: false, default) { }
 
-    private PointCloudIndex(float[] xyz, int[]? ids, bool owned)
+    /// <summary>为交错 xyz 坐标建立索引，可取消。</summary><param name="xyz">坐标（会被复制）。</param><param name="ids">对外下标；null 为 0..n−1。</param><param name="token">取消令牌。</param>
+    public PointCloudIndex(float[] xyz, int[]? ids, CancellationToken token) : this(xyz, ids, owned: false, token) { }
+
+    private PointCloudIndex(float[] xyz, int[]? ids, bool owned, CancellationToken token)
     {
         if (xyz == null) throw new ArgumentNullException(nameof(xyz));
         if (xyz.Length % 3 != 0) throw new ArgumentException("坐标个数必须是 3 的倍数。", nameof(xyz));
@@ -39,14 +48,54 @@ public sealed class PointCloudIndex
         int depth = 0; while (((long)Leaf << depth) < n) depth++;
         _depth = depth;
         int nodes = (2 << depth) - 1;
-        _lo = new int[nodes]; _hi = new int[nodes]; _axis = new sbyte[nodes]; _split = new float[nodes];
+        _lo = new int[nodes]; _hi = new int[nodes]; _axis = new sbyte[nodes]; _split = new float[nodes]; _box = new float[nodes * 6];
         float ax = float.MaxValue, ay = float.MaxValue, az = float.MaxValue, bx = float.MinValue, by = float.MinValue, bz = float.MinValue;
         for (int t = 0; t < n; t++)
         {
             float x = _pts[t * 3], y = _pts[t * 3 + 1], z = _pts[t * 3 + 2];
             if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; if (z < az) az = z; if (z > bz) bz = z;
         }
-        Build(0, 0, n, 0, new[] { ax, ay, az, bx, by, bz });
+        for (int node = 0; node < nodes; node++) _axis[node] = -2; // -2 = 未使用
+        Build(0, 0, n, 0, new[] { ax, ay, az, bx, by, bz }, token);
+        token.ThrowIfCancellationRequested();
+        Bound();
+    }
+
+    /// <summary>自底向上计算各节点紧包围盒（子节点下标总大于父节点，倒序一遍即可）。</summary>
+    private void Bound()
+    {
+        var b = _box; var p = _pts;
+        for (int node = _axis.Length - 1; node >= 0; node--)
+        {
+            int o = node * 6; int axis = _axis[node];
+            if (axis == -2 || (axis == -1 && _lo[node] == _hi[node]))
+            {
+                b[o] = b[o + 1] = b[o + 2] = float.PositiveInfinity; b[o + 3] = b[o + 4] = b[o + 5] = float.NegativeInfinity; continue;
+            }
+            if (axis == -1)
+            {
+                float ax = float.MaxValue, ay = float.MaxValue, az = float.MaxValue, bx = float.MinValue, by = float.MinValue, bz = float.MinValue;
+                for (int t = _lo[node], e = _hi[node]; t < e; t++)
+                {
+                    float x = p[t * 3], y = p[t * 3 + 1], z = p[t * 3 + 2];
+                    if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; if (z < az) az = z; if (z > bz) bz = z;
+                }
+                b[o] = ax; b[o + 1] = ay; b[o + 2] = az; b[o + 3] = bx; b[o + 4] = by; b[o + 5] = bz; continue;
+            }
+            int l = (node * 2 + 1) * 6, r = l + 6;
+            for (int c = 0; c < 3; c++) { b[o + c] = Math.Min(b[l + c], b[r + c]); b[o + 3 + c] = Math.Max(b[l + 3 + c], b[r + 3 + c]); }
+        }
+    }
+
+    /// <summary>查询点到节点包围盒的距离平方（在盒内为 0；空节点为无穷）。</summary>
+    private double BoxDistance(int node, double x, double y, double z)
+    {
+        var b = _box; int o = node * 6;
+        if (b[o] > b[o + 3]) return double.PositiveInfinity;
+        double dx = x < b[o] ? b[o] - x : x > b[o + 3] ? x - b[o + 3] : 0;
+        double dy = y < b[o + 1] ? b[o + 1] - y : y > b[o + 4] ? y - b[o + 4] : 0;
+        double dz = z < b[o + 2] ? b[o + 2] - z : z > b[o + 5] ? z - b[o + 5] : 0;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     /// <summary>索引中的点数（有效点）。</summary>
@@ -67,7 +116,7 @@ public sealed class PointCloudIndex
     }
 
     /// <summary>box = 本节点包围盒上界估计（父盒按分割值截断，不逐点重算），只用来选最长轴。</summary>
-    private void Build(int node, int lo, int hi, int level, float[] box)
+    private void Build(int node, int lo, int hi, int level, float[] box, CancellationToken token)
     {
         _lo[node] = lo; _hi[node] = hi;
         if (hi - lo <= Leaf || level >= _depth) { _axis[node] = -1; return; }
@@ -80,8 +129,17 @@ public sealed class PointCloudIndex
         var leftBox = (float[])box.Clone(); leftBox[3 + axis] = split;
         var rightBox = (float[])box.Clone(); rightBox[axis] = split;
         int left = node * 2 + 1;
-        if (hi - lo > 50_000) Parallel.Invoke(() => Build(left, lo, mid, level + 1, leftBox), () => Build(left + 1, mid, hi, level + 1, rightBox));
-        else { Build(left, lo, mid, level + 1, leftBox); Build(left + 1, mid, hi, level + 1, rightBox); }
+        // 只在上面几层并行，总线程数不超过 VisionParallel 上限（嵌套 Invoke 各自的上限不累计）。
+        if (hi - lo > 50_000 && (2L << level) <= Math.Max(2, VisionParallel.MaxDegreeOfParallelism))
+        {
+            token.ThrowIfCancellationRequested();
+            Parallel.Invoke(VisionParallel.Options(token), () => Build(left, lo, mid, level + 1, leftBox, token), () => Build(left + 1, mid, hi, level + 1, rightBox, token));
+        }
+        else
+        {
+            if (hi - lo > 50_000) token.ThrowIfCancellationRequested();
+            Build(left, lo, mid, level + 1, leftBox, token); Build(left + 1, mid, hi, level + 1, rightBox, token);
+        }
     }
 
     private void Select(int lo, int hi, int k, int axis)
@@ -131,7 +189,7 @@ public sealed class PointCloudIndex
     {
         if (Count == 0) return 0;
         var q = new Query { X = x, Y = y, Z = z, K = k, Ranks = ranks, D2 = squaredDistances, Worst = maxSquaredDistance };
-        Search(ref q, 0, 0, 0, 0, 0);
+        Search(ref q, 0);
         return q.Found;
     }
 
@@ -140,15 +198,17 @@ public sealed class PointCloudIndex
         public double X, Y, Z, Worst; public int K, Found; public int[] Ranks; public double[] D2;
     }
 
-    /// <summary>增量距离剪枝（Arya–Mount）：rd = 查询点到当前子树盒的距离平方下界，进入远侧时只替换该轴的分量。</summary>
-    private void Search(ref Query q, int node, double rd, double ox, double oy, double oz)
+    /// <summary>按查询点到子树紧包围盒的距离剪枝；近侧先查。</summary>
+    private void Search(ref Query q, int node)
     {
         while (true)
         {
+            double box = BoxDistance(node, q.X, q.Y, q.Z);
+            if (box > q.Worst || (q.Found == q.K && box >= q.D2[q.K - 1])) return;
             int axis = _axis[node];
             if (axis < 0)
             {
-                var p = _pts; var ids = _ids;
+                var p = _pts;
                 for (int t = _lo[node], e = _hi[node]; t < e; t++)
                 {
                     double dx = p[t * 3] - q.X, dy = p[t * 3 + 1] - q.Y, dz = p[t * 3 + 2] - q.Z, d2 = dx * dx + dy * dy + dz * dz;
@@ -164,12 +224,8 @@ public sealed class PointCloudIndex
             }
             double diff = (axis == 0 ? q.X : axis == 1 ? q.Y : q.Z) - _split[node];
             int near = node * 2 + 1 + (diff >= 0 ? 1 : 0), far = node * 2 + 2 - (diff >= 0 ? 1 : 0);
-            double old = axis == 0 ? ox : axis == 1 ? oy : oz;
-            Search(ref q, near, rd, ox, oy, oz);
-            double farRd = rd - old * old + diff * diff;
-            if (farRd > q.Worst || (q.Found == q.K && farRd >= q.D2[q.K - 1])) return;
-            if (axis == 0) ox = diff; else if (axis == 1) oy = diff; else oz = diff;
-            node = far; rd = farRd;
+            Search(ref q, near);
+            node = far;
         }
     }
 
@@ -196,6 +252,7 @@ public sealed class PointCloudIndex
         while (top > 0)
         {
             int node = stack[--top];
+            if (BoxDistance(node, x, y, z) > r2) continue;
             int axis = _axis[node];
             if (axis < 0)
             {

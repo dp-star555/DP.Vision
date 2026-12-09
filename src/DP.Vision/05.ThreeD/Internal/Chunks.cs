@@ -20,7 +20,7 @@ internal static class Chunks
     {
         int chunks = Count(n, size);
         if (chunks == 1) { body(0, 0, n); return; }
-        if (chunks > 1) Parallel.For(0, chunks, k => body(k, (long)k * size, Math.Min(n, (long)(k + 1) * size)));
+        if (chunks > 1) Parallel.For(0, chunks, VisionParallel.Options(), k => body(k, (long)k * size, Math.Min(n, (long)(k + 1) * size)));
     }
 
     /// <summary>

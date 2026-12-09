@@ -27,7 +27,7 @@ public sealed class NormalEstimator : INormalEstimator
     internal static float[] For(VisionPointCloud cloud, NormalEstimationOptions options, CancellationToken token, out int estimated, out double meanCurvature)
         => cloud.IsOrganized && options.UseImageNeighbors
             ? ComputeOrganized(cloud, options, token, out estimated, out meanCurvature)
-            : Compute(cloud, new PointCloudIndex(cloud), options, token, out estimated, out meanCurvature);
+            : Compute(cloud, new PointCloudIndex(cloud, token), options, token, out estimated, out meanCurvature);
 
     /// <summary>协方差 → 法向与曲率；邻域共线或退化返回 false。</summary>
     private static bool Normal(double xx, double xy, double xz, double yy, double yz, double zz, out double nx, out double ny, out double nz, out double curvature)
@@ -51,7 +51,7 @@ public sealed class NormalEstimator : INormalEstimator
         var vp = options.Viewpoint;
         int chunks = Math.Max(1, Math.Min(256, h));
         var counts = new int[chunks]; var curv = new double[chunks];
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             int count = 0; double sumCurv = 0;
             for (int r = (int)((long)h * chunk / chunks), end = (int)((long)h * (chunk + 1) / chunks); r < end; r++)
@@ -119,7 +119,7 @@ public sealed class NormalEstimator : INormalEstimator
         // 按索引内部顺序（空间相邻）分块查询，邻点坐标在索引里连续，缓存友好。
         int chunks = Math.Max(1, Math.Min(256, m / 4096));
         var counts = new int[chunks]; var curv = new double[chunks];
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             var ranks = new int[k]; var d2 = new double[k]; int count = 0; double sumCurv = 0;
             for (int t = (int)((long)m * chunk / chunks), end = (int)((long)m * (chunk + 1) / chunks); t < end; t++)

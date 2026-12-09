@@ -34,12 +34,13 @@ public sealed class HandEyeCalibrator : IHandEyeCalibrator
         // 1) 旋转：α_A = R_X·β_B。转角接近 180° 的组合转动向量方向有二义性，不用。
         const double MaxPairAngle = 170 * Math.PI / 180;
         var s = new double[9]; double mxx = 0, mxy = 0, mxz = 0, myy = 0, myz = 0, mzz = 0, maxAngle = 0;
-        var mismatch = new List<double>(n * (n - 1) / 2);
-        for (int i = 0; i < n; i++)
+        var pairs = Pairs(n);
+        var mismatch = new List<double>(pairs.Length);
+        for (int pk = 0; pk < pairs.Length; pk++)
         {
-            token.ThrowIfCancellationRequested();
-            for (int j = i + 1; j < n; j++)
+            if ((pk & 1023) == 0) token.ThrowIfCancellationRequested();
             {
+                int i = pairs[pk].I, j = pairs[pk].J;
                 var a = (pInv[j] * p[i]).ToRotationVector(); var b = (c[j] * cInv[i]).ToRotationVector();
                 double la = Math.Sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z), lb = Math.Sqrt(b.X * b.X + b.Y * b.Y + b.Z * b.Z);
                 mismatch.Add(Math.Abs(la - lb) * 180 / Math.PI);
@@ -59,11 +60,11 @@ public sealed class HandEyeCalibrator : IHandEyeCalibrator
 
         // 2) 平移：Σ (R_A − I)ᵀ(R_A − I)·t = Σ (R_A − I)ᵀ(R_X·t_B − t_A)。
         var m = new double[3, 4];
-        for (int i = 0; i < n; i++)
+        for (int pk = 0; pk < pairs.Length; pk++)
         {
-            token.ThrowIfCancellationRequested();
-            for (int j = i + 1; j < n; j++)
+            if ((pk & 1023) == 0) token.ThrowIfCancellationRequested();
             {
+                int i = pairs[pk].I, j = pairs[pk].J;
                 var a = pInv[j] * p[i]; var b = c[j] * cInv[i];
                 var ra = a.ToRotationMatrix(); ra[0] -= 1; ra[4] -= 1; ra[8] -= 1;
                 var rb = rx.Apply(b.X, b.Y, b.Z);
@@ -96,6 +97,26 @@ public sealed class HandEyeCalibrator : IHandEyeCalibrator
         }
         mismatch.Sort();
         return new HandEyeResult(options.Setup, x, z, residuals, mismatch.Count == 0 ? 0 : mismatch[mismatch.Count / 2]);
+    }
+
+    /// <summary>组合上限：全部两两组合超过它时，每组只和均匀分布的若干组配对（确定性），耗时与内存随组数线性增长。</summary>
+    internal const int MaxPairs = 20_000;
+
+    /// <summary>参与闭式解的组合：组数少时全部两两组合；多时每组 i 与 i + 1 + k·(n−1)/m（k = 0..m−1，取模）配对。</summary>
+    internal static (int I, int J)[] Pairs(int n)
+    {
+        long all = (long)n * (n - 1) / 2;
+        if (all <= MaxPairs)
+        {
+            var list = new (int, int)[all]; int at = 0;
+            for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) list[at++] = (i, j);
+            return list;
+        }
+        int m = Math.Max(1, MaxPairs / n);
+        var result = new (int, int)[(long)n * m];
+        for (int i = 0, at = 0; i < n; i++)
+            for (int k = 0; k < m; k++) result[at++] = (i, (int)((i + 1 + (long)k * (n - 1) / m) % n));
+        return result;
     }
 
     /// <summary>Zᵢ = Pᵢ·X·Cᵢ 的平均：四元数取 Σqqᵀ 最大特征向量，平移取均值。</summary>

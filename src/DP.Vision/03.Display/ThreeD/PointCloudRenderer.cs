@@ -88,7 +88,7 @@ public sealed class PointCloudRenderer
         int[] psx = _sx, psy = _sy!, pcol = _color!; float[] pdep = _depth!;
         // 第一步并行投影：屏幕位置、深度、颜色；不可见的点 sx 记 int.MinValue。
         const int Chunk = 1 << 15;
-        Parallel.For(0, (drawn + Chunk - 1) / Chunk, chunk =>
+        Parallel.For(0, (drawn + Chunk - 1) / Chunk, VisionParallel.Options(), chunk =>
         {
             for (int m = chunk * Chunk, end = Math.Min(drawn, m + Chunk); m < end; m++)
             {
@@ -120,7 +120,7 @@ public sealed class PointCloudRenderer
         });
         // 第二步按水平条带并行光栅化：每条带只写自己的行，点仍按原顺序处理，结果与串行逐点绘制完全相同。
         int bands = Math.Max(1, Math.Min(Environment.ProcessorCount, height / 16));
-        Parallel.For(0, bands, band =>
+        Parallel.For(0, bands, VisionParallel.Options(), band =>
         {
             int top = (int)((long)height * band / bands), bottom = (int)((long)height * (band + 1) / bands);
             for (int m = 0; m < drawn; m++)

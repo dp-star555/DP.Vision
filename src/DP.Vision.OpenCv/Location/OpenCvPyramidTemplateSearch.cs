@@ -299,7 +299,7 @@ internal abstract class OpenCvPyramidMatcherBase : IPreparedVisionTemplateMatche
         int peakRadius = Math.Max(2, (int)(.5 * Math.Min(Model.Width, Model.Height) / f * plan.MinimumScale));
         float threshold = Threshold(top);
         var found = new List<PyramidCandidate>[plan.TopPoses.Length];
-        var parallel = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount };
+        var parallel = VisionParallel.Options(token);
         int mapSize = plan.SearchWidth[top] * plan.SearchHeight[top];
         Parallel.For(0, plan.TopPoses.Length, parallel, () => new float[mapSize], (i, loop, map) =>
         {

@@ -27,7 +27,7 @@ public static class PointCloudFiltering
             IntPtr basePtr = data.Positions;
             // 两遍分块并行：先数每块保留几个点，再写入各块位置；保留顺序与串行相同。NaN 比较恒为假，自动排除。
             bool Inside(float* p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && p[2] >= z0 && p[2] <= z1;
-            Parallel.For(0, chunks, k =>
+            Parallel.For(0, chunks, VisionParallel.Options(), k =>
             {
                 float* p = (float*)basePtr + k * (long)Chunk * 3; int c = 0;
                 for (int i = k * Chunk, end = Math.Min(count, i + Chunk); i < end; i++, p += 3) if (Inside(p)) c++;
@@ -35,7 +35,7 @@ public static class PointCloudFiltering
             });
             for (int k = 0; k < chunks; k++) counts[k + 1] += counts[k];
             keep = new int[counts[chunks]];
-            Parallel.For(0, chunks, k =>
+            Parallel.For(0, chunks, VisionParallel.Options(), k =>
             {
                 float* p = (float*)basePtr + k * (long)Chunk * 3; int o = counts[k];
                 for (int i = k * Chunk, end = Math.Min(count, i + Chunk); i < end; i++, p += 3) if (Inside(p)) keep[o++] = i;
@@ -60,7 +60,7 @@ public static class PointCloudFiltering
         var gate = new object(); bool overflow = false;
         const int Chunk = 65536;
         int chunks = (count + Chunk - 1) / Chunk;
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             float* p = (float*)basePtr;
             long ax = long.MaxValue, ay = long.MaxValue, az = long.MaxValue, bx = long.MinValue, by = long.MinValue, bz = long.MinValue;
@@ -84,7 +84,7 @@ public static class PointCloudFiltering
         if (packed)
         {
             keys = new long[count];
-            Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+            Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
             {
                 float* p = (float*)basePtr;
                 for (int i = chunk * Chunk, end = Math.Min(count, i + Chunk); i < end; i++)
@@ -168,7 +168,7 @@ public static class PointCloudFiltering
         token.ThrowIfCancellationRequested();
         if (grid != null)
         {
-            Parallel.For(0, n, new ParallelOptions { CancellationToken = token }, () => new double[neighbors], (i, _, best) =>
+            Parallel.For(0, n, VisionParallel.Options(token), () => new double[neighbors], (i, _, best) =>
             {
                 mean[i] = grid.MeanNeighborDistance(i, best);
                 return best;
@@ -181,7 +181,7 @@ public static class PointCloudFiltering
             token.ThrowIfCancellationRequested();
             // 按树内顺序（空间相邻）分块并行查询；每点结果写回原索引，与分块方式无关。
             const int Chunk = 4096;
-            Parallel.For(0, (n + Chunk - 1) / Chunk, new ParallelOptions { CancellationToken = token }, () => (new double[neighbors], new int[tree.StackSize]), (chunk, _, buffers) =>
+            Parallel.For(0, (n + Chunk - 1) / Chunk, VisionParallel.Options(token), () => (new double[neighbors], new int[tree.StackSize]), (chunk, _, buffers) =>
             {
                 for (int r = chunk * Chunk, end = Math.Min(n, r + Chunk); r < end; r++) mean[tree.Original(r)] = tree.MeanNeighborDistance(r, buffers.Item1, buffers.Item2);
                 return buffers;
@@ -336,7 +336,8 @@ public static class PointCloudFiltering
             int axis = ex >= ey && ex >= ez ? 0 : ey >= ez ? 1 : 2;
             int mid = lo + (hi - lo) / 2;
             Select(lo, hi - 1, mid, axis);
-            if (hi - lo > 200_000) Parallel.Invoke(() => Build(left, lo, mid), () => Build(left + 1, mid, hi));
+            // 只在上面几层并行，总线程数不超过 VisionParallel 上限（嵌套 Invoke 各自的上限不累计）。
+            if (hi - lo > 200_000 && 2L * (node + 1) <= Math.Max(2, VisionParallel.MaxDegreeOfParallelism)) Parallel.Invoke(VisionParallel.Options(), () => Build(left, lo, mid), () => Build(left + 1, mid, hi));
             else { Build(left, lo, mid); Build(left + 1, mid, hi); }
         }
 

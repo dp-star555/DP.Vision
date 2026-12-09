@@ -36,7 +36,7 @@ public sealed class CoplanarityMeasurer : ICoplanarityMeasurer
         using var lease = map.AcquireHeights();
         IntPtr heightsPtr = lease.Heights;
         int w = map.Width, h = map.Height;
-        Parallel.For(0, n, new ParallelOptions { CancellationToken = token }, () => new List<float>(), (i, _, heights) =>
+        Parallel.For(0, n, VisionParallel.Options(token), () => new List<float>(), (i, _, heights) =>
         {
             heights.Clear(); double sc = 0, sr = 0; long total = 0;
             unsafe

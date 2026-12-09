@@ -181,7 +181,7 @@ public static class SubPixelContours
             }
         // 亚像素定位各点独立，按轮廓并行。
         var built = new ContourGeometry?[chains.Count];
-        System.Threading.Tasks.Parallel.For(0, chains.Count, new System.Threading.Tasks.ParallelOptions { CancellationToken = token }, c =>
+        System.Threading.Tasks.Parallel.For(0, chains.Count, VisionParallel.Options(token), c =>
         {
             var samples = new double[9];
             var points = new List<PointD>(chains[c].Pixels.Count);

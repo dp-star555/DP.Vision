@@ -32,6 +32,7 @@ public sealed class HeightMapFilter : IHeightMapFilter
         {
             current = FillHoles(src, w, h, options.MaxHoleSize, token);
             filled = CountGained(src, current, token);
+            src = null!; // 平滑只读补洞结果；尽早放掉原图，大图时峰值内存少一张。
         }
         float[] output = options.Smoothing switch
         {
@@ -49,7 +50,7 @@ public sealed class HeightMapFilter : IHeightMapFilter
     {
         int chunks = Math.Max(1, Math.Min(64, before.Length >> 16));
         var counts = new long[chunks];
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), k =>
         {
             int from = (int)((long)before.Length * k / chunks), to = (int)((long)before.Length * (k + 1) / chunks); long n = 0;
             for (int i = from; i < to; i++) if (!Valid(before[i]) && Valid(after[i])) n++;
@@ -58,27 +59,31 @@ public sealed class HeightMapFilter : IHeightMapFilter
         long total = 0; foreach (var n in counts) total += n; return total;
     }
 
+    /// <summary>
+    /// 行、列方向分别线性插值，两者都有时按跨度倒数加权（跨度短的更可信）。
+    /// 行插值直接写进输出（原本无效的位置），只另存行跨度（ushort，跨度 ≤ 4097），额外内存是高度图的一半；以前另存行值与行跨度两张 float 图。
+    /// </summary>
     internal static float[] FillHoles(float[] src, int w, int h, int maxHole, CancellationToken token)
     {
         var output = (float[])src.Clone();
-        var rowValue = new float[src.Length]; var rowSpan = new float[src.Length];
-        var options = new ParallelOptions { CancellationToken = token };
+        var rowSpan = new ushort[src.Length];
+        var options = VisionParallel.Options(token);
         int rowChunks = Math.Max(1, Math.Min(256, h));
         Parallel.For(0, rowChunks, options, k =>
         {
             for (int r = (int)((long)h * k / rowChunks), end = (int)((long)h * (k + 1) / rowChunks); r < end; r++)
             {
+                if ((r & 31) == 0) token.ThrowIfCancellationRequested();
                 int baseIndex = r * w, last = -1;
                 for (int c = 0; c < w; c++)
                 {
                     int i = baseIndex + c;
-                    rowValue[i] = float.NaN;
                     if (!Valid(src[i])) continue;
                     int gap = c - last - 1;
                     if (last >= 0 && gap > 0 && gap <= maxHole)
                     {
                         double z0 = src[baseIndex + last], z1 = src[i], span = gap + 1;
-                        for (int g = last + 1; g < c; g++) { rowValue[baseIndex + g] = (float)(z0 + (z1 - z0) * (g - last) / span); rowSpan[baseIndex + g] = (float)span; }
+                        for (int g = last + 1; g < c; g++) { output[baseIndex + g] = (float)(z0 + (z1 - z0) * (g - last) / span); rowSpan[baseIndex + g] = (ushort)span; }
                     }
                     last = c;
                 }
@@ -92,6 +97,7 @@ public sealed class HeightMapFilter : IHeightMapFilter
             for (int j = 0; j < last.Length; j++) last[j] = -1;
             for (int r = 0; r < h; r++)
             {
+                if ((r & 255) == 0) token.ThrowIfCancellationRequested();
                 int baseIndex = r * w;
                 for (int c = c0; c < c1; c++)
                 {
@@ -105,18 +111,13 @@ public sealed class HeightMapFilter : IHeightMapFilter
                         {
                             int k = g * w + c;
                             double v = z0 + (z1 - z0) * (g - l) / span;
-                            float rv = rowValue[k];
-                            output[k] = float.IsNaN(rv) ? (float)v : (float)((rv / rowSpan[k] + v / span) / (1 / rowSpan[k] + 1 / span));
+                            int rs = rowSpan[k];
+                            output[k] = rs == 0 ? (float)v : (float)((output[k] / (float)rs + v / span) / (1 / (float)rs + 1 / span));
                         }
                     }
                     last[c - c0] = r;
                 }
             }
-        });
-        Parallel.For(0, rowChunks, options, k =>
-        {
-            int from = (int)((long)h * k / rowChunks) * w, to = (int)((long)h * (k + 1) / rowChunks) * w;
-            for (int i = from; i < to; i++) if (!Valid(output[i]) && !float.IsNaN(rowValue[i])) output[i] = rowValue[i];
         });
         return output;
     }
@@ -134,11 +135,12 @@ public sealed class HeightMapFilter : IHeightMapFilter
     {
         var output = new float[src.Length];
         int radius = kernel.Length / 2, bands = (h + Band - 1) / Band;
-        Parallel.For(0, bands, new ParallelOptions { CancellationToken = token }, b =>
+        // 每个工作线程复用一份行缓冲（以前每带新分配，1 亿点的图累计分配 2 GB 以上）。
+        long bufferLength = (long)Math.Min(h, Band + 2 * radius) * w;
+        Parallel.For(0, bands, VisionParallel.Options(token), () => (Sum: new double[bufferLength], Weight: new double[bufferLength]), (b, _, buffers) =>
         {
             int r0 = b * Band, r1 = Math.Min(h, r0 + Band), s0 = Math.Max(0, r0 - radius), s1 = Math.Min(h, r1 + radius);
-            int rows = s1 - s0;
-            var sum = new double[rows * w]; var weight = new double[rows * w];
+            var sum = buffers.Sum; var weight = buffers.Weight;
             for (int r = s0; r < s1; r++)
             {
                 int line = r * w, local = (r - s0) * w;
@@ -166,7 +168,8 @@ public sealed class HeightMapFilter : IHeightMapFilter
                     output[line + c] = (float)(s / ws);
                 }
             }
-        });
+            return buffers;
+        }, _ => { });
         return output;
     }
 
@@ -175,7 +178,7 @@ public sealed class HeightMapFilter : IHeightMapFilter
         var output = new float[src.Length];
         int chunks = Math.Max(1, Math.Min(256, h)), side = 2 * radius + 1, lanes = Vector<float>.Count;
         var network = Vector.IsHardwareAccelerated ? MedianNetwork.For(side * side) : null;
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), k =>
         {
             var window = new float[side * side];
             var wires = network == null ? null : new Vector<float>[network.Wires];

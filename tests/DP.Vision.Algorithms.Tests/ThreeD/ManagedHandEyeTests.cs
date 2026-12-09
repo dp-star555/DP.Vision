@@ -124,6 +124,22 @@ public sealed class ManagedHandEyeTests
         Console.WriteLine($"200 组 {sw.ElapsedMilliseconds} ms：{result.Summary}");
     }
 
+    /// <summary>极限：5000 组时组合数封顶（每组与均匀分布的若干组配对），耗时随组数线性增长；以前两两组合 1 万组要 25 秒、分配 34 GB。</summary>
+    [TestMethod]
+    public void HandEye_HugeSampleCount_PairsCapped()
+    {
+        Assert.AreEqual(200 * 199 / 2, HandEyeCalibrator.Pairs(200).Length);
+        var pairs = HandEyeCalibrator.Pairs(5000);
+        Assert.IsTrue(pairs.Length <= HandEyeCalibrator.MaxPairs && pairs.All(p => p.I != p.J && p.J >= 0 && p.J < 5000), pairs.Length.ToString());
+        var x = Pose3D.FromEuler(30, -15, 120, 2, -3, 91); var z = Pose3D.FromEuler(520, 20, -150, 0, 1, 15);
+        var samples = Samples(EHandEyeSetup.EyeInHand, x, z, 5000, new Random(9), .05, .02);
+        var sw = Stopwatch.StartNew();
+        var result = new HandEyeCalibrator().Calibrate(samples, new HandEyeOptions());
+        sw.Stop();
+        Assert.IsTrue(result.CameraPose.DistanceTo(x).Translation < .05 && result.CameraPose.DistanceTo(x).RotationDegrees < .02, result.Summary);
+        Assert.IsTrue(sw.ElapsedMilliseconds < 5000, $"{sw.ElapsedMilliseconds} ms");
+    }
+
     /// <summary>点对刚体变换：大坐标偏移下精确恢复，可选缩放，残差指出错点；共线、重合、点数不符明确报错。</summary>
     [TestMethod]
     public void RigidTransform_FitsPointPairs()

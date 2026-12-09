@@ -56,7 +56,7 @@ public sealed class PlaneFitter : IPlaneFitter
             // 追加批次先在十分之一的打分点上预筛：估计内点数明显不如已有最好候选（不到 70%）的直接淘汰，省去大部分整轮打分。
             // 预筛门槛只用上一批结束时的最好分数，批内并行顺序不影响结果。
             int screen = bestScore > 0 ? bestScore * 7 / 10 : -1;
-            Parallel.For(0, candidates.Count, new ParallelOptions { CancellationToken = token }, k =>
+            Parallel.For(0, candidates.Count, VisionParallel.Options(token), k =>
             {
                 float* p = (float*)basePtr;
                 var plane = candidates[k];
@@ -133,7 +133,7 @@ public sealed class PlaneFitter : IPlaneFitter
         int chunks = (n + Chunk - 1) / Chunk;
         var parts = new InlierStats[chunks];
         double px = plane.NormalX, py = plane.NormalY, pz = plane.NormalZ, pd = plane.Distance;
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), k =>
         {
             float* p = (float*)basePtr;
             var s = InlierStats.Empty;
