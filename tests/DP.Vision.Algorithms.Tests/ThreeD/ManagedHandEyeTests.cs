@@ -60,6 +60,12 @@ public sealed class ManagedHandEyeTests
             Assert.IsTrue(cal.ToBase(s0.ObjectInCamera, s0.RobotPose).DistanceTo(expected).Translation < 1e-6);
             Assert.IsTrue(cal.ToBase(s0.ObjectInCamera.Translation, s0.RobotPose).DistanceTo(expected.Translation) < 1e-6);
             if (setup == EHandEyeSetup.EyeInHand) Assert.ThrowsExactly<ArgumentNullException>(() => cal.ToBase(s0.ObjectInCamera));
+            // 文本往返：位姿逐位相同。
+            var text = HandEyeCalibrationText.Format(setup, cal.CameraPose);
+            var (parsedSetup, parsedPose) = HandEyeCalibrationText.Parse(text);
+            Assert.AreEqual(setup, parsedSetup); Assert.IsTrue(parsedPose.DistanceTo(cal.CameraPose).Translation < 1e-12 && parsedPose.DistanceTo(cal.CameraPose).RotationDegrees < 1e-9, text);
+            Assert.ThrowsExactly<FormatException>(() => HandEyeCalibrationText.Parse("Sideways " + string.Join(" ", Enumerable.Repeat("0", 12))));
+            Assert.ThrowsExactly<FormatException>(() => HandEyeCalibrationText.Parse("EyeInHand 1 2 3"));
         }
     }
 

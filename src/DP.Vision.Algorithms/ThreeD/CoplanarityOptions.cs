@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 
 namespace DP.Vision.Algorithms;
 
@@ -6,35 +7,35 @@ namespace DP.Vision.Algorithms;
 public enum EFeatureHeight
 {
     /// <summary>最高点。</summary>
-    Max,
+    [Description("最高")] Max,
     /// <summary>均值。</summary>
-    Mean,
+    [Description("均值")] Mean,
     /// <summary>中值。</summary>
-    Median,
+    [Description("中位数")] Median,
     /// <summary>百分位（见 <see cref="CoplanarityOptions.Percentile"/>），比最高点抗噪。</summary>
-    Percentile,
+    [Description("百分位")] Percentile,
     /// <summary>最低点。</summary>
-    Min
+    [Description("最低")] Min
 }
 
 /// <summary>共面度基准面。</summary>
 public enum ECoplanarityReference
 {
     /// <summary>各特征代表点的最小二乘面。</summary>
-    LeastSquares,
+    [Description("最小二乘面")] LeastSquares,
     /// <summary>贴合面：零件放在平面上时的接触面（三点支撑，重心落在三角形内）。</summary>
-    Seating,
+    [Description("贴合面")] Seating,
     /// <summary>给定平面（<see cref="CoplanarityOptions.Plane"/>）。</summary>
-    Given
+    [Description("给定平面")] Given
 }
 
 /// <summary>贴合面在特征的哪一侧。</summary>
 public enum ESeatingSide
 {
     /// <summary>特征朝 +Z（朝传感器）伸出，平面从上方压在最高的特征上。</summary>
-    Top,
+    [Description("朝上(压在顶点上)")] Top,
     /// <summary>特征朝 −Z 伸出，平面从下方托住最低的特征。</summary>
-    Bottom
+    [Description("朝下(托在底点上)")] Bottom
 }
 
 /// <summary>共面度参数。</summary>

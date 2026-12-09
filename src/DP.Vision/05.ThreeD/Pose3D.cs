@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -8,11 +9,11 @@ namespace DP.Vision;
 public enum EEulerOrder
 {
     /// <summary>R = Rz(c)·Ry(b)·Rx(a)：先绕固定 X 转 a、再绕固定 Y 转 b、再绕固定 Z 转 c（Fanuc W/P/R、Yaskawa Rx/Ry/Rz；KUKA A/B/C 对应 c/b/a）。</summary>
-    FixedXYZ,
+    [Description("固定轴 XYZ (Rz·Ry·Rx)")] FixedXYZ,
     /// <summary>R = Rx(a)·Ry(b)·Rz(c)：绕自身 X、新 Y、新 Z 依次转（Stäubli、部分 HALCON 位姿类型）。</summary>
-    MovingXYZ,
+    [Description("动轴 XYZ (Rx·Ry·Rz)")] MovingXYZ,
     /// <summary>R = Rz(a)·Ry(b)·Rz(c)：ZYZ 欧拉角。</summary>
-    MovingZYZ
+    [Description("动轴 ZYZ")] MovingZYZ
 }
 
 /// <summary>

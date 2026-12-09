@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Threading;
 
 namespace DP.Vision.Algorithms;
@@ -7,9 +8,9 @@ namespace DP.Vision.Algorithms;
 public enum ERegistrationMetric
 {
     /// <summary>点到面（需要目标法向，没有时实现自行估计），收敛快，平面多的工件首选。</summary>
-    PointToPlane,
+    [Description("点到面")] PointToPlane,
     /// <summary>点到点。</summary>
-    PointToPoint
+    [Description("点到点")] PointToPoint
 }
 
 /// <summary>

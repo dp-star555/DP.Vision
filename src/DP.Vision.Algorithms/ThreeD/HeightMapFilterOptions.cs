@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 
 namespace DP.Vision.Algorithms;
 
@@ -6,13 +7,13 @@ namespace DP.Vision.Algorithms;
 public enum EHeightSmoothing
 {
     /// <summary>不平滑。</summary>
-    None,
+    [Description("不平滑")] None,
     /// <summary>窗口内有效点均值。</summary>
-    Mean,
+    [Description("均值")] Mean,
     /// <summary>窗口内有效点高斯加权平均（σ 由窗口大小决定）。</summary>
-    Gaussian,
+    [Description("高斯")] Gaussian,
     /// <summary>窗口内有效点中值，去尖峰噪声并保留台阶边缘。</summary>
-    Median
+    [Description("中值")] Median
 }
 
 /// <summary>高度图滤波参数。</summary>

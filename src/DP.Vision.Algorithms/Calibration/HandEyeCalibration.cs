@@ -152,3 +152,30 @@ public interface IHandEyeCalibrator
     /// <param name="samples">至少 3 组。</param><param name="options">参数。</param><param name="token">取消。</param>
     HandEyeResult Calibrate(IReadOnlyList<HandEyeSample> samples, HandEyeOptions options, CancellationToken token = default);
 }
+
+/// <summary>
+/// 手眼标定结果的文本存取（产线配置保存）：安装方式 + 相机位姿 3×4 矩阵 12 个数（行优先，R 与 t 交错：r00 r01 r02 tx r10 … tz），空格分隔，不变区域格式。
+/// 只保存使用时需要的相机位姿；标定物位姿只在标定时有用。
+/// </summary>
+public static class HandEyeCalibrationText
+{
+    /// <summary>格式化。</summary>
+    public static string Format(EHandEyeSetup setup, Pose3D cameraPose)
+    {
+        if (cameraPose == null) throw new ArgumentNullException(nameof(cameraPose));
+        if (!Enum.IsDefined(typeof(EHandEyeSetup), setup)) throw new ArgumentOutOfRangeException(nameof(setup));
+        return setup + " " + string.Join(" ", cameraPose.ToMatrix().Select(v => v.ToString("R", CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>解析。</summary>
+    public static (EHandEyeSetup Setup, Pose3D CameraPose) Parse(string text)
+    {
+        if (text == null) throw new ArgumentNullException(nameof(text));
+        var parts = text.Split(new[] { ' ', '\t', ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 13) throw new FormatException("手眼标定需要安装方式 + 12 个数（3×4 位姿矩阵）。");
+        if (!Enum.TryParse(parts[0], ignoreCase: true, out EHandEyeSetup setup) || !Enum.IsDefined(typeof(EHandEyeSetup), setup))
+            throw new FormatException($"未知的安装方式：{parts[0]}（EyeInHand 或 EyeToHand）。");
+        var values = parts.Skip(1).Select(p => double.Parse(p, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+        return (setup, Pose3D.FromMatrix(values, orthonormalize: true));
+    }
+}

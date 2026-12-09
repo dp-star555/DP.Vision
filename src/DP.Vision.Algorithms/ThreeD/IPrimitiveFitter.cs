@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Threading;
 
@@ -8,11 +9,11 @@ namespace DP.Vision.Algorithms;
 public enum EPrimitiveKind
 {
     /// <summary>球。</summary>
-    Sphere,
+    [Description("球")] Sphere,
     /// <summary>圆柱（无限长，结果给出内点沿轴的范围）。</summary>
-    Cylinder,
+    [Description("圆柱")] Cylinder,
     /// <summary>空间直线。</summary>
-    Line
+    [Description("直线")] Line
 }
 
 /// <summary>
