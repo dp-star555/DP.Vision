@@ -10,6 +10,7 @@
 | `VisionHeightMap` | 行优先 float 高度，NaN 为无效。第 c 列第 r 行的世界坐标是 `(OffsetX + c×ScaleX, OffsetY + r×ScaleY, z)`。与二维图像共用行列，二维 ROI（`RegionGeometry`）直接可用。 |
 | `VisionPlane` | `n·p = d`，单位法向，约定 `NormalZ ≥ 0`，所以有向距离为正表示高于平面。所有引擎的平面结果都按此规范化。 |
 | `Point3D`、`Box3D` | 三维点、轴对齐包围盒。 |
+| `Pose3D` | 刚体位姿 p' = R·p + t，`a * b` = 先 b 后 a。欧拉角（度）三种顺序：`FixedXYZ`（R = Rz·Ry·Rx，Fanuc W/P/R；KUKA A/B/C 对应 c/b/a）、`MovingXYZ`（R = Rx·Ry·Rz）、`MovingZYZ`；四元数 (w, x, y, z)、旋转向量、轴角互转；`ToMatrix()` 直接给 `VisionPointCloud.Transform`。 |
 
 互转：`VisionHeightMap.ToPointCloud()`（有序，保留空洞）、`VisionHeightMap.FromPointCloud(cloud, scale)`（重采样，同格取最高点）、`VisionHeightMap.FromImage(gray16, zScale, zOffset, invalid)`（相机 16 位深度图换算）、`RelativeTo(plane)`（去倾斜）。
 
@@ -36,6 +37,11 @@
 | `3d.heightmap-filter` 高度图滤波 | `managed.3d-heightmap-filter` | 无 | 先补洞（行、列方向在两侧有效点间线性插值，孔长 ≤ 上限才补，两方向都能补时按孔长倒数加权；贴边缺口不补），再平滑（均值/高斯/中值，只用有效点，原本无效的点保持无效）。中值用向量化比较网络，无效点按奇偶替换为 ±∞，结果与逐点算法相同 |
 | `3d.coplanarity` 共面度 | `managed.3d-coplanarity` | 无 | 多个特征区域各取代表高度（最高/最低/均值/中值/百分位），与最小二乘面、贴合面或给定平面比较；偏差 = 有向垂直距离，共面度 = 最大 − 最小。贴合面 = 特征中心重心正上方的上凸包面（JEDEC seating plane），用 3 行单纯形精确求解，退化（重心在边上、全部共面）也给出合法支撑面 |
 | `3d.gap-flush` 间隙面差 | `managed.3d-gap-flush` | 无 | 输入截面轮廓。两端表面段拟合直线（2.5 倍均方根外的点剔除后重拟合），向中间找第一个缺数据或低于“直线 − 深度阈值”的采样，边缘在阈值线交点插值；间隙 = 两边缘沿截面距离，面差 = 间隙中点处右表面 − 左表面 |
+| `3d.normals` 法向估计 | `managed.3d-normals` | 无 | 有序点云默认用图像窗口邻域（k=12 为 5×5，自动排除深度跳变），否则 k-d 树 k 近邻；协方差解析特征分解；法向朝视点（默认 +Z）；共线/孤立点为 NaN |
+| `3d.cluster` 聚类分割 | `managed.3d-cluster` | 无 | 欧氏连通（距离 ≤ 容差的传递闭包），与暴力结果一致。格边长 = 容差/√3（同格必连通），只在格间做无锁并查集；输出按点数降序，带质心、包围盒、主成分有向包围盒 |
+| `3d.primitive-fit` 形状拟合 | `managed.3d-primitive-fit` | 无 | 球（4 点）、圆柱（2 点 + 法向，没有法向时自行估计）、直线（2 点）RANSAC，2 万点抽样计分 + 99% 置信度提前结束，几何距离 LM 精修；结果含 `Pose`（Z 沿轴） |
+
+近邻索引 `PointCloudIndex`（k-d 树，精确 k 近邻/半径查询，建好后可多线程查询）是公共工具，法向、配准、匹配共用。
 
 段差 = 两个区域的中位数（或均值）之差；用高度图的局部区域拟合基准面时用 `HeightMapRegion.FitPlane(fitter, map, region, options)`：按高度图原点取局部坐标拟合再平移回世界坐标（点云是单精度，偏移上千毫米、间距微米级时世界坐标会丢位）。
 
@@ -77,6 +83,10 @@
 | 均值 5×5 / 15×15，高斯 7×7 / 31×31 | ~55 / ~100 / ~50 / ~230 ms |
 | 中值 3×3 / 5×5 / 11×11（含 5% 无效点） | ~45 / ~100 / ~440 ms |
 | 共面度 2000 个特征（贴合面 / 最小二乘） | ~22 / ~8 ms |
+| 近邻索引建立（520 万 / 150 万点） | ~620 / ~130 ms |
+| 法向 k=12：有序 520 万点 / k-d 树 520 万点 / 无序 150 万点 | ~380 ms / ~3 s / ~0.8 s |
+| 聚类 520 万点（容差 0.05 / 0.5） | ~0.7 / ~1.1 s |
+| 球 150 万点（三分之一离群）/ 圆柱 100 万点（有法向 / 需估计法向） | ~0.1 s / ~0.2 / ~0.7 s |
 | PLY/PCD 二进制写 / 读 | ~100 ms / ~95 ms |
 | TIFF 深度图写 / 读 | ~20 ms / ~50–80 ms |
 | XYZ / PLY 文本（67 万点）写 / 读 | ~300–400 ms（文本格式本身慢约 10 倍，大点云请用二进制） |
