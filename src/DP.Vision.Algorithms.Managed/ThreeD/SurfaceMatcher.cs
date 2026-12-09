@@ -161,10 +161,21 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
             var (fp, fn) = Sample(scenePositions, sceneNormals, step / 3);
             fineIndex = new PointCloudIndex(fp); fineNormals = fn;
         }
-        int tryCount = Math.Min(clusters.Count, Math.Max(10, options.MaxMatches * 5));
+        // 点到面两轮只用法向相符的对应：模型背面、被遮挡的侧面在单视角场景里没有真实对应。
+        // 最后的点到点不检查法向：场景边缘处估出的法向不可靠，而平面内的转角恰恰靠边缘点约束。
+        double refineCos = Math.Cos(Math.Max(options.ScoreNormalAngle, 45) * Math.PI / 180);
+        // 预评分：票数多的聚类常集中在大平面上（对称、易混），先按未精修得分挑出最像的，再精修。
+        int preCount = Math.Min(clusters.Count, Math.Max(200, options.MaxMatches * 40));
+        var pre = new double[preCount];
+        double preDistance = Math.Max(scoreDistance, step * 1.5);
+        Parallel.For(0, preCount, new ParallelOptions { CancellationToken = token }, c => pre[c] = Score(clusters[c].Pose, modelPts, modelNormals, sceneIndex, sn, preDistance, cosLimit));
+        var order = new int[preCount]; for (int i = 0; i < preCount; i++) order[i] = i;
+        Array.Sort(order, (a, b) => pre[a] != pre[b] ? pre[b].CompareTo(pre[a]) : a.CompareTo(b));
+        int tryCount = Math.Min(preCount, Math.Max(10, options.MaxMatches * 5));
         var scored = new SurfaceMatch[tryCount];
-        Parallel.For(0, tryCount, new ParallelOptions { CancellationToken = token }, c =>
+        Parallel.For(0, tryCount, new ParallelOptions { CancellationToken = token }, k =>
         {
+            int c = order[k];
             var pose = clusters[c].Pose; double rms = double.NaN;
             if (options.Refine)
             {
@@ -172,15 +183,15 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
                 {
                     foreach (double factor in new[] { 3.0, 1.5 })
                     {
-                        var reg = PointCloudRegistrar.Run(modelSrc, fineIndex!, fineNormals, new RegistrationOptions { InitialPose = pose, MaxCorrespondenceDistance = step * factor, MaxIterations = 30 }, token);
+                        var reg = PointCloudRegistrar.Run(modelSrc, fineIndex!, fineNormals, new RegistrationOptions { InitialPose = pose, MaxCorrespondenceDistance = step * factor, MaxIterations = 30 }, token, modelNormals, refineCos);
                         pose = reg.Pose; rms = reg.Rms;
                     }
-                    var fine = PointCloudRegistrar.Run(modelSrc, fineIndex!, null, new RegistrationOptions { InitialPose = pose, MaxCorrespondenceDistance = step, MaxIterations = 30, Metric = ERegistrationMetric.PointToPoint }, token);
+                    var fine = PointCloudRegistrar.Run(modelSrc, fineIndex!, fineNormals, new RegistrationOptions { InitialPose = pose, MaxCorrespondenceDistance = step, MaxIterations = 200, Metric = ERegistrationMetric.PointToPoint }, token);
                     pose = fine.Pose; rms = fine.Rms;
                 }
                 catch (AlgorithmStatusException) { }
             }
-            scored[c] = new SurfaceMatch(pose, Score(pose, modelPts, modelNormals, sceneIndex, sn, scoreDistance, cosLimit), clusters[c].Votes, rms);
+            scored[k] = new SurfaceMatch(pose, Score(pose, modelPts, modelNormals, sceneIndex, sn, scoreDistance, cosLimit), clusters[c].Votes, rms);
         });
         Array.Sort(scored, (a, b) => b.Score != a.Score ? b.Score.CompareTo(a.Score) : b.Votes.CompareTo(a.Votes));
         // 去重：按得分依次接受，已接受实例覆盖的场景点不再给后面的候选计分（共用表面的“影子”匹配得分随之下降）。

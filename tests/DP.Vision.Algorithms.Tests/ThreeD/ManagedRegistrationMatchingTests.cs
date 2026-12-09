@@ -127,14 +127,10 @@ public sealed class ManagedRegistrationMatchingTests
         Assert.IsTrue(result.Matches.All(m => m.Score > .6));
     }
 
-    /// <summary>
-    /// 单视角扫描（俯视高度图，只看得到朝上的面，法向由场景自行估计）：两个零件都找到，误差 &lt; 1 mm / 2°。
-    /// 这个零件朝上的面只占全部表面约四分之一，满分就在 0.25 左右，最低得分要按可见比例设。
-    /// </summary>
-    [TestMethod]
-    public void SurfaceMatch_SingleViewHeightMap()
+    /// <summary>俯视高度图场景：两个零件（只看得到朝上的面），地面已去掉，加 ±0.025 噪声。</summary>
+    internal static (SurfaceModel Model, VisionPointCloud Scene, Pose3D[] Truths, List<Point3D> ModelPoints, List<Point3D> ModelNormals) SingleView(int seed)
     {
-        var random = new Random(13);
+        var random = new Random(seed);
         var (mp, mn) = Part(random, 20000);
         var model = new SurfaceMatcher().CreateModel(Cloud(mp, mn));
         var truths = new[] { Pose3D.FromEuler(-35, 0, 0, 0, 0, 25), Pose3D.FromEuler(35, 5, 0, 0, 0, -70) };
@@ -152,14 +148,48 @@ public sealed class ManagedRegistrationMatchingTests
         }
         // 按常规流程先去掉支撑平面（这里地面高度为 0，直接按高度去掉）。
         for (int i = 0; i < z.Length; i++) z[i] = z[i] < .5f ? float.NaN : z[i] + (float)((random.NextDouble() - .5) * .05);
-        var scene = VisionHeightMap.FromHeights(w, h, z, cell, cell, -80, -40).ToPointCloud();
-        var result = new SurfaceMatcher().Find(model, scene, new SurfaceMatchOptions { MaxMatches = 4, MinScore = .15 });
-        Assert.AreEqual(2, result.Matches.Count, result.Summary);
-        foreach (var t in truths)
+        return (model, VisionHeightMap.FromHeights(w, h, z, cell, cell, -80, -40).ToPointCloud(), truths, mp, mn);
+    }
+
+    /// <summary>
+    /// 单视角扫描（俯视高度图，只看得到朝上的面，法向由场景自行估计）：多组随机场景下两个零件都找到，误差 &lt; 1 mm / 2°。
+    /// 这个零件朝上的面只占全部表面约四分之一，满分就在 0.25 左右，最低得分要按可见比例设。
+    /// 以前只有一组种子能过（换平台浮点末位就失败）：点到面在大平面上沿面漂移、模型背面拉偏、高票候选集中在对称的大平面上。
+    /// </summary>
+    [TestMethod]
+    public void SurfaceMatch_SingleViewHeightMap()
+    {
+        foreach (int seed in new[] { 13, 1, 2, 3, 14, 15 })
         {
-            var best = result.Matches.Select(m => m.Pose.DistanceTo(t)).OrderBy(d => d.Translation).First();
-            Assert.IsTrue(best.Translation < 1 && best.RotationDegrees < 2, $"{t}: Δt={best.Translation} Δr={best.RotationDegrees}");
+            var (model, scene, truths, _, _) = SingleView(seed);
+            var result = new SurfaceMatcher().Find(model, scene, new SurfaceMatchOptions { MaxMatches = 4, MinScore = .15 });
+            Assert.AreEqual(2, result.Matches.Count, $"seed {seed}: {result.Summary}");
+            foreach (var t in truths)
+            {
+                var best = result.Matches.Select(m => m.Pose.DistanceTo(t)).OrderBy(d => d.Translation).First();
+                Assert.IsTrue(best.Translation < 1 && best.RotationDegrees < 2, $"seed {seed} {t}: Δt={best.Translation} Δr={best.RotationDegrees}");
+            }
         }
+    }
+
+    /// <summary>
+    /// 完整模型对单视角场景做 ICP（从真值出发）：模型带法向时剔除法向不符的对应（背面、遮挡面），位姿不再被拉偏；
+    /// 点到面带弱点到点项，平面方向不再漂移。关掉法向检查时点到面会被拉偏好几度（旧行为，作对照）。
+    /// </summary>
+    [TestMethod]
+    public void Icp_CompleteModelOnSingleView()
+    {
+        var (_, scene, truths, mp, mn) = SingleView(1);
+        var source = Cloud(mp, mn);
+        foreach (var metric in new[] { ERegistrationMetric.PointToPlane, ERegistrationMetric.PointToPoint })
+        {
+            var r = new PointCloudRegistrar().Register(source, scene, new RegistrationOptions { InitialPose = truths[0], MaxCorrespondenceDistance = 1, MaxIterations = 200, Metric = metric });
+            var d = r.Pose.DistanceTo(truths[0]);
+            Assert.IsTrue(d.Translation < .5 && d.RotationDegrees < (metric == ERegistrationMetric.PointToPlane ? 1.5 : .3), $"{metric}: {d} {r.Summary}");
+        }
+        var ungated = new PointCloudRegistrar().Register(source, scene, new RegistrationOptions { InitialPose = truths[0], MaxCorrespondenceDistance = 1, MaxIterations = 200, MaxNormalAngle = 0 });
+        Assert.IsTrue(ungated.Pose.DistanceTo(truths[0]).RotationDegrees > 2, ungated.Summary);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new RegistrationOptions { MaxNormalAngle = 181 }.Validate());
     }
 
     /// <summary>场景里没有零件：不报假匹配；模型法向缺失时自动估计并朝外。</summary>

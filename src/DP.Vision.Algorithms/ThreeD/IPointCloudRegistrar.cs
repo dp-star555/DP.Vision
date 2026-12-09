@@ -42,6 +42,11 @@ public sealed class RegistrationOptions
     public double RotationTolerance { get; set; } = 1e-5;
     /// <summary>源点云最多参与的点数（等距抽取），默认 20000。</summary>
     public int MaxSourcePoints { get; set; } = 20_000;
+    /// <summary>
+    /// 对应点法向夹角上限（度），默认 60；0 为不检查。源点云带法向时才生效（目标没有法向时自行估计）：
+    /// 完整模型对单视角扫描时，模型背面、被遮挡的侧面没有真实对应，不剔除会把位姿拉偏。模型法向朝外、场景法向朝传感器。
+    /// </summary>
+    public double MaxNormalAngle { get; set; } = 60;
 
     /// <summary>检查参数。</summary>
     public void Validate()
@@ -52,6 +57,7 @@ public sealed class RegistrationOptions
         if (MaxIterations < 1 || MaxIterations > 10_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations));
         if (!(TranslationTolerance >= 0) || !(RotationTolerance >= 0)) throw new ArgumentOutOfRangeException(nameof(TranslationTolerance));
         if (MaxSourcePoints < 3) throw new ArgumentOutOfRangeException(nameof(MaxSourcePoints));
+        if (!(MaxNormalAngle >= 0) || MaxNormalAngle > 180) throw new ArgumentOutOfRangeException(nameof(MaxNormalAngle), "法向夹角上限必须在 0..180 度。");
     }
 }
 

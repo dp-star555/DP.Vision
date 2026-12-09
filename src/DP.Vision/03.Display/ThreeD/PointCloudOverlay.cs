@@ -84,6 +84,72 @@ public sealed class PointCloudOverlay
     public static PointCloudOverlay Polyline(IEnumerable<Point3D> points, int color, string name = "") =>
         new PointCloudOverlay(name, color, new[] { points ?? throw new ArgumentNullException(nameof(points)) });
 
+    /// <summary>位姿坐标轴：X 红、Y 绿、Z 蓝三个叠加（便于图例区分）。</summary>
+    /// <param name="pose">位姿（轴的原点与方向）。</param><param name="length">轴长（世界单位，&gt; 0）。</param><param name="name">名称前缀。</param>
+    public static IReadOnlyList<PointCloudOverlay> PoseAxes(Pose3D pose, double length, string name = "")
+    {
+        if (pose == null) throw new ArgumentNullException(nameof(pose));
+        if (!(length > 0) || !IsFinite(length)) throw new ArgumentOutOfRangeException(nameof(length));
+        var o = pose.Translation;
+        PointCloudOverlay Axis(double x, double y, double z, int color, string axis) =>
+            new PointCloudOverlay(name + axis, color, new[] { new[] { o, pose.Apply(x * length, y * length, z * length) } });
+        return new[] { Axis(1, 0, 0, 0xFF3030, "X"), Axis(0, 1, 0, 0x30E030, "Y"), Axis(0, 0, 1, 0x3080FF, "Z") };
+    }
+
+    /// <summary>有向长方体：以位姿原点为中心、沿位姿三轴的尺寸。</summary>
+    /// <param name="pose">中心与方向。</param><param name="sizeX">位姿 X 轴方向尺寸。</param><param name="sizeY">Y 方向尺寸。</param><param name="sizeZ">Z 方向尺寸。</param>
+    /// <param name="color">颜色。</param><param name="name">名称。</param>
+    public static PointCloudOverlay OrientedBox(Pose3D pose, double sizeX, double sizeY, double sizeZ, int color, string name = "")
+    {
+        if (pose == null) throw new ArgumentNullException(nameof(pose));
+        double hx = sizeX / 2, hy = sizeY / 2, hz = sizeZ / 2;
+        Point3D P(int sx, int sy, int sz) => pose.Apply(sx * hx, sy * hy, sz * hz);
+        return new PointCloudOverlay(name, color, new[]
+        {
+            new[] { P(-1, -1, -1), P(1, -1, -1), P(1, 1, -1), P(-1, 1, -1), P(-1, -1, -1) },
+            new[] { P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), P(-1, -1, 1) },
+            new[] { P(-1, -1, -1), P(-1, -1, 1) }, new[] { P(1, -1, -1), P(1, -1, 1) },
+            new[] { P(1, 1, -1), P(1, 1, 1) }, new[] { P(-1, 1, -1), P(-1, 1, 1) },
+        });
+    }
+
+    /// <summary>球：三个互相垂直的大圆。</summary>
+    /// <param name="center">球心。</param><param name="radius">半径。</param><param name="color">颜色。</param><param name="name">名称。</param>
+    public static PointCloudOverlay Sphere(Point3D center, double radius, int color, string name = "")
+    {
+        var pose = Pose3D.FromTranslation(center.X, center.Y, center.Z);
+        return new PointCloudOverlay(name, color, new[] { Circle(pose, radius, 0, 1, 2, 0), Circle(pose, radius, 0, 2, 1, 0), Circle(pose, radius, 1, 2, 0, 0) });
+    }
+
+    /// <summary>圆柱：位姿 Z 为轴、原点为中心，两端圆 + 四条母线。</summary>
+    /// <param name="pose">中心与轴向。</param><param name="radius">半径。</param><param name="length">长度。</param><param name="color">颜色。</param><param name="name">名称。</param>
+    public static PointCloudOverlay Cylinder(Pose3D pose, double radius, double length, int color, string name = "")
+    {
+        if (pose == null) throw new ArgumentNullException(nameof(pose));
+        double h = IsFinite(length) ? length / 2 : 0;
+        var lines = new List<Point3D[]> { Circle(pose, radius, 0, 1, 2, -h), Circle(pose, radius, 0, 1, 2, h) };
+        for (int k = 0; k < 4; k++)
+        {
+            double a = k * Math.PI / 2, x = radius * Math.Cos(a), y = radius * Math.Sin(a);
+            lines.Add(new[] { pose.Apply(x, y, -h), pose.Apply(x, y, h) });
+        }
+        return new PointCloudOverlay(name, color, lines);
+    }
+
+    /// <summary>位姿局部坐标轴 u、v 张成的平面上、沿 w 轴偏移 offset 的圆（48 段）。</summary>
+    private static Point3D[] Circle(Pose3D pose, double radius, int u, int v, int w, double offset)
+    {
+        var points = new Point3D[49];
+        var local = new double[3];
+        for (int i = 0; i <= 48; i++)
+        {
+            double a = i * 2 * Math.PI / 48;
+            local[u] = radius * Math.Cos(a); local[v] = radius * Math.Sin(a); local[w] = offset;
+            points[i] = pose.Apply(local[0], local[1], local[2]);
+        }
+        return points;
+    }
+
     private static bool IsFinite(Point3D p) => IsFinite(p.X) && IsFinite(p.Y) && IsFinite(p.Z);
     private static bool IsFinite(double v) => v - v == 0;
 
