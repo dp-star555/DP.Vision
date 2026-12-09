@@ -214,7 +214,8 @@
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
+          "System.Numerics.Vectors": "[4.5.0, )"
         }
       },
       "dp.vision.opencv": {

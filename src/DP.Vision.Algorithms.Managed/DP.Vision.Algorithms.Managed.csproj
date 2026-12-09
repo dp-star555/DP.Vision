@@ -10,4 +10,10 @@
     <ItemGroup>
         <ProjectReference Include="../DP.Vision.Algorithms/DP.Vision.Algorithms.csproj" />
     </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+        <PackageReference Include="System.Numerics.Vectors" Version="4.5.0" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="DP.Vision.Algorithms.Tests" />
+    </ItemGroup>
 </Project>

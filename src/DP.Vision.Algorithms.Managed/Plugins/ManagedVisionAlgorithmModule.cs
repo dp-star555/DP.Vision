@@ -24,6 +24,9 @@ public sealed class ManagedVisionAlgorithmModule : IVisionAlgorithmModule
         registrations.Add(new VisionAlgorithmDescriptor(HeightMeasurer.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightMeasurer>.Stateless(() => new HeightMeasurer())));
         registrations.Add(new VisionAlgorithmDescriptor(HeightThresholder.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightThresholder>.Stateless(() => new HeightThresholder())));
         registrations.Add(new VisionAlgorithmDescriptor(HeightProfiler.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightProfiler>.Stateless(() => new HeightProfiler())));
+        registrations.Add(new VisionAlgorithmDescriptor(HeightMapFilter.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightMapFilter>.Stateless(() => new HeightMapFilter())));
+        registrations.Add(new VisionAlgorithmDescriptor(CoplanarityMeasurer.ImplementationId, "Managed", "1", VisionAlgorithmFactory<ICoplanarityMeasurer>.Stateless(() => new CoplanarityMeasurer())));
+        registrations.Add(new VisionAlgorithmDescriptor(GapFlushMeasurer.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IGapFlushMeasurer>.Stateless(() => new GapFlushMeasurer())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.character-match", "Managed", "1", VisionAlgorithmFactory<ICharacterMatcher>.Stateless(() => new OrdinalCharacterMatcher())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.text-quality", "Managed", "1", new VisionAlgorithmFactory<ITextQualityInspector>((configuration, dependencies, token) =>
         {
