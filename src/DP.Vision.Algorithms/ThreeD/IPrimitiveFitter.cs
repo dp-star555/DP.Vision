@@ -53,7 +53,7 @@ public sealed class PrimitiveFitOptions
         if (!(DistanceThreshold > 0) || double.IsInfinity(DistanceThreshold)) throw new ArgumentOutOfRangeException(nameof(DistanceThreshold), "距离阈值必须是正数。");
         if (!(MinRadius >= 0) || !(MaxRadius >= 0) || double.IsInfinity(MinRadius) || double.IsInfinity(MaxRadius)) throw new ArgumentOutOfRangeException(nameof(MinRadius), "半径范围必须是非负有限数。");
         if (MaxRadius > 0 && MaxRadius < MinRadius) throw new ArgumentOutOfRangeException(nameof(MaxRadius), "最大半径不能小于最小半径。");
-        if (MaxIterations < 1 || MaxIterations > 1_000_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations));
+        if (MaxIterations < 1 || MaxIterations > 100_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations), "最大迭代次数必须在 1..100000。");
         if (!(MaxNormalAngle >= 0 && MaxNormalAngle <= 90)) throw new ArgumentOutOfRangeException(nameof(MaxNormalAngle), "角度必须在 0..90。");
         if (MinInliers < 2) throw new ArgumentOutOfRangeException(nameof(MinInliers));
     }

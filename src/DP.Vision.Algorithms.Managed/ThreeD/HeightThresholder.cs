@@ -29,7 +29,7 @@ public sealed class HeightThresholder : IHeightThresholder
         var runs = new List<RegionRun>[groups]; var valid = new long[groups];
         using var lease = map.AcquireHeights();
         IntPtr heightsPtr = lease.Heights;
-        Parallel.For(0, groups, new ParallelOptions { CancellationToken = token }, g =>
+        Parallel.For(0, groups, VisionParallel.Options(token), g =>
         {
             float* all = (float*)heightsPtr;
             var local = new List<RegionRun>(); long count = 0;

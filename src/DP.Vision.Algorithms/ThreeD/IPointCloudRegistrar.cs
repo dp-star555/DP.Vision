@@ -55,7 +55,7 @@ public sealed class RegistrationOptions
         if (InitialPose == null) throw new ArgumentNullException(nameof(InitialPose));
         if (!(MaxCorrespondenceDistance > 0) || double.IsInfinity(MaxCorrespondenceDistance)) throw new ArgumentOutOfRangeException(nameof(MaxCorrespondenceDistance), "对应点距离必须是正数。");
         if (!Enum.IsDefined(typeof(ERegistrationMetric), Metric)) throw new ArgumentOutOfRangeException(nameof(Metric));
-        if (MaxIterations < 1 || MaxIterations > 10_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations));
+        if (MaxIterations < 1 || MaxIterations > 10_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations), "最大迭代次数必须在 1..10000。");
         if (!(TranslationTolerance >= 0) || !(RotationTolerance >= 0)) throw new ArgumentOutOfRangeException(nameof(TranslationTolerance));
         if (MaxSourcePoints < 3) throw new ArgumentOutOfRangeException(nameof(MaxSourcePoints));
         if (!(MaxNormalAngle >= 0) || MaxNormalAngle > 180) throw new ArgumentOutOfRangeException(nameof(MaxNormalAngle), "法向夹角上限必须在 0..180 度。");

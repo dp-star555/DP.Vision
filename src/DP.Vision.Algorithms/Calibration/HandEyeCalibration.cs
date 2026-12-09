@@ -57,7 +57,7 @@ public sealed class HandEyeOptions
     {
         if (!Enum.IsDefined(typeof(EHandEyeSetup), Setup)) throw new ArgumentOutOfRangeException(nameof(Setup));
         if (!(ObjectSize >= 0) || double.IsInfinity(ObjectSize)) throw new ArgumentOutOfRangeException(nameof(ObjectSize), "标定物尺寸不能为负数。");
-        if (MaxIterations < 1 || MaxIterations > 10_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations));
+        if (MaxIterations < 1 || MaxIterations > 10_000) throw new ArgumentOutOfRangeException(nameof(MaxIterations), "最大迭代次数必须在 1..10000。");
     }
 }
 

@@ -28,49 +28,103 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
         if (model == null) throw new ArgumentNullException(nameof(model));
         options ??= new SurfaceModelOptions();
         options.Validate();
+        model = WithoutWildPoints(model);
         var bounds = model.GetBounds() ?? throw AlgorithmStatusException.InsufficientEvidence("too-few-points", "模型点云没有有效点。");
         double dx = bounds.Max.X - bounds.Min.X, dy = bounds.Max.Y - bounds.Min.Y, dz = bounds.Max.Z - bounds.Min.Z;
         double diameter = Math.Sqrt(dx * dx + dy * dy + dz * dz);
         if (!(diameter > 0)) throw AlgorithmStatusException.InsufficientEvidence("degenerate", "模型点全部重合。");
         double step = diameter * options.SamplingRatio;
-        // 没有法向时估计并统一朝外（背离包围盒中心）：与单视角扫描里朝向传感器的可见面法向一致。
+        // 没有法向时先按 1/3 采样距离抽稀再估计并统一朝外（背离包围盒中心）：与单视角扫描里朝向传感器的可见面法向一致。
+        // 先抽稀：百万点的模型不必逐点估法向（12 近邻在 1/3 采样距离的点上已经足够平滑），耗时与内存只随表面积增长。
         var center = new Point3D((bounds.Min.X + bounds.Max.X) / 2, (bounds.Min.Y + bounds.Max.Y) / 2, (bounds.Min.Z + bounds.Max.Z) / 2);
-        float[] normals;
-        if (model.HasNormals) normals = model.ToNormalArray()!;
-        else
-        {
-            normals = NormalEstimator.For(model, new NormalEstimationOptions { Viewpoint = center, UseImageNeighbors = false }, token, out _, out _);
-            for (int i = 0; i < normals.Length; i++) normals[i] = -normals[i];
-        }
-        var (p, n) = Sample(model.ToPositionArray(), normals, step);
+        var (positions, normals) = WithNormals(model, step / 3, center, token);
+        var (p, n) = Sample(positions, normals, step);
         if (p.Length / 3 < 10) throw AlgorithmStatusException.InsufficientEvidence("too-few-points", $"抽稀后模型只有 {p.Length / 3} 个带法向的点，请减小采样比例。");
         if (p.Length / 3 > MaxModelPoints) throw new ArgumentOutOfRangeException(nameof(options), $"抽稀后模型有 {p.Length / 3} 点（上限 {MaxModelPoints}），请加大采样比例。");
-        return new SurfaceModel(VisionPointCloud.Adopt(p, normals: n, unit: model.Unit), step, diameter);
+        return new SurfaceModel(VisionPointCloud.Adopt(p, normals: n!, unit: model.Unit), step, diameter);
     }
 
-    /// <summary>体素抽稀：每格取离格内质心最近的有效点（须有有效法向），按格键顺序输出。</summary>
-    internal static (float[] Positions, float[] Normals) Sample(float[] xyz, float[] normals, double step)
+    /// <summary>
+    /// 去掉离谱点：每轴取有效点（最多等距 2 万点）的 0.1% 与 99.9% 分位，向外各放宽一个分位跨度，之外的点丢弃。
+    /// 模型直径决定采样距离，一个 1e30 的坏点会让直径变成 1e30、整个模型抽稀成几个点；正常模型的点都在放宽后的范围内，原样返回。
+    /// </summary>
+    private static VisionPointCloud WithoutWildPoints(VisionPointCloud cloud)
+    {
+        var xyz = cloud.ToPositionArray(); var valid = new List<int>(cloud.Count);
+        for (int i = 0; i < cloud.Count; i++) { float x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2]; if (x - x == 0 && y - y == 0 && z - z == 0) valid.Add(i); }
+        if (valid.Count < 10) return cloud;
+        var lo = new double[3]; var hi = new double[3];
+        int m = Math.Min(valid.Count, 20_000); var v = new float[m];
+        for (int axis = 0; axis < 3; axis++)
+        {
+            for (int k = 0; k < m; k++) v[k] = xyz[valid[(int)((long)k * valid.Count / m)] * 3 + axis];
+            Array.Sort(v);
+            double a = v[(int)(m * .001)], b = v[Math.Min(m - 1, (int)(m * .999))], span = b - a;
+            lo[axis] = a - span; hi[axis] = b + span;
+        }
+        var keep = new List<int>(valid.Count);
+        foreach (int i in valid)
+            if (xyz[i * 3] >= lo[0] && xyz[i * 3] <= hi[0] && xyz[i * 3 + 1] >= lo[1] && xyz[i * 3 + 1] <= hi[1] && xyz[i * 3 + 2] >= lo[2] && xyz[i * 3 + 2] <= hi[2]) keep.Add(i);
+        return keep.Count == valid.Count ? cloud : cloud.Select(keep);
+    }
+
+    /// <summary>
+    /// 带法向的点：自带法向的直接用；有序点云按图像邻域估计（快，且保留扫描结构）；无序点云先按 <paramref name="thin"/> 抽稀再按 k 近邻估计。
+    /// <paramref name="outward"/> 给出时法向统一背离该点（模型）；否则朝向原点一侧的传感器（场景）。
+    /// </summary>
+    private static (float[] Positions, float[] Normals) WithNormals(VisionPointCloud cloud, double thin, Point3D? outward, CancellationToken token)
+    {
+        if (cloud.HasNormals) return (cloud.ToPositionArray(), cloud.ToNormalArray()!);
+        VisionPointCloud source = cloud; var options = new NormalEstimationOptions();
+        if (outward is { } c) { options.Viewpoint = c; options.UseImageNeighbors = false; }
+        if (!cloud.IsOrganized || outward != null)
+        {
+            var (thinned, _) = Sample(cloud.ToPositionArray(), null, thin);
+            source = VisionPointCloud.Adopt(thinned, unit: cloud.Unit);
+        }
+        var normals = NormalEstimator.For(source, options, token, out _, out _);
+        if (outward != null) for (int i = 0; i < normals.Length; i++) normals[i] = -normals[i];
+        return (source.ToPositionArray(), normals);
+    }
+
+    /// <summary>
+    /// 体素抽稀：每格取离格内质心最近的有效点（给了法向时须有有效法向），按格键顺序输出。
+    /// 离中位数超过 10¹⁵ 格的点（传感器给出的离谱值）无法编号，当作无效点丢弃，不影响其余点。
+    /// </summary>
+    internal static (float[] Positions, float[]? Normals) Sample(float[] xyz, float[]? normals, double step)
     {
         int count = xyz.Length / 3;
-        double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue;
         var valid = new List<int>(count);
         for (int i = 0; i < count; i++)
         {
-            float x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], a = normals[i * 3], b = normals[i * 3 + 1], c = normals[i * 3 + 2];
-            if (x - x != 0 || y - y != 0 || z - z != 0 || a - a != 0 || b - b != 0 || c - c != 0) continue;
-            valid.Add(i); if (x < minX) minX = x; if (y < minY) minY = y; if (z < minZ) minZ = z;
+            float x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2];
+            if (x - x != 0 || y - y != 0 || z - z != 0) continue;
+            if (normals != null) { float a = normals[i * 3], b = normals[i * 3 + 1], c = normals[i * 3 + 2]; if (a - a != 0 || b - b != 0 || c - c != 0) continue; }
+            valid.Add(i);
         }
-        var cells = new Dictionary<(long, long, long), (double Sx, double Sy, double Sz, int Count, int Best, double BestD)>();
-        var keyOf = new (long, long, long)[valid.Count];
+        // 先按中位数剔除无法编号的离谱点，再以剩余点的最小坐标为格原点（与正常数据下的旧网格完全一致：网格相位会影响抽到哪些点）。
+        double mx = Median(xyz, valid, 0), my = Median(xyz, valid, 1), mz = Median(xyz, valid, 2);
+        const double MaxKey = 1e15;
+        int kept = 0;
+        double ox = double.MaxValue, oy = double.MaxValue, oz = double.MaxValue;
         for (int k = 0; k < valid.Count; k++)
         {
+            int i = valid[k]; float x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2];
+            if (!(Math.Abs(x - mx) / step < MaxKey && Math.Abs(y - my) / step < MaxKey && Math.Abs(z - mz) / step < MaxKey)) continue;
+            valid[kept++] = i; if (x < ox) ox = x; if (y < oy) oy = y; if (z < oz) oz = z;
+        }
+        valid.RemoveRange(kept, valid.Count - kept);
+        var cells = new Dictionary<(long, long, long), (double Sx, double Sy, double Sz, int Count, int Best, double BestD)>();
+        var keyOf = new (long, long, long)[valid.Count];
+        for (int k = 0; k < kept; k++)
+        {
             int i = valid[k];
-            var key = ((long)Math.Floor((xyz[i * 3] - minX) / step), (long)Math.Floor((xyz[i * 3 + 1] - minY) / step), (long)Math.Floor((xyz[i * 3 + 2] - minZ) / step));
+            var key = ((long)Math.Floor((xyz[i * 3] - ox) / step), (long)Math.Floor((xyz[i * 3 + 1] - oy) / step), (long)Math.Floor((xyz[i * 3 + 2] - oz) / step));
             keyOf[k] = key;
             cells.TryGetValue(key, out var cell);
             cells[key] = (cell.Sx + xyz[i * 3], cell.Sy + xyz[i * 3 + 1], cell.Sz + xyz[i * 3 + 2], cell.Count + 1, -1, double.MaxValue);
         }
-        for (int k = 0; k < valid.Count; k++)
+        for (int k = 0; k < kept; k++)
         {
             int i = valid[k]; var cell = cells[keyOf[k]];
             double cx = cell.Sx / cell.Count - xyz[i * 3], cy = cell.Sy / cell.Count - xyz[i * 3 + 1], cz = cell.Sz / cell.Count - xyz[i * 3 + 2], d = cx * cx + cy * cy + cz * cz;
@@ -78,13 +132,23 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
         }
         var keys = new List<(long, long, long)>(cells.Keys);
         keys.Sort();
-        var p = new float[keys.Count * 3]; var n = new float[keys.Count * 3];
+        var p = new float[keys.Count * 3]; var n = normals == null ? null : new float[keys.Count * 3];
         for (int k = 0; k < keys.Count; k++)
         {
             int i = cells[keys[k]].Best;
-            Array.Copy(xyz, i * 3, p, k * 3, 3); Array.Copy(normals, i * 3, n, k * 3, 3);
+            Array.Copy(xyz, i * 3, p, k * 3, 3); if (n != null) Array.Copy(normals!, i * 3, n, k * 3, 3);
         }
         return (p, n);
+    }
+
+    /// <summary>有效点某一轴坐标的中位数（最多等距取 2 万点）；没有点时为 0。</summary>
+    private static double Median(float[] xyz, List<int> valid, int axis)
+    {
+        if (valid.Count == 0) return 0;
+        int m = Math.Min(valid.Count, 20_000); var v = new float[m];
+        for (int k = 0; k < m; k++) v[k] = xyz[valid[(int)((long)k * valid.Count / m)] * 3 + axis];
+        Array.Sort(v);
+        return v[m / 2];
     }
 
     /// <inheritdoc/>
@@ -96,17 +160,17 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
         options.Validate();
         var table = Tables.GetValue(model, m => new PpfTable(m));
         double step = model.SamplingDistance;
-        var sceneNormals = scene.HasNormals ? scene.ToNormalArray()! : NormalEstimator.For(scene, new NormalEstimationOptions(), token, out _, out _);
-        var scenePositions = scene.ToPositionArray();
-        var (sp, sn) = Sample(scenePositions, sceneNormals, step);
+        // 场景同样先抽稀到 1/3 采样距离再估法向（有序点云按图像邻域在原分辨率估计）；这一层也正是精修用的密场景。
+        var (scenePositions, sceneNormals) = WithNormals(scene, step / 3, null, token);
+        var (sp, snN) = Sample(scenePositions, sceneNormals, step); var sn = snN!;
         int ns = sp.Length / 3;
         if (ns < 10) return new SurfaceMatchResult(Array.Empty<SurfaceMatch>(), ns);
-        var sceneIndex = new PointCloudIndex(sp);
+        var sceneIndex = new PointCloudIndex(sp, null, token);
         var refs = new List<int>(); for (int i = 0; i < ns; i += options.ReferenceStep) refs.Add(i);
         // 每个参考点：直径内的场景点组成点对查表投票，取峰值（及不低于峰值 90% 的次峰）作候选。
         var candidates = new List<Candidate>[refs.Count];
         int chunks = Math.Max(1, Math.Min(256, refs.Count / 8));
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             var votes = new int[table.Count * AngleBins]; var near = new List<int>();
             for (int r = (int)((long)refs.Count * chunk / chunks), end = (int)((long)refs.Count * (chunk + 1) / chunks); r < end; r++)
@@ -159,7 +223,7 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
         if (options.Refine)
         {
             var (fp, fn) = Sample(scenePositions, sceneNormals, step / 3);
-            fineIndex = new PointCloudIndex(fp); fineNormals = fn;
+            fineIndex = new PointCloudIndex(fp, null, token); fineNormals = fn;
         }
         // 点到面两轮只用法向相符的对应：模型背面、被遮挡的侧面在单视角场景里没有真实对应。
         // 最后的点到点不检查法向：场景边缘处估出的法向不可靠，而平面内的转角恰恰靠边缘点约束。
@@ -168,12 +232,12 @@ public sealed class SurfaceMatcher : ISurfaceMatcher
         int preCount = Math.Min(clusters.Count, Math.Max(200, options.MaxMatches * 40));
         var pre = new double[preCount];
         double preDistance = Math.Max(scoreDistance, step * 1.5);
-        Parallel.For(0, preCount, new ParallelOptions { CancellationToken = token }, c => pre[c] = Score(clusters[c].Pose, modelPts, modelNormals, sceneIndex, sn, preDistance, cosLimit));
+        Parallel.For(0, preCount, VisionParallel.Options(token), c => pre[c] = Score(clusters[c].Pose, modelPts, modelNormals, sceneIndex, sn, preDistance, cosLimit));
         var order = new int[preCount]; for (int i = 0; i < preCount; i++) order[i] = i;
         Array.Sort(order, (a, b) => pre[a] != pre[b] ? pre[b].CompareTo(pre[a]) : a.CompareTo(b));
         int tryCount = Math.Min(preCount, Math.Max(10, options.MaxMatches * 5));
         var scored = new SurfaceMatch[tryCount];
-        Parallel.For(0, tryCount, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, tryCount, VisionParallel.Options(token), k =>
         {
             int c = order[k];
             var pose = clusters[c].Pose; double rms = double.NaN;

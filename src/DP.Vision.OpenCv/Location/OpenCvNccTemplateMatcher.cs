@@ -101,7 +101,7 @@ internal sealed class OpenCvNccTemplateMatcher : OpenCvPyramidMatcherBase
                 foreach (var p in plan.TopPoses) if (!_topTemplates.ContainsKey((plan.Top, p.Angle, p.Scale))) need += 4L * p.Width * p.Height;
                 if (_topBytes + need > CacheBytes) ClearTop();
             }
-            var parallel = new System.Threading.Tasks.ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount };
+            var parallel = VisionParallel.Options(token);
             System.Threading.Tasks.Parallel.For(0, plan.TopPoses.Length, parallel, i =>
             {
                 var pose = plan.TopPoses[i]; var key = (plan.Top, pose.Angle, pose.Scale);

@@ -44,7 +44,7 @@ public sealed class HeightMeasurer : IHeightMeasurer
         float originZ = 0;
         foreach (var seg in segments) { bool hit = false; for (int k = seg.Row * map.Width + seg.Start, e = seg.Row * map.Width + seg.End; k < e; k++) if (!float.IsNaN(all[k]) && !float.IsInfinity(all[k])) { originZ = all[k]; hit = true; break; } if (hit) break; }
         var parts = new Accumulator[groups]; var partHeights = new double[groups][];
-        Parallel.For(0, groups, new ParallelOptions { CancellationToken = token }, g =>
+        Parallel.For(0, groups, VisionParallel.Options(token), g =>
         {
             float* all = (float*)heightsPtr;
             long size = 0; for (int i = groupStart[g]; i < groupStart[g + 1]; i++) size += segments[i].End - segments[i].Start;
@@ -67,7 +67,7 @@ public sealed class HeightMeasurer : IHeightMeasurer
         double mean = sum / n;
         // 方差按组并行（两遍法，数值稳定），各组按序合并；中位数直接在各组数组上求，不再拼接整份高度。
         var sqParts = new double[groups];
-        Parallel.For(0, groups, g => { double q = 0; var h = partHeights[g]; for (int i = 0, c = parts[g].Count; i < c; i++) { double d = h[i] - mean; q += d * d; } sqParts[g] = q; });
+        Parallel.For(0, groups, VisionParallel.Options(), g => { double q = 0; var h = partHeights[g]; for (int i = 0, c = parts[g].Count; i < c; i++) { double d = h[i] - mean; q += d * d; } sqParts[g] = q; });
         double sq = 0; foreach (var q in sqParts) sq += q;
         var counts = new int[groups]; for (int g = 0; g < groups; g++) counts[g] = parts[g].Count;
         double median = Median(partHeights, counts, min, max);
@@ -80,7 +80,7 @@ public sealed class HeightMeasurer : IHeightMeasurer
         {
             // 第二遍只为求平面度的峰谷：按组并行重扫有效点。
             var fmin = new double[groups]; var fmax = new double[groups];
-            Parallel.For(0, groups, g =>
+            Parallel.For(0, groups, VisionParallel.Options(), g =>
             {
                 float* all = (float*)heightsPtr;
                 double lo = double.MaxValue, hi = double.MinValue;
@@ -149,7 +149,7 @@ public sealed class HeightMeasurer : IHeightMeasurer
         double scale = (Bins - 1) / (max - min);
         int workers = Math.Max(1, Math.Min(Environment.ProcessorCount, parts.Length));
         var hist = new int[workers][];
-        Parallel.For(0, workers, w =>
+        Parallel.For(0, workers, VisionParallel.Options(), w =>
         {
             var h = new int[Bins];
             for (int g = w; g < parts.Length; g += workers) { var a = parts[g]; for (int i = 0, c = counts[g]; i < c; i++) h[(int)((a[i] - min) * scale)]++; }
@@ -167,7 +167,7 @@ public sealed class HeightMeasurer : IHeightMeasurer
         }
         // 一遍并行扫描同时取出两个目标桶里的值（顺序无关，选择结果确定）。
         var pick1 = new List<double>[workers]; var pick2 = new List<double>[workers];
-        Parallel.For(0, workers, w =>
+        Parallel.For(0, workers, VisionParallel.Options(), w =>
         {
             var l1 = new List<double>(); var l2 = new List<double>();
             for (int g = w; g < parts.Length; g += workers)

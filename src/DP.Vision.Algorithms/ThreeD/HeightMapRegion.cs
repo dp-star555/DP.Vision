@@ -49,7 +49,7 @@ public static class HeightMapRegion
         IntPtr basePtr = lease.Heights;
         int groups = Math.Max(1, Math.Min(256, segments.Count / 64));
         var counts = new int[groups + 1];
-        Parallel.For(0, groups, g =>
+        Parallel.For(0, groups, VisionParallel.Options(), g =>
         {
             float* all = (float*)basePtr; int n = 0;
             for (int i = (int)((long)segments.Count * g / groups), e = (int)((long)segments.Count * (g + 1) / groups); i < e; i++)
@@ -62,7 +62,7 @@ public static class HeightMapRegion
         for (int g = 0; g < groups; g++) counts[g + 1] += counts[g];
         var xyz = new float[counts[groups] * 3L];
         double sx = map.ScaleX, sy = map.ScaleY, ox = map.OffsetX - originX, oy = map.OffsetY - originY;
-        Parallel.For(0, groups, g =>
+        Parallel.For(0, groups, VisionParallel.Options(), g =>
         {
             float* all = (float*)basePtr; long o = counts[g] * 3L;
             for (int i = (int)((long)segments.Count * g / groups), e = (int)((long)segments.Count * (g + 1) / groups); i < e; i++)

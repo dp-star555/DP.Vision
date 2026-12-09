@@ -25,7 +25,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         var all = cloud.ToPositionArray();
         int total = cloud.Count, parts = Math.Max(1, Math.Min(64, total >> 16));
         var partValid = new List<int>[parts]; var partBox = new double[parts][];
-        Parallel.For(0, parts, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, parts, VisionParallel.Options(token), k =>
         {
             var list = new List<int>(); double ax = double.MaxValue, ay = double.MaxValue, az = double.MaxValue, bx0 = double.MinValue, by0 = double.MinValue, bz0 = double.MinValue;
             for (int i = (int)((long)total * k / parts), e = (int)((long)total * (k + 1) / parts); i < e; i++)
@@ -53,7 +53,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         int bx = BitsFor((long)((maxX - minX) / cell)), by = BitsFor((long)((maxY - minY) / cell)), bz = BitsFor((long)((maxZ - minZ) / cell));
         int shiftY = bx, shiftZ = bx + by;
         var keys = new long[n]; var order = new int[n];
-        Parallel.For(0, n, new ParallelOptions { CancellationToken = token }, t =>
+        Parallel.For(0, n, VisionParallel.Options(token), t =>
         {
             int i = valid[t];
             long ix = (long)((all[i * 3] - minX) / cell), iy = (long)((all[i * 3 + 1] - minY) / cell), iz = (long)((all[i * 3 + 2] - minZ) / cell);
@@ -74,7 +74,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         var parent = new int[cells];
         for (int c = 0; c < cells; c++) parent[c] = c;
         int chunks = Math.Max(1, Math.Min(256, cells / 1024));
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             int first = (int)((long)cells * chunk / chunks), end = (int)((long)cells * (chunk + 1) / chunks);
             // 每行一个游标：c 递增时目标键单调递增，游标只前进，不用每格二分。
@@ -138,7 +138,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         // 每点的类号，再按原下标升序分发，各类下标天然有序，不用再排序。
         var label = new int[total];
         for (int i = 0; i < total; i++) label[i] = -1;
-        Parallel.For(0, cells, new ParallelOptions { CancellationToken = token }, c =>
+        Parallel.For(0, cells, VisionParallel.Options(token), c =>
         {
             int k = slot[rootOf[c]]; if (k < 0) return;
             for (int t = starts[c]; t < starts[c + 1]; t++) label[order[t]] = k;
@@ -147,7 +147,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         for (int k = 0; k < chosen.Count; k++) members[k] = new int[size[chosen[k]]];
         for (int i = 0; i < total; i++) { int k = label[i]; if (k >= 0) members[k][fill[k]++] = i; }
         var clusters = new PointCloudCluster[chosen.Count];
-        Parallel.For(0, chosen.Count, new ParallelOptions { CancellationToken = token }, k =>
+        Parallel.For(0, chosen.Count, VisionParallel.Options(token), k =>
         {
             clusters[k] = Describe(all, members[k]);
         });
@@ -167,7 +167,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
         for (int shift = 0; shift < bits; shift += Digit)
         {
             var src = keys; var srcItems = items; int sh = shift;
-            Parallel.For(0, parts, p =>
+            Parallel.For(0, parts, VisionParallel.Options(), p =>
             {
                 var count = counts[p]; Array.Clear(count, 0, Buckets);
                 for (int t = (int)((long)n * p / parts), e = (int)((long)n * (p + 1) / parts); t < e; t++) count[(int)((src[t] >> sh) & (Buckets - 1))]++;
@@ -175,7 +175,7 @@ public sealed class PointCloudClusterer : IPointCloudClusterer
             int offset = 0;
             for (int b = 0; b < Buckets; b++)
                 for (int p = 0; p < parts; p++) { int c = counts[p][b]; counts[p][b] = offset; offset += c; }
-            Parallel.For(0, parts, p =>
+            Parallel.For(0, parts, VisionParallel.Options(), p =>
             {
                 var at = counts[p];
                 for (int t = (int)((long)n * p / parts), e = (int)((long)n * (p + 1) / parts); t < e; t++) { int d = (int)((src[t] >> sh) & (Buckets - 1)); int to = at[d]++; k2[to] = src[t]; i2[to] = srcItems[t]; }

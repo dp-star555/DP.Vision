@@ -31,7 +31,7 @@ public sealed class HeightProfiler : IHeightProfiler
         using var lease = map.AcquireHeights();
         IntPtr heightsPtr = lease.Heights;
         int chunks = Math.Max(1, Math.Min(64, (int)((long)n * band / 32768)));
-        Parallel.For(0, chunks, new ParallelOptions { CancellationToken = token }, chunk =>
+        Parallel.For(0, chunks, VisionParallel.Options(token), chunk =>
         {
             float* all = (float*)heightsPtr;
             int from = (int)((long)n * chunk / chunks), to = (int)((long)n * (chunk + 1) / chunks);

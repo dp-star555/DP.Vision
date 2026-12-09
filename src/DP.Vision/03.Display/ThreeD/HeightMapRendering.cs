@@ -74,7 +74,7 @@ public static class HeightMapRendering
         if (!(scale > 0) || double.IsInfinity(scale)) return (min, max);
         int groups = Math.Max(1, Math.Min(chunks, Environment.ProcessorCount));
         var partial = new long[groups][];
-        System.Threading.Tasks.Parallel.For(0, groups, g =>
+        System.Threading.Tasks.Parallel.For(0, groups, VisionParallel.Options(), g =>
         {
             var h = new long[Bins];
             for (long k = (long)count * g / groups, end = (long)count * (g + 1) / groups, i = offset + k * stride; k < end; k++, i += stride)
