@@ -169,8 +169,11 @@ public sealed class Pose3D : IEquatable<Pose3D>
     /// <summary>由旋转向量（弧度）与平移创建。</summary>
     public static Pose3D FromRotationVector(double tx, double ty, double tz, double rx, double ry, double rz)
     {
+        CheckFinite(new[] { rx, ry, rz }, tx, ty, tz);
         double angle = Math.Sqrt(rx * rx + ry * ry + rz * rz);
-        return angle < 1e-300 ? FromTranslation(tx, ty, tz) : FromAxisAngle(tx, ty, tz, rx, ry, rz, angle * 180 / Math.PI);
+        // q = (cos(θ/2), sin(θ/2)·r/θ)；θ 很小时 sin(θ/2)/θ → 1/2，避免除以接近 0 的轴长。
+        double s = angle > 1e-8 ? Math.Sin(angle / 2) / angle : 0.5;
+        return FromQuaternion(tx, ty, tz, Math.Cos(angle / 2), rx * s, ry * s, rz * s);
     }
 
     /// <summary>复合：先 b 后 a。</summary>
