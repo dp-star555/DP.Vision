@@ -17,21 +17,17 @@ public sealed class PointCloudRenderer
     private readonly (double Low, double High) _heightRange, _intensityRange;
     // 投影缓冲在多次渲染间复用（交互拖动时每秒数十帧）；因此同一个渲染器不能被多个线程同时 Render。
     private int[]? _sx, _sy, _color; private float[]? _depth, _zbuffer;
+    private RegionGeometry? _focusRegion; private bool[]? _focusMask;
 
     /// <summary>准备渲染数据：直接只读引用点云内部数组（点云不可变），不复制坐标与颜色。</summary><param name="cloud">点云。</param>
     public PointCloudRenderer(VisionPointCloud cloud)
     {
         Cloud = cloud ?? throw new ArgumentNullException(nameof(cloud));
         _xyz = cloud.RawPositions; _intensity = cloud.RawIntensities; _rgb = cloud.RawColors;
-        int count = cloud.Count, n = 0; int[]? valid = null;
-        for (int i = 0; i < count; i++)
-        {
-            float x = _xyz[i * 3], y = _xyz[i * 3 + 1], z = _xyz[i * 3 + 2];
-            if (x - x == 0 && y - y == 0 && z - z == 0) { if (valid != null) valid[n] = i; n++; }
-            else if (valid == null) { valid = new int[count]; for (int j = 0; j < n; j++) valid[j] = j; }
-        }
-        if (valid != null) Array.Resize(ref valid, n);
-        _valid = valid; _validCount = n;
+        int count = cloud.Count, n = cloud.CountValid();
+        var xyz = _xyz;
+        _valid = n == count ? null : Chunks.Where(count, i => xyz[i * 3] - xyz[i * 3] == 0 && xyz[i * 3 + 1] - xyz[i * 3 + 1] == 0 && xyz[i * 3 + 2] - xyz[i * 3 + 2] == 0);
+        _validCount = n;
         _heightRange = HeightMapRendering.Percentiles(_xyz, 2, 3, count, .005, .995);
         if (_intensity != null) _intensityRange = HeightMapRendering.Percentiles(_intensity, 0, 1, count, .005, .995);
         Bounds = cloud.GetBounds();
@@ -66,17 +62,27 @@ public sealed class PointCloudRenderer
         bool ortho = view.FieldOfView <= 0;
         double focal = height / 2.0 / Math.Tan((ortho ? 30 : view.FieldOfView) * Math.PI / 360);
         double orthoScale = focal / view.Distance, cx = width / 2.0, cy = height / 2.0, near = view.Distance * 1e-3;
+        // 深度按相机距离归一后存 float：坐标极大（1e38 量级）时直接存 float 会变成无穷大，深度比较全部失效。
+        double invDistance = 1 / view.Distance;
         var coloring = options.Coloring;
         if (coloring == EPointCloudColoring.Intensity && _intensity == null) coloring = EPointCloudColoring.Height;
         if (coloring == EPointCloudColoring.Rgb && _rgb == null) coloring = EPointCloudColoring.Height;
         var (lo, hi) = coloring == EPointCloudColoring.Intensity ? _intensityRange : _heightRange;
-        if (coloring == EPointCloudColoring.Height) { lo = options.Low ?? lo; hi = options.High ?? hi; }
+        if (coloring == EPointCloudColoring.Height)
+        {
+            // 非有限的手动色阶按自动处理，避免 NaN 让颜色索引越界。
+            if (options.Low is double l && l - l == 0) lo = l;
+            if (options.High is double h && h - h == 0) hi = h;
+        }
         if (!(hi > lo)) hi = lo + 1e-6;
         double k = 255 / (hi - lo);
         var table = HeightPalette.BuildBgrTable(coloring == EPointCloudColoring.Intensity ? EHeightPalette.Gray : options.Palette);
         byte sB = (byte)options.SolidColor, sG = (byte)(options.SolidColor >> 8), sR = (byte)(options.SolidColor >> 16);
         int step = options.MaxPoints > 0 && _validCount > options.MaxPoints ? (_validCount + options.MaxPoints - 1) / options.MaxPoints : 1;
         int half = (size - 1) / 2;
+        var focus = FocusMask(options.Focus);
+        double dim = double.IsNaN(options.FocusDim) ? .3 : Math.Max(0, Math.Min(1, options.FocusDim));
+        int dimScale = (int)Math.Round(dim * 256);
         int drawn = (_validCount + step - 1) / step;
         if (_sx == null || _sx.Length < drawn) { _sx = new int[drawn]; _sy = new int[drawn]; _depth = new float[drawn]; _color = new int[drawn]; }
         int[] psx = _sx, psy = _sy!, pcol = _color!; float[] pdep = _depth!;
@@ -94,7 +100,7 @@ public sealed class PointCloudRenderer
                 double s = ortho ? orthoScale : focal / zc;
                 double fx = Math.Floor(cx + xc * s), fy = Math.Floor(cy - yc * s);
                 if (fx - half >= width || fy - half >= height || fx - half + size <= 0 || fy - half + size <= 0) { psx[m] = int.MinValue; continue; }
-                psx[m] = (int)fx - half; psy[m] = (int)fy - half; pdep[m] = (float)zc;
+                psx[m] = (int)fx - half; psy[m] = (int)fy - half; pdep[m] = (float)(zc * invDistance);
                 int color;
                 switch (coloring)
                 {
@@ -103,10 +109,12 @@ public sealed class PointCloudRenderer
                     default:
                     {
                         double value = coloring == EPointCloudColoring.Intensity ? _intensity![i] : _xyz[o3 + 2];
-                        double q = (value - lo) * k; int qi = q <= 0 ? 0 : q >= 255 ? 255 : (int)(q + .5);
+                        int qi = HeightMapRendering.Quantize((value - lo) * k);
                         color = table[qi * 3] | table[qi * 3 + 1] << 8 | table[qi * 3 + 2] << 16; break;
                     }
                 }
+                if (focus != null && !focus[i])
+                    color = ((color & 0xFF) * dimScale >> 8) | (((color >> 8) & 0xFF) * dimScale >> 8) << 8 | (((color >> 16) & 0xFF) * dimScale >> 8) << 16;
                 pcol[m] = color;
             }
         });
@@ -131,5 +139,22 @@ public sealed class PointCloudRenderer
             }
         });
         return reusing ? reuse! : new PointCloudFrame(width, height, pixels, indices);
+    }
+
+    // 关注掩膜按区域实例缓存：同一区域反复重绘（拖动视角）时只展开一次游程。
+    private bool[]? FocusMask(RegionGeometry? region)
+    {
+        if (region == null || !Cloud.IsOrganized) return null;
+        if (ReferenceEquals(region, _focusRegion)) return _focusMask;
+        int w = Cloud.Width, h = Cloud.Height;
+        var mask = new bool[Cloud.Count];
+        foreach (var run in region.Runs)
+        {
+            if (run.Row < 0 || run.Row >= h) continue;
+            int start = Math.Max(0, run.Start), end = Math.Min(w, run.EndExclusive);
+            for (int c = start, o = run.Row * w + start; c < end; c++, o++) mask[o] = true;
+        }
+        _focusRegion = region; _focusMask = mask;
+        return mask;
     }
 }

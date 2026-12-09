@@ -22,6 +22,8 @@ public sealed class ManagedVisionAlgorithmModule : IVisionAlgorithmModule
         registrations.Add(new VisionAlgorithmDescriptor(PlaneFitter.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IPlaneFitter>.Stateless(() => new PlaneFitter())));
         registrations.Add(new VisionAlgorithmDescriptor(PointCloudFilter.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IPointCloudFilter>.Stateless(() => new PointCloudFilter())));
         registrations.Add(new VisionAlgorithmDescriptor(HeightMeasurer.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightMeasurer>.Stateless(() => new HeightMeasurer())));
+        registrations.Add(new VisionAlgorithmDescriptor(HeightThresholder.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightThresholder>.Stateless(() => new HeightThresholder())));
+        registrations.Add(new VisionAlgorithmDescriptor(HeightProfiler.ImplementationId, "Managed", "1", VisionAlgorithmFactory<IHeightProfiler>.Stateless(() => new HeightProfiler())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.character-match", "Managed", "1", VisionAlgorithmFactory<ICharacterMatcher>.Stateless(() => new OrdinalCharacterMatcher())));
         registrations.Add(new VisionAlgorithmDescriptor("managed.text-quality", "Managed", "1", new VisionAlgorithmFactory<ITextQualityInspector>((configuration, dependencies, token) =>
         {

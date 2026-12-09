@@ -19,4 +19,11 @@ public sealed class PointCloudRenderOptions
     public int Background { get; set; } = 0x202428;
     /// <summary>单一颜色 0xRRGGBB。</summary>
     public int SolidColor { get; set; } = 0xE0E0E0;
+    /// <summary>
+    /// 关注区域（有序点云的列/行，与二维 ROI、高度图像素一致）：区域外的点按 <see cref="FocusDim"/> 变暗，用来突出 ROI 或分割出的缺陷。
+    /// null 或无序点云时不生效。
+    /// </summary>
+    public RegionGeometry? Focus { get; set; }
+    /// <summary>关注区域外点的亮度系数，0..1，默认 0.3。</summary>
+    public double FocusDim { get; set; } = .3;
 }

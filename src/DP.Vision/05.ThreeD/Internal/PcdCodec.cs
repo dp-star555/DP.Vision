@@ -56,7 +56,7 @@ internal static class PcdCodec
         if (ix < 0 || iy < 0 || iz < 0) throw new InvalidDataException("PCD 缺少 x/y/z 字段。");
         int ii = Find("intensity", "i", "reflectance"), inx = Find("normal_x", "nx"), iny = Find("normal_y", "ny"), inz = Find("normal_z", "nz"), irgb = Find("rgb", "rgba");
         bool hasN = inx >= 0 && iny >= 0 && inz >= 0;
-        var buffer = new PointBuffer(n, ii >= 0, hasN, irgb >= 0);
+        var buffer = new PointBuffer(n, ii >= 0, hasN, irgb >= 0, data == "binary_compressed" ? 1 << 20 : HeaderReader.CapacityHint(stream, data == "binary" ? Math.Max(1, record) : 2 * fields.Count));
 
         if (data == "ascii")
         {
@@ -85,15 +85,16 @@ internal static class PcdCodec
             byte[] raw;
             if (data == "binary")
             {
-                raw = new byte[(long)record * n > int.MaxValue ? throw new InvalidDataException("PCD 数据过大。") : record * n];
-                HeaderReader.ReadExactly(stream, raw, raw.Length);
+                if ((long)record * n > int.MaxValue) throw new InvalidDataException("PCD 数据过大。");
+                raw = HeaderReader.ReadBlock(stream, (long)record * n);
             }
             else
             {
                 var sizesBytes = new byte[8]; HeaderReader.ReadExactly(stream, sizesBytes, 8);
                 int compressed = BitConverter.ToInt32(sizesBytes, 0), uncompressed = BitConverter.ToInt32(sizesBytes, 4);
-                if (compressed < 0 || uncompressed != (long)record * n) throw new InvalidDataException("PCD 压缩头无效。");
-                var packed = new byte[compressed]; HeaderReader.ReadExactly(stream, packed, compressed);
+                // LZF 一个回引用 3 字节最多展开 264 字节，解压比不可能超过约 90 倍；超出说明头部损坏，不按它分配。
+                if (compressed < 0 || uncompressed != (long)record * n || uncompressed > (long)compressed * 128 + 4096) throw new InvalidDataException("PCD 压缩头无效。");
+                var packed = HeaderReader.ReadBlock(stream, compressed);
                 var columns = new byte[uncompressed];
                 Lzf.Decompress(packed, compressed, columns, uncompressed);
                 // binary_compressed 按字段分列存放（先全部 x，再全部 y ...），转回逐点记录。

@@ -26,6 +26,32 @@ internal static class HeaderReader
     /// <summary>按空白拆分。</summary>
     public static string[] Split(string line) => line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>
+    /// 按文件剩余字节估计点数上限：头部声明的点数只作参考，按它预分配会让一个几百字节的损坏/恶意文件申请数 GB 内存。
+    /// 不可定位的流给 100 万点的起始容量，之后按需增长。
+    /// </summary>
+    /// <param name="stream">流（位于数据开头）。</param><param name="minBytesPerPoint">每点至少占的字节数。</param>
+    public static long CapacityHint(Stream stream, int minBytesPerPoint)
+    {
+        if (!stream.CanSeek) return 1 << 20;
+        long remaining = Math.Max(0, stream.Length - stream.Position);
+        return remaining / Math.Max(1, minBytesPerPoint) + 1;
+    }
+
+    /// <summary>读取指定长度的数据块：可定位的流先核对剩余长度，不可定位的流分段读入，避免按损坏的长度一次性分配。</summary>
+    public static byte[] ReadBlock(Stream stream, long length)
+    {
+        if (length < 0 || length > int.MaxValue) throw new InvalidDataException("数据块过大。");
+        if (stream.CanSeek && stream.Length - stream.Position < length) throw new InvalidDataException("文件数据不完整。");
+        const int Piece = 64 << 20;
+        if (stream.CanSeek || length <= Piece) { var all = new byte[length]; ReadExactly(stream, all, (int)length); return all; }
+        var pieces = new System.Collections.Generic.List<byte[]>();
+        for (long left = length; left > 0; left -= Piece) { var b = new byte[Math.Min(Piece, left)]; ReadExactly(stream, b, b.Length); pieces.Add(b); }
+        var result = new byte[length]; long at = 0;
+        foreach (var b in pieces) { Buffer.BlockCopy(b, 0, result, (int)at, b.Length); at += b.Length; }
+        return result;
+    }
+
     /// <summary>精确读满。</summary>
     public static void ReadExactly(Stream stream, byte[] buffer, int count)
     {

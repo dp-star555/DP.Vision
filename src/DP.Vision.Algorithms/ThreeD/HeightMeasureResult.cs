@@ -40,7 +40,7 @@ public sealed class HeightMeasureResult : IVisionDisplayFact
     public double Median { get; }
     /// <summary>标准差。</summary>
     public double StandardDeviation { get; }
-    /// <summary>平面度：区域点到其自身最小二乘平面的有向距离峰谷值（与基准面无关）。</summary>
+    /// <summary>平面度：区域点到其自身最小二乘平面的有向距离峰谷值（与基准面无关）；少于 3 点或区域在 XY 上共线（单行、单列）时为 NaN。</summary>
     public double Flatness { get; }
     /// <summary>高于 0 部分的体积（高度×单元面积求和）。</summary>
     public double VolumeAbove { get; }
