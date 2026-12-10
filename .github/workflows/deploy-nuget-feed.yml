@@ -97,7 +97,11 @@ jobs:
           if [ "${{ inputs.use_caddy }}" = "true" ]; then images="$images caddy:2"; fi
           for image in $images; do docker pull -q "$image"; done
           docker save $images | gzip -1 | $SSH "gunzip | $SUDO docker load"
-          $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose up -d --pull never --remove-orphans && $SUDO docker compose ps"
+          if ! $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose up -d --pull never --remove-orphans && $SUDO docker compose ps"; then
+            echo "== 启动失败，诊断 =="
+            $SSH "$SUDO docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'; echo '-- 监听端口:'; ($SUDO ss -ltnp 2>/dev/null || $SUDO netstat -ltnp 2>/dev/null || echo '没有 ss/netstat'); echo '-- 80 端口进程:'; ($SUDO lsof -nP -iTCP:80 -sTCP:LISTEN 2>/dev/null || $SUDO fuser -v 80/tcp 2>&1 || true); echo '-- 系统:'; cat /etc/os-release | head -3; docker version --format '{{.Server.Version}}'" || true
+            exit 1
+          fi
       - name: Check feed
         env:
           FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
