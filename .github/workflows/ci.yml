@@ -31,6 +31,8 @@ jobs:
     env:
       NUGET_FEED_URL: ${{ vars.NUGET_FEED_URL || 'https://nuget.diphub.top/v3/index.json' }}
       NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
+      FEED_READ_PASSWORD: ${{ secrets.FEED_READ_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -58,5 +60,13 @@ jobs:
         shell: pwsh
         run: |
           # .snupkg 随同名 .nupkg 自动推送；--skip-duplicate 让重跑同一次构建不报错。
-          dotnet nuget push "artifacts/packages/*.nupkg" --source "$env:NUGET_FEED_URL" --api-key "$env:NUGET_API_KEY" --skip-duplicate
-          if ($LASTEXITCODE -ne 0) { throw 'Push failed.' }
+          # 包源整站要账号密码（连推包也要先读 v3/index.json），在临时配置里登记带凭据的源再推。
+          $dir = Join-Path $env:RUNNER_TEMP 'nuget-push'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content (Join-Path $dir 'NuGet.Config') '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>'
+          dotnet nuget add source "$env:NUGET_FEED_URL" --name dp-push --username "$env:FEED_READ_USER" --password "$env:FEED_READ_PASSWORD" --store-password-in-clear-text --configfile (Join-Path $dir 'NuGet.Config')
+          Push-Location $dir
+          dotnet nuget push (Join-Path $env:GITHUB_WORKSPACE 'artifacts/packages/*.nupkg') --source dp-push --api-key "$env:NUGET_API_KEY" --skip-duplicate
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw 'Push failed.' }
