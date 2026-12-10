@@ -40,7 +40,7 @@ public sealed class HalconCaliperMeasurer : ICaliperMeasurer
             foreach (int sign in new[] { -1, 1 })
             {
                 double x = p.X - dy * half * sign, y = p.Y + dx * half * sign;
-                if (x < .5 || y < .5 || x > info.Width - .5 || y > info.Height - .5) throw new ArgumentException("Caliper band extends outside sampleable pixel centers.");
+                if (x < .5 || y < .5 || x > info.Width - .5 || y > info.Height - .5) throw new ArgumentException("卡尺采样带超出图像范围，请把卡尺移回图像内或缩小长度/半宽。");
                 minX = Math.Min(minX, x); minY = Math.Min(minY, y); maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
             }
 #if HALCON_SDK

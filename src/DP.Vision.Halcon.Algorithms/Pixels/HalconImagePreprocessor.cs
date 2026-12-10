@@ -32,7 +32,7 @@ public sealed class HalconImagePreprocessor : IImagePreprocessor
         }
         else if (info.Layout != (options.Operation == EImagePreprocessing.Gray16ToGray8 ? EPixelLayout.Gray16 : EPixelLayout.Gray8))
         {
-            throw new NotSupportedException("Preprocessing requires the explicitly selected grayscale depth.");
+            throw new NotSupportedException("该预处理需要所选深度的灰度图（8 位或 16 位）；彩色图请先转灰度。");
         }
 #if HALCON_SDK
         HalconMemoryPolicy.Apply();

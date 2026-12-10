@@ -159,7 +159,7 @@ public sealed class OpenCvColorAnalyzer : IColorAnalyzer
             mean = count == 0 ? default : Cv2.Mean(roi, maskMat);
         }
         token.ThrowIfCancellationRequested();
-        if (count == 0) throw new InvalidOperationException("Empty inspection mask has no color mean.");
+        if (count == 0) throw new InvalidOperationException("检测区域为空，无法计算颜色均值；请检查 ROI 或掩膜。");
         if (info.Layout == EPixelLayout.Gray8) return new ColorAnalysisResult(frame.FrameId, count, mean.Val0, mean.Val0, mean.Val0);
         int r = CvColor.Index(info.Layout, EColorChannel.Red), b = CvColor.Index(info.Layout, EColorChannel.Blue);
         return new ColorAnalysisResult(frame.FrameId, count, Clamp(mean[r]), Clamp(mean.Val1), Clamp(mean[b]));

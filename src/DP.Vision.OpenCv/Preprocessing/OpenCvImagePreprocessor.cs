@@ -35,7 +35,7 @@ public sealed class OpenCvImagePreprocessor : IImagePreprocessor
         }
         bool sixteen = options.Operation == EImagePreprocessing.Gray16ToGray8;
         if (info.Layout != (sixteen ? EPixelLayout.Gray16 : EPixelLayout.Gray8))
-            throw new NotSupportedException("Preprocessing requires the explicitly selected grayscale depth.");
+            throw new NotSupportedException("该预处理需要所选深度的灰度图（8 位或 16 位）；彩色图请先转灰度。");
         // 输入借用原图内存，输出直接写进缓冲池里的新图：整个节点不复制像素。
         using var input = CvPixels.Borrow(image);
         using var output = CvPixels.Output(new ImageInfo(info.Width, info.Height, EPixelLayout.Gray8), out var writer);

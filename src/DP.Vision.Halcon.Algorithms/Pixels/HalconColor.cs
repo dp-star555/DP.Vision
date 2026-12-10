@@ -208,10 +208,10 @@ public sealed class HalconColorAnalyzer : IColorAnalyzer
         token.ThrowIfCancellationRequested();
 #if HALCON_SDK
         HalconMemoryPolicy.Apply();
-        if (bounds.Width == 0 || bounds.Height == 0) throw new InvalidOperationException("Empty inspection mask has no color mean.");
+        if (bounds.Width == 0 || bounds.Height == 0) throw new InvalidOperationException("检测区域为空，无法计算颜色均值；请检查 ROI 或掩膜。");
         using var area = Area(bounds, regionMask);
         long count = area.Area.Length == 0 ? 0 : area.Area.I;
-        if (count == 0) throw new InvalidOperationException("Empty inspection mask has no color mean.");
+        if (count == 0) throw new InvalidOperationException("检测区域为空，无法计算颜色均值；请检查 ROI 或掩膜。");
         if (info.Layout == EPixelLayout.Gray8)
         {
             using var gray = HalconPixels.Image(HalconPixels.Gray8(frame.Image, bounds, token), bounds.Width, bounds.Height);
