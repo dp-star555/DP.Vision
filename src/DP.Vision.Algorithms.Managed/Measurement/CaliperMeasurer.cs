@@ -24,7 +24,7 @@ public sealed class CaliperMeasurer : ICaliperMeasurer
             foreach (int sign in new[] { -1, 1 })
             {
                 double x = p.X - dy * options.HalfWidth * options.BandSampleStep * sign, y = p.Y + dx * options.HalfWidth * options.BandSampleStep * sign;
-                if (x < .5 || y < .5 || x > info.Width - .5 || y > info.Height - .5) throw new ArgumentException("Caliper band extends outside sampleable pixel centers.");
+                if (x < .5 || y < .5 || x > info.Width - .5 || y > info.Height - .5) throw new ArgumentException("卡尺采样带超出图像范围，请把卡尺移回图像内或缩小长度/半宽。");
             }
         // 借用原图内存直接采样，只读取卡尺带经过的像素，不复制整图。
         using var lease = frame.Image.AcquirePixels();

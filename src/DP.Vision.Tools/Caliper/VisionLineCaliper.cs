@@ -29,7 +29,7 @@ public static class VisionLineCaliper
         foreach (var p in new[] { options.Start, options.End })
             foreach (int sign in new[] { -1, 1 })
                 if (!sampler.Inside(new PointD(p.X - dy * half * sign, p.Y + dx * half * sign)))
-                    throw new ArgumentException("Caliper band extends outside sampleable pixel centers.");
+                    throw new ArgumentException("卡尺采样带超出图像范围，请把卡尺移回图像内或缩小长度/半宽。");
         int count = (int)Math.Ceiling(length / scanStep) + 1; double step = length / (count - 1);
         var profile = new double[count];
         for (int i = 0; i < count; i++)

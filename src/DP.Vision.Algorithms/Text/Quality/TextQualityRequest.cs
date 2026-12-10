@@ -31,7 +31,7 @@ public sealed class TextQualityRequest
         References = references ?? throw new ArgumentNullException(nameof(references));
         if (!bounds.Fits(image))
         {
-            throw new ArgumentException("Text scope must fit the original image.", nameof(bounds));
+            throw new ArgumentException("文字检测范围超出原图，请把 ROI 移回图像内。", nameof(bounds));
         }
 
         if (threshold < 1 || threshold > 255)

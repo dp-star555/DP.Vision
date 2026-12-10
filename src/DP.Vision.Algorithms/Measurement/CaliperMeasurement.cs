@@ -34,7 +34,7 @@ public sealed class CaliperOptions
         if (!Finite(start.X) || !Finite(start.Y) || !Finite(end.X) || !Finite(end.Y) || !Finite(length) || length < 4 || length > 65535
             || halfWidth < 0 || halfWidth > 63 || !Finite(minimumGradient) || minimumGradient <= 0 || !Finite(minimumSeparation) || minimumSeparation <= 0
             || !Finite(bandSampleStep) || bandSampleStep < .1 || bandSampleStep > 10
-            || !Enum.IsDefined(typeof(ECaliperPolarity), polarity)) throw new ArgumentException("Invalid caliper sampling configuration.");
+            || !Enum.IsDefined(typeof(ECaliperPolarity), polarity)) throw new ArgumentException("卡尺采样参数无效：长度须为 4..65535 像素，半宽 0..63，最小梯度和边缘最小间距为正数，采样间隔 0.1..10。");
         BandSampleStep = bandSampleStep;
         Start = start; End = end; HalfWidth = halfWidth; MinimumGradient = minimumGradient; Polarity = polarity; MinimumSeparation = minimumSeparation;
     }

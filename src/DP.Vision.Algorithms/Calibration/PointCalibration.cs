@@ -82,7 +82,7 @@ public sealed class PlaneCalibration
         if (!Enum.IsDefined(typeof(ECalibrationModel), model)) throw new ArgumentOutOfRangeException(nameof(model));
         if (samples.Any(s => s == null)) throw new ArgumentException("Calibration samples must not contain null.", nameof(samples));
         int minimum = model == ECalibrationModel.Similarity ? 2 : model == ECalibrationModel.Affine ? 3 : 4;
-        if (samples.Count < minimum) throw new InvalidOperationException($"{model} calibration needs at least {minimum} samples.");
+        if (samples.Count < minimum) throw new InvalidOperationException($"{model} 标定至少需要 {minimum} 组点，当前只有 {samples.Count} 组。");
         foreach (var points in new[] { samples.Select(s => s.Source).ToArray(), samples.Select(s => s.Target).ToArray() })
         {
             double mx = points.Average(p => p.X), my = points.Average(p => p.Y), xx = 0, yy = 0, xy = 0;

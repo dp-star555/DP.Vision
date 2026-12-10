@@ -15,7 +15,7 @@ public sealed class RobustLineFitter : IRobustLineFitter
         if (string.IsNullOrWhiteSpace(frameId) || points.Count < 3 || points.Count > 8192 || iterations < 1 || iterations > 1024
             || (long)points.Count * iterations > 4000000 || minimumInliers < 3 || minimumInliers > points.Count
             || double.IsNaN(distanceThreshold) || double.IsInfinity(distanceThreshold) || distanceThreshold <= 0 || distanceThreshold > 1000000)
-            throw new ArgumentException("Invalid robust fit input or budget.");
+            throw new ArgumentException("鲁棒拟合参数无效：需要 3..8192 个点，迭代 1..1024 次，最少内点 ≥3 且不超过点数，距离阈值为正。");
         token.ThrowIfCancellationRequested();
         var copy = points.ToArray();
         if (copy.Any(p => double.IsNaN(p.X) || double.IsNaN(p.Y) || Math.Abs(p.X) > 1e9 || Math.Abs(p.Y) > 1e9)) throw new ArgumentException("Non-finite or excessive coordinates.");

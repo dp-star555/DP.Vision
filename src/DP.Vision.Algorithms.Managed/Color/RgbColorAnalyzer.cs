@@ -31,7 +31,7 @@ public sealed class RgbColorAnalyzer : IColorAnalyzer
             }
         }
         token.ThrowIfCancellationRequested();
-        if (count == 0) throw new InvalidOperationException("Empty inspection mask has no color mean.");
+        if (count == 0) throw new InvalidOperationException("检测区域为空，无法计算颜色均值；请检查 ROI 或掩膜。");
         return new ColorAnalysisResult(frame.FrameId, count, (double)red / count, (double)green / count, (double)blue / count);
     }
 }

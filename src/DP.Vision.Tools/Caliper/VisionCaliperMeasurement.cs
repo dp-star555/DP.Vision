@@ -369,7 +369,7 @@ public static class VisionArcCaliper
             token.ThrowIfCancellationRequested();
             double t = (double)i / (count - 1);
             foreach (var p in new[] { options.PointAt(inner, t), options.PointAt(outer, t) })
-                if (!sampler.Inside(p)) throw new ArgumentException("Caliper band extends outside sampleable pixel centers.");
+                if (!sampler.Inside(p)) throw new ArgumentException("卡尺采样带超出图像范围，请把卡尺移回图像内或缩小长度/半宽。");
             for (int b = -options.HalfWidth; b <= options.HalfWidth; b++)
             {
                 var p = options.PointAt(options.Radius + b * options.BandSampleStep, t);
