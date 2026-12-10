@@ -9,6 +9,7 @@
   :root {
     --bg: #f5f6f8; --panel: #ffffff; --raise: #fbfbfc; --ink: #0f1115; --ink2: #3a404a; --muted: #6b7280; --faint: #9ca3af; --line: #e7e9ee; --line2: #f1f2f5;
     --accent: #4f46e5; --accent-soft: #eef0ff;
+    --hover: color-mix(in srgb, var(--panel) 92%, var(--ink)); --ease: cubic-bezier(.22, .61, .36, 1);
     --stable: #15803d; --stable-soft: #e6f6ec; --pre: #b45309; --pre-soft: #fdf1e1;
     --shadow-sm: 0 1px 2px rgba(15, 17, 21, .04), 0 1px 1px rgba(15, 17, 21, .03);
     --shadow: 0 1px 2px rgba(15, 17, 21, .04), 0 4px 12px -2px rgba(15, 17, 21, .06);
@@ -22,7 +23,6 @@
       --shadow-sm: none; --shadow: 0 0 0 1px rgba(255,255,255,.02); --shadow-lg: 0 16px 40px -10px rgba(0,0,0,.6); }
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
   body { margin: 0; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
     background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; }
@@ -36,7 +36,7 @@
   .nav-in { max-width: 1240px; margin: 0 auto; height: 60px; padding: 0 28px; display: flex; align-items: center; gap: 16px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
   .brand .logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #6366f1, #4338ca); box-shadow: 0 4px 12px -2px rgba(79, 70, 229, .5); }
+    background: var(--accent); }
   .crumbs { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; min-width: 0; }
   .crumbs a:hover { color: var(--ink); }
   .crumbs .sep { color: var(--faint); }
@@ -58,25 +58,23 @@
   .iconbtn:hover { border-color: var(--faint); color: var(--ink); }
 
   main { max-width: 1240px; margin: 0 auto; padding: 28px 28px 80px; }
-  .view { animation: rise .28s ease both; }
-  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .view { animation: fadein .2s ease-out backwards; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
   /* 首页头部 */
-  .hero { position: relative; overflow: hidden; border-radius: 20px; padding: 30px 32px; margin-bottom: 30px; color: #fff;
-    background: radial-gradient(1200px 300px at 0% 0%, #6366f1 0%, transparent 60%), radial-gradient(800px 300px at 100% 100%, #0ea5e9 0%, transparent 55%), #1e1b4b; box-shadow: var(--shadow-lg); }
-  .hero::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.12) 1px, transparent 1px); background-size: 20px 20px; mask-image: linear-gradient(90deg, transparent, #000 60%); pointer-events: none; }
-  .hero h1 { margin: 0; font-size: 26px; letter-spacing: .3px; }
-  .hero p { margin: 6px 0 0; color: rgba(255,255,255,.72); font-size: 14px; }
-  .hero .feed { margin-top: 16px; display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 6px 6px 6px 12px; position: relative; z-index: 1; }
-  .hero .feed code { font: 12.5px var(--mono); }
-  .hero .feed button { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 7px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
-  .hero .feed button:hover { background: rgba(255,255,255,.28); }
-  .hero .stats { position: relative; z-index: 1; margin-top: 24px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: rgba(255,255,255,.14); border-radius: 12px; overflow: hidden; }
-  .hero .stat { background: rgba(20, 18, 60, .55); padding: 14px 18px; }
-  .hero .stat .n { font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .hero .stat .l { color: rgba(255,255,255,.66); font-size: 12.5px; }
-  .hero .stat .s { color: rgba(255,255,255,.85); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hero .stat .n small { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.7); margin-left: 4px; }
+  .hero { position: relative; border-radius: 18px; padding: 28px 30px 24px; margin-bottom: 30px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .hero h1 { margin: 0; font-size: 24px; letter-spacing: .3px; }
+  .hero p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .hero .feed { margin-top: 16px; display: inline-flex; align-items: center; gap: 10px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 5px 5px 5px 12px; }
+  .hero .feed code { font: 12.5px var(--mono); color: var(--ink2); }
+  .hero .stats { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line2); display: grid; grid-template-columns: repeat(4, 1fr); }
+  .hero .stat { padding: 0 20px; min-width: 0; }
+  .hero .stat:first-child { padding-left: 0; }
+  .hero .stat + .stat { border-left: 1px solid var(--line2); }
+  .hero .stat .n { font-size: 26px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .hero .stat .l { color: var(--muted); font-size: 12.5px; }
+  .hero .stat .s { color: var(--ink2); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero .stat .n small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 4px; }
 
   .sec { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; }
   .sec h2 { margin: 0; font-size: 17px; letter-spacing: .2px; }
@@ -86,17 +84,19 @@
 
   /* 产品线主卡片 */
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 34px; }
-  .card { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 18px 14px; box-shadow: var(--shadow);
-    transition: transform .18s ease, box-shadow .18s ease, border-color .18s; overflow: hidden; }
-  .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 84px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent); pointer-events: none; }
-  .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
+  .card { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 18px 14px; box-shadow: var(--shadow); cursor: pointer;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+    transition: transform .3s ease-out, box-shadow .15s ease-out, background-color .15s ease-out, border-color .15s ease-out; }
+  .card.tilting { transition: transform .08s linear, box-shadow .15s ease-out, background-color .15s ease-out, border-color .15s ease-out; }
+  .card:hover { --lift: -2px; box-shadow: var(--shadow-lg); border-color: var(--faint); background: color-mix(in srgb, var(--panel) 96%, var(--ink)); }
+  .card:hover .ico { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
   .card .top { display: flex; align-items: center; gap: 12px; position: relative; }
-  .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: #fff; flex: none;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 82%, #fff), var(--c)); box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--c) 60%, transparent); }
+  .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: var(--ink2); flex: none;
+    background: var(--raise); border: 1px solid var(--line); transition: color .15s ease-out, border-color .15s ease-out; }
   .card .nm { font-weight: 700; font-size: 16px; line-height: 1.3; }
   .card .repo { font: 12px var(--mono); color: var(--muted); }
   .card .go { margin-left: auto; color: var(--faint); transition: transform .18s, color .18s; }
-  .card:hover .go { transform: translateX(3px); color: var(--c); }
+  .card:hover .go { transform: translateX(3px); color: var(--accent); }
   .card .ver { margin-top: 16px; display: flex; align-items: center; gap: 8px; position: relative; min-width: 0; }
   .card .ver b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card .ver .tag { flex: none; }
@@ -109,14 +109,14 @@
   .card .foot { margin-top: 12px; display: flex; align-items: flex-end; gap: 10px; }
   .card .foot .when { font-size: 12px; color: var(--muted); }
   .spark { margin-left: auto; display: flex; align-items: flex-end; gap: 2px; height: 22px; }
-  .spark i { width: 5px; border-radius: 2px; background: color-mix(in srgb, var(--c) 70%, transparent); min-height: 2px; }
+  .spark i { width: 5px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); min-height: 2px; }
   .spark i.z { background: var(--line); }
 
   /* 徽标 */
   .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; white-space: nowrap; line-height: 1.65; }
   .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .tag.stable { background: var(--stable-soft); color: var(--stable); }
-  .tag.pre { background: var(--pre-soft); color: var(--pre); }
+  .tag.pre { background: var(--line2); color: var(--muted); }
   .tag.hidden { background: var(--line2); color: var(--muted); }
   .role { display: inline-block; font-size: 11.5px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; line-height: 1.75; background: var(--panel); }
   .role.core { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
@@ -135,14 +135,13 @@
   .recent .t3 { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
   /* 产品线页头 */
-  .banner { position: relative; overflow: hidden; border-radius: 18px; padding: 26px 28px 22px; margin-bottom: 22px; border: 1px solid color-mix(in srgb, var(--c) 25%, var(--line));
-    background: radial-gradient(900px 260px at 0% 0%, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%), var(--panel); box-shadow: var(--shadow); }
+  .banner { position: relative; border-radius: 18px; padding: 26px 28px 22px; margin-bottom: 22px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
   .banner .row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .banner .ico { width: 54px; height: 54px; border-radius: 15px; }
   .banner h1 { margin: 0; font-size: 24px; line-height: 1.25; }
   .banner .repo { font: 12.5px var(--mono); color: var(--muted); }
   .banner .facts { margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .banner .fact { background: color-mix(in srgb, var(--panel) 75%, transparent); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .banner .fact { background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
   .banner .fact .k { font-size: 12px; color: var(--muted); }
   .banner .fact .v { font-weight: 650; font-size: 15px; margin-top: 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .banner .fact .v.mono { font: 600 14.5px var(--mono); }
@@ -156,7 +155,7 @@
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
   .tabs a { padding: 10px 14px; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tabs a:hover { color: var(--ink); }
-  .tabs a.on { color: var(--ink); border-color: var(--c, var(--accent)); }
+  .tabs a.on { color: var(--ink); border-color: var(--accent); }
   .tabs a small { font-weight: 500; color: var(--faint); margin-left: 4px; }
 
   /* 包列表 */
@@ -187,11 +186,11 @@
   .error { color: #dc2626; }
 
   /* 关系图 */
-  .graph { position: relative; overflow: auto; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+  .graph { position: relative; overflow: hidden; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
   .graph svg { display: block; margin: 0 auto; font-family: inherit; }
   .ghint { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line2); font-size: 12.5px; color: var(--muted); min-height: 46px; }
   .ghint b { color: var(--ink); }
-  .ghint .up { color: #2563eb; font-weight: 600; } .ghint .down { color: #d97706; font-weight: 600; }
+  .ghint .up { color: var(--accent); font-weight: 600; } .ghint .down { color: var(--ink); font-weight: 600; }
   .ghint .r { margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .lg { display: inline-flex; align-items: center; gap: 5px; }
   .lg i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--ink2); }
@@ -201,6 +200,7 @@
   .gedge { fill: none; stroke: var(--faint); stroke-width: 1.5; opacity: .6; transition: opacity .15s, stroke .15s; }
   .gedge.cross { stroke-width: 2; opacity: .8; }
   .gedge.extra { stroke-dasharray: 4 4; opacity: .35; }
+  .gedge.chain { stroke-width: 1.8; opacity: .75; }
   .gnode { cursor: pointer; transition: opacity .15s; }
   .gnode rect.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; filter: drop-shadow(0 1px 1.5px rgba(15,17,21,.06)); transition: stroke .15s, stroke-width .15s; }
   .gnode.core rect.box { stroke: var(--c); stroke-width: 2; fill: color-mix(in srgb, var(--c) 9%, var(--panel)); }
@@ -215,7 +215,7 @@
   .graph.focus .gnode.on { opacity: 1; }
   .graph.focus .gnode.self rect.box { stroke: var(--ink); stroke-width: 2.5; }
   .graph.focus .gedge.on { opacity: .95; stroke-width: 2.4; }
-  .graph.focus .gedge.on.up { stroke: #2563eb; } .graph.focus .gedge.on.down { stroke: #d97706; }
+  .graph.focus .gedge.on.up { stroke: var(--accent) !important; } .graph.focus .gedge.on.down { stroke: var(--ink) !important; }
   .gcount { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; transition: opacity .15s; }
   .gbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink2); cursor: pointer; }
@@ -250,7 +250,7 @@
   .hist li { position: relative; padding: 8px 0 8px 18px; display: flex; align-items: center; gap: 10px; border-left: 2px solid var(--line); }
   .hist li::before { content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--panel); border: 2px solid var(--faint); }
   .hist li.stable::before { border-color: var(--stable); background: var(--stable); }
-  .hist li.pre::before { border-color: var(--pre); }
+  .hist li.pre::before { border-color: var(--faint); }
   .hist li:first-child::before { box-shadow: 0 0 0 4px var(--accent-soft); }
   .hist .d { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .more { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 18px 14px; font-size: 13px; font-weight: 600; }
@@ -264,7 +264,77 @@
   .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px); background: var(--ink); color: var(--panel); padding: 9px 18px; border-radius: 10px; opacity: 0; transition: all .2s; pointer-events: none; z-index: 50; font-size: 13.5px; box-shadow: var(--shadow-lg); }
   .toast.show { opacity: .96; transform: translateX(-50%); }
 
-  @media (max-width: 1080px) { .grid2, .cols { grid-template-columns: 1fr; } .banner .facts { grid-template-columns: 1fr 1fr; } }
+  /* 悬停反馈：上移 2px、阴影加深、背景加深，150ms */
+  .iconbtn, .snip button, .hero .feed button, .chip, .zctl button, .ddbtn, .totop { transition: transform .15s ease-out, box-shadow .15s ease-out, background-color .15s ease-out, border-color .15s ease-out, color .15s ease-out; cursor: pointer; }
+  .iconbtn:hover, .snip button:hover, .hero .feed button:hover, .chip:hover, .zctl button:hover, .totop:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); background: var(--hover); }
+  .hero .feed button { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 3px 10px; font-size: 12.5px; color: var(--ink2); }
+  .card2, .panel { transition: box-shadow .15s ease-out; }
+  .recent a, .rlist a, .deps a.d, .suggest a, .ddmenu a, .toc a, tbody tr[data-href] td { transition: background-color .15s ease-out, color .15s ease-out; }
+  .recent a:hover, .rlist a:hover, .deps a.d:hover, tbody tr[data-href]:hover td { background: var(--hover); }
+
+  /* 顶栏下拉菜单：展开 0.2 秒，离开后稍等再收起，斜着移过去也不会断 */
+  .dd { position: relative; }
+  .ddbtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
+  .ddbtn svg { transition: transform .2s ease-out; }
+  .dd.open .ddbtn, .ddbtn:hover { background: var(--hover); color: var(--ink); }
+  .dd.open .ddbtn svg { transform: rotate(180deg); }
+  .ddmenu { position: absolute; left: 0; top: calc(100% + 8px); width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+    opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.98); transform-origin: top left; transition: opacity .2s ease-out, transform .2s ease-out, visibility 0s linear .2s; }
+  .ddmenu::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+  .dd.open .ddmenu { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease-out, transform .2s ease-out, visibility 0s; }
+  .ddmenu a { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; }
+  .ddmenu a:hover { background: var(--hover); }
+  .ddmenu .ico { width: 30px; height: 30px; border-radius: 8px; }
+  .ddmenu .t { font-weight: 600; font-size: 13.5px; line-height: 1.3; } .ddmenu .r { font: 11.5px var(--mono); color: var(--muted); }
+  .ddmenu .n { font-size: 12px; color: var(--muted); }
+  .ddmenu hr { border: 0; border-top: 1px solid var(--line2); margin: 6px 4px; }
+  .ddmenu a.plain { grid-template-columns: 1fr; padding: 8px 10px; font-size: 13px; color: var(--ink2); }
+  .suggest { display: block; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s ease-out, transform .2s ease-out, visibility 0s linear .2s; }
+  .suggest.show { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease-out, transform .2s ease-out, visibility 0s; }
+
+  /* 关系图画布：拖动平移，Ctrl+滚轮或按钮缩放，可全屏 */
+  .graph.zoom { cursor: grab; touch-action: none; user-select: none; }
+  .graph.zoom.dragging { cursor: grabbing; }
+  .gstage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .gstage.anim { transition: transform .25s var(--ease); }
+  .gstage svg { margin: 0; }
+  .zctl { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(6px);
+    border: 1px solid var(--line); border-radius: 10px; padding: 4px; box-shadow: var(--shadow); cursor: default; z-index: 2; }
+  .zctl button { border: 1px solid transparent; background: none; min-width: 28px; height: 28px; border-radius: 7px; font-size: 13px; color: var(--ink2); padding: 0 8px; display: inline-grid; place-items: center; }
+  .zctl .zv { font: 12px var(--mono); color: var(--muted); min-width: 44px; text-align: center; }
+  .zctl .zh { font-size: 11.5px; color: var(--faint); padding: 0 6px; white-space: nowrap; }
+  .panel.gfull { position: fixed; inset: 16px; z-index: 60; display: flex; flex-direction: column; box-shadow: 0 0 0 100vmax rgba(10, 12, 16, .45), var(--shadow-lg); }
+  .panel.gfull .graph { flex: 1; height: auto !important; }
+
+  /* 包页目录 */
+  .cols aside { position: sticky; top: 80px; }
+  .toc { padding: 8px; }
+  .toc .h { font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 10px 4px; }
+  .toc a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--ink2); cursor: pointer; position: relative; }
+  .toc a::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: transparent; transition: background-color .2s ease-out; }
+  .toc a:hover { background: var(--hover); color: var(--ink); }
+  .toc a.on { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+  .toc a.on::before { background: var(--accent); }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+  /* 回到顶部 */
+  .totop { position: fixed; right: 28px; bottom: 28px; z-index: 30; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink2);
+    display: grid; place-items: center; box-shadow: var(--shadow-lg); opacity: 0; visibility: hidden; transform: translateY(12px);
+    transition: opacity .25s ease-out, transform .25s ease-out, visibility 0s linear .25s, background-color .15s ease-out, box-shadow .15s ease-out; }
+  .totop.show { opacity: 1; visibility: visible; transform: none; transition: opacity .25s ease-out, transform .25s ease-out, visibility 0s, background-color .15s ease-out, box-shadow .15s ease-out; }
+  .totop.show:hover { transform: translateY(-2px); }
+
+  /* 滚动渐显：进入视口 15% 时从下方 24px 淡入，400ms，同组依次延迟 80ms，只播一次 */
+  .rv { opacity: 0; transform: translateY(24px); }
+  .rv.in { opacity: 1; transform: none; transition: opacity .4s var(--ease) var(--d, 0ms), transform .4s var(--ease) var(--d, 0ms); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+    .rv { opacity: 1; transform: none; }
+  }
+
+  @media (max-width: 1080px) { .grid2, .cols { grid-template-columns: 1fr; } .cols aside { position: static; } .banner .facts { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 760px) {
     .nav-in, main { padding-left: 16px; padding-right: 16px; } .crumbs, .gsearch kbd { display: none; } .gsearch input, .gsearch input:focus { width: 170px; }
     .hero .stats { grid-template-columns: 1fr 1fr; } .hide-sm { display: none; } .search input { width: 100%; } .search { flex: 1; }
@@ -275,6 +345,7 @@
 <body>
 <header class="nav"><div class="nav-in">
   <a class="brand" href="#/"><span class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg></span>DP 包源</a>
+  <div class="dd" id="dd"><button class="ddbtn" id="ddbtn" aria-haspopup="true">产品线<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddmenu" id="ddmenu"></div></div>
   <nav class="crumbs" id="crumbs"></nav>
   <span class="spacer"></span>
   <div class="gsearch">
@@ -287,21 +358,22 @@
 
 <main id="app"><div class="empty">正在读取包源…</div></main>
 <div class="toast" id="toast"></div>
+<button class="totop" id="totop" title="回到顶部" aria-label="回到顶部"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 
 <script>
 // ========== 配置 ==========
 // 分类：包里带 dpcat-xxx 标签时用标签，否则按包名前缀推断。新增仓库在这里加一行即可。
 const CATEGORIES = [
-  { key: "vision", name: "视觉", repo: "DP.Vision", color: "#2563eb", icon: "eye", blurb: "图像、算法接口与 OpenCV/HALCON 后端、相机采集、画布界面", prefixes: ["DP.Vision", "DP.Plugins"] },
-  { key: "inspection", name: "标签检测", repo: "DP.LabelInspection", color: "#0891b2", icon: "tag", blurb: "标签读码、文字、定位与缺陷检测的流程和工作台", prefixes: ["DP.LabelInspection"] },
-  { key: "motion", name: "运动控制", repo: "DP.Motion", color: "#7c3aed", icon: "move", blurb: "轴、IO、插补与运动卡驱动", prefixes: ["DP.Motion"] },
-  { key: "device", name: "设备通信", repo: "DP.TagEngine", color: "#ea580c", icon: "plug", blurb: "PLC/设备标签引擎、协议驱动与设备包", prefixes: ["DP.TagEngine"] },
-  { key: "hmi", name: "HMI 界面", repo: "DP.TagEngine", color: "#db2777", icon: "monitor", blurb: "把界面控件绑定到设备标签", prefixes: ["DP.TagHmi"] },
-  { key: "secs", name: "SECS/GEM 半导体", repo: "DP.Secs4EQ", color: "#0d9488", icon: "chip", blurb: "设备端 HSMS / SECS-II / GEM 通信", prefixes: ["DP.Secs4EQ"] },
-  { key: "workflow", name: "流程引擎", repo: "DP.WorkFlow", color: "#4f46e5", icon: "flow", blurb: "可视化流程编排", prefixes: ["DP.WorkFlow"] },
-  { key: "ui", name: "界面组件", repo: "ModernUI", color: "#64748b", icon: "layout", blurb: "WinForms 现代化控件与多语言资源", prefixes: ["ModernUI"] },
+  { key: "vision", name: "视觉", repo: "DP.Vision", color: "var(--accent)", icon: "eye", blurb: "图像、算法接口与 OpenCV/HALCON 后端、相机采集、画布界面", prefixes: ["DP.Vision", "DP.Plugins"] },
+  { key: "inspection", name: "标签检测", repo: "DP.LabelInspection", color: "var(--accent)", icon: "tag", blurb: "标签读码、文字、定位与缺陷检测的流程和工作台", prefixes: ["DP.LabelInspection"] },
+  { key: "motion", name: "运动控制", repo: "DP.Motion", color: "var(--accent)", icon: "move", blurb: "轴、IO、插补与运动卡驱动", prefixes: ["DP.Motion"] },
+  { key: "device", name: "设备通信", repo: "DP.TagEngine", color: "var(--accent)", icon: "plug", blurb: "PLC/设备标签引擎、协议驱动与设备包", prefixes: ["DP.TagEngine"] },
+  { key: "hmi", name: "HMI 界面", repo: "DP.TagEngine", color: "var(--accent)", icon: "monitor", blurb: "把界面控件绑定到设备标签", prefixes: ["DP.TagHmi"] },
+  { key: "secs", name: "SECS/GEM 半导体", repo: "DP.Secs4EQ", color: "var(--accent)", icon: "chip", blurb: "设备端 HSMS / SECS-II / GEM 通信", prefixes: ["DP.Secs4EQ"] },
+  { key: "workflow", name: "流程引擎", repo: "DP.WorkFlow", color: "var(--accent)", icon: "flow", blurb: "可视化流程编排", prefixes: ["DP.WorkFlow"] },
+  { key: "ui", name: "界面组件", repo: "ModernUI", color: "var(--accent)", icon: "layout", blurb: "WinForms 现代化控件与多语言资源", prefixes: ["ModernUI"] },
 ];
-const OTHER = { key: "other", name: "其他", repo: "", color: "#94a3b8", icon: "box", blurb: "", prefixes: [] };
+const OTHER = { key: "other", name: "其他", repo: "", color: "var(--faint)", icon: "box", blurb: "", prefixes: [] };
 // 包的角色：主体包是这条产品线的基础，必须先引用；功能包按需加。包里带 dprole-xxx 标签时用标签。
 const CORE_IDS = ["DP.Vision", "DP.Vision.Algorithms", "DP.Vision.Acquisition.Abstractions", "DP.LabelInspection.Contracts",
   "DP.LabelInspection.Core", "DP.Motion", "DP.TagEngine.Core", "DP.TagHmi", "DP.Secs4EQ", "DP.WorkFlow", "ModernUI.WinForms"];
@@ -449,6 +521,7 @@ async function load() {
         versions, latest, stable, frameworks: latest?.frameworks || [], category: categoryOf(p.id, tags), role: roleOf(p.id, tags) };
     }));
     state.loaded = true; state.error = "";
+    drawMenu();
     $("updated").textContent = `${fmtDate(new Date().toISOString()).slice(11)} 读取`;
   } catch (e) {
     state.error = e.message; $("updated").textContent = "刷新";
@@ -544,7 +617,7 @@ function route() {
 function crumbs(items) {
   $("crumbs").innerHTML = items.length ? `<span class="sep">/</span>` + items.map((x, i) => i === items.length - 1 ? `<b>${x.html ?? esc(x.t)}</b>` : `<a href="${x.href}">${esc(x.t)}</a><span class="sep">/</span>`).join("") : "";
 }
-function mount(html) { $("app").innerHTML = `<div class="view">${html}</div>`; window.scrollTo({ top: 0 }); }
+function mount(html) { $("app").innerHTML = `<div class="view">${html}</div>`; window.scrollTo(0, 0); queueMicrotask(enhance); }
 window.addEventListener("hashchange", route);
 
 // ========== 首页 ==========
@@ -621,7 +694,7 @@ function viewLine(c, tab) {
     <div id="tab"></div>`);
   if (tab === "packages") $("tab").innerHTML = pkgTable(l.pkgs, false);
   else if (tab === "releases") $("tab").innerHTML = releaseList(c);
-  else $("tab").innerHTML = `<div class="panel"><div class="ghint"><span>中间是<b>主体包</b>（必须先引用），右边按类型列出<b>功能包</b>（按需引用），左边是它用到的<b>其他产品线</b>的包。点方块进入那个包。</span></div><div class="graph">${treeSvg(l)}</div></div>`;
+  else { $("tab").innerHTML = `<div class="panel"><div class="ghint"><span>中间是<b>主体包</b>（必须先引用），右边按类型列出<b>功能包</b>（按需引用）；依赖其他功能包的包<b>挂在那个包后面</b>；左边是它用到的<b>其他产品线</b>的包。点方块进入那个包。</span></div><div class="graph" id="tgraph">${treeSvg(l)}</div></div>`; zoomify($("tgraph")); }
 }
 function releaseList(c) {
   const rel = releases(p => p.category === c);
@@ -703,17 +776,18 @@ function viewPkg(p) {
       <div>
         ${miniGraph(p)}
         ${depsCard(p)}
-        <div class="card2"><h3>版本历史 <small>${p.versions.length} 个版本</small></h3>
+        <div class="card2" id="s-hist" data-toc="版本历史"><h3>版本历史 <small>${p.versions.length} 个版本</small></h3>
           <ul class="hist">${shown.map(v => `<li class="${isPre(v.version) ? "pre" : "stable"}"><span class="mono">${esc(v.version)}</span>${kindTag(v.version)}${v.listed === false ? `<span class="tag hidden">已隐藏</span>` : ""}
             <span class="d">${esc(fmtDate(v.published))}${v.downloads ? ` · 下载 ${v.downloads}` : ""}</span></li>`).join("")}</ul>
           ${p.versions.length > shown.length ? `<button class="more" id="more">显示全部 ${p.versions.length} 个版本</button>` : ""}</div>
       </div>
       <aside>
-        <div class="card2"><h3>安装 <small>${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}</small></h3><div class="body">
+        <div class="toc card2" id="toc"></div>
+        <div class="card2" id="s-install"><h3>安装 <small>${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}</small></h3><div class="body">
           <div class="snipl">项目文件 .csproj</div><div class="snip"><code>${esc(pr)}</code><button data-copy="${esc(pr)}" data-label="引用">复制</button></div>
           <div class="snipl">命令行</div><div class="snip"><code>${esc(cli)}</code><button data-copy="${esc(cli)}" data-label="命令">复制</button></div>
           <div class="sub" style="margin-top:8px">依赖的包会由 NuGet 自动一起安装。</div></div></div>
-        <div class="card2"><h3>信息</h3><div class="body"><dl class="kv">
+        <div class="card2" id="s-info"><h3>信息</h3><div class="body"><dl class="kv">
           <dt>产品线</dt><dd><a href="${lineHref(c)}">${esc(c.name)}</a></dd>
           <dt>仓库</dt><dd class="mono">${esc(c.repo || "—")}</dd>
           <dt>类型</dt><dd>${p.role.key === "core" ? "主体包" : "功能包 · " + esc(p.role.name)}</dd>
@@ -735,7 +809,7 @@ function depsCard(p) {
     return q ? `<a class="d" href="${pkgHref(q)}"><div class="nm">${esc(d.id)}${roleTag(q.role)}</div><div class="rg">${esc(rangeText(d.range))}</div><div class="meta">${meta}</div></a>`
       : `<div class="d"><div class="nm">${esc(d.id)}</div><div class="rg">${esc(rangeText(d.range))}</div><div class="meta">${meta}</div></div>`;
   };
-  return `<div class="card2 deps"><h3>依赖 <small>${esc(p.latest?.version || "")} · 按目标框架合并</small></h3>
+  return `<div class="card2 deps" id="s-deps" data-toc="依赖"><h3>依赖 <small>${esc(p.latest?.version || "")} · 按目标框架合并</small></h3>
     <div class="dsub" style="border-top:0">本包源里的包（${inner.length}）</div>${inner.length ? inner.map(depRow).join("") : `<div class="dnote">不依赖本包源里的其他包。</div>`}
     <div class="dsub">第三方包 · nuget.org（${outer.length}）</div>${outer.length ? outer.map(depRow).join("") : `<div class="dnote">没有第三方依赖。</div>`}
     <div class="dsub">被这些包依赖（${users.length}）</div>${users.length ? users.map(u => `<a class="d" href="${pkgHref(u)}"><div class="nm">${esc(u.id)}${roleTag(u.role)}</div><div class="rg">${esc(u.latest?.version || "")}</div></a>`).join("") : `<div class="dnote">本包源里没有包依赖它。</div>`}
@@ -824,8 +898,8 @@ function lineGraph(lines) {
       <rect class="box" width="${opt.w}" height="${opt.h}" rx="12"/><rect class="bar" width="5" height="${opt.h}" rx="2.5"/>
       <text class="t2" x="18" y="27" style="font-size:14.5px">${esc(l.c.name)}</text><text class="t1" x="${opt.w - 14}" y="26" text-anchor="end">${l.pkgs.length} 个包</text>
       <text class="t3" x="18" y="49">${esc(fit(l.latest || "—", opt.w - 36, 11.5))}</text></g>`; }).join("") + `</svg>`;
-  $("graph").innerHTML = svg;
-  const base = `<span>鼠标移到方块上看上下游，点击进入产品线</span><span class="r"><span class="lg"><i style="border-color:#2563eb;background:#2563eb"></i>依赖的</span><span class="lg"><i style="border-color:#d97706;background:#d97706"></i>使用它的</span></span>`;
+  $("graph").innerHTML = svg; zoomify($("graph"));
+  const base = `<span>鼠标移到方块上看上下游，点击进入产品线</span><span class="r"><span class="lg"><i style="border-color:var(--accent);background:var(--accent)"></i>依赖的</span><span class="lg"><i style="border-color:var(--ink);background:var(--ink)"></i>使用它的</span></span>`;
   wireGraph(L, n => n.c.key, k => lines.find(l => l.c.key === k), base,
     (n, up, down) => `<b>${esc(n.c.name)}</b><span>依赖 <span class="up">${up.size}</span> 条：${esc([...up].map(x => x.c.name).join("、") || "无")}</span><span>被 <span class="down">${down.size}</span> 条使用：${esc([...down].map(x => x.c.name).join("、") || "无")}</span>`,
     n => location.hash = lineHref(n.c));
@@ -849,7 +923,7 @@ function pkgGraph() {
     return `<g class="gnode ${core ? "core" : ""} ${ctx.has(p) ? "ctx" : ""}" data-k="${esc(p.id)}" style="--c:${p.category.color}" transform="translate(${x},${y})">
       <title>${esc(p.id)}\n${esc(p.description)}</title><rect class="box" width="${opt.w}" height="${opt.h}" rx="9"/><rect class="bar" width="4" height="${opt.h}" rx="2"/>
       <text class="t1" x="14" y="18">${esc(p.category.name)} · ${core ? "主体包" : esc(p.role.name)}</text><text class="t2" x="14" y="36">${esc(fit(shortName(p), opt.w - 26, 13))}</text></g>`; }).join("") + `</svg>`;
-  $("graph").innerHTML = svg;
+  $("graph").innerHTML = svg; zoomify($("graph"));
   const base = `<span>${ui.cat === "all" ? "全部包" : `只看 <b>${esc(catByKey(ui.cat).name)}</b>，虚线框是相关的其他产品线的包`}。鼠标移到方块上看上下游，点击进入包页</span><span class="r"><span class="lg"><i class="core"></i>主体包</span><span class="lg"><i></i>功能包</span></span>`;
   wireGraph(L, n => n.id, k => findPkg(k), base,
     (n, up, down) => `<b>${esc(n.id)}</b><span>依赖 <span class="up">${up.size}</span> 个（含间接）</span><span>被 <span class="down">${down.size}</span> 个使用</span>`,
@@ -877,19 +951,41 @@ function wireGraph(L, keyOf, find, base, infoText, open) {
 }
 
 // 产品线结构（导图）：中间是主体包，右边按类型分组列出功能包，左边是它用到的其他产品线的包。
+// 功能包如果依赖同产品线的其他功能包，就挂在那个包的后面（依赖多个时挂在层级最深的那个后面），形成一条链。
 function treeSvg(l) {
   const own = new Set(l.pkgs), cores = l.cores.length ? l.cores : [l.pkgs[0]], feats = l.pkgs.filter(p => !cores.includes(p));
   const ext = [...new Set(l.pkgs.flatMap(p => mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && !own.has(q))))]
     .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || a.id.localeCompare(b.id));
-  const groups = ROLES.filter(r => r.key !== "core").map(r => ({ r, items: feats.filter(p => p.role === r).sort((a, b) => a.id.localeCompare(b.id)) })).filter(g => g.items.length);
-  const W = { ext: 210, core: 300, grp: 108, leaf: 260 }, GX = 70, LH = 48, LG = 8, GG = 20, CH = 56, CG = 10, pad = 22;
+  const inLine = p => [...new Set(mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && q !== p && own.has(q) && !cores.includes(q)))];
+  const parent = new Map(), depth = new Map();
+  const depthOf = (p, trail = new Set()) => {
+    if (depth.has(p)) return depth.get(p);
+    if (trail.has(p)) return -1;
+    trail.add(p);
+    let best = null, bd = -1;
+    for (const q of inLine(p)) { const d = depthOf(q, trail); if (d < 0) continue; if (d > bd || (d === bd && q.id < best.id)) { bd = d; best = q; } }
+    trail.delete(p);
+    if (best) parent.set(p, best);
+    depth.set(p, best ? bd + 1 : 0);
+    return depth.get(p);
+  };
+  feats.forEach(p => depthOf(p));
+  const kids = p => feats.filter(x => parent.get(x) === p).sort((a, b) => a.id.localeCompare(b.id));
+  const roots = feats.filter(p => !parent.has(p));
+  const groups = ROLES.filter(r => r.key !== "core").map(r => ({ r, items: roots.filter(p => p.role === r).sort((a, b) => a.id.localeCompare(b.id)) })).filter(g => g.items.length);
+  const maxD = Math.max(0, ...feats.map(p => depth.get(p)));
+  const W = { ext: 210, core: 300, grp: 108, leaf: 250 }, GX = 70, KX = 56, LH = 48, LG = 8, GG = 20, CH = 56, CG = 10, pad = 22;
   const X = { ext: pad, core: pad + (ext.length ? W.ext + GX : 0) };
   X.grp = X.core + W.core + GX; X.leaf = X.grp + W.grp + 44;
-  const leafH = groups.reduce((a, g) => a + g.items.length * (LH + LG) - LG, 0) + Math.max(0, groups.length - 1) * GG;
+  const leafX = d => X.leaf + d * (W.leaf + KX);
+  const subH = new Map();
+  const sh = p => { if (subH.has(p)) return subH.get(p); const k = kids(p); const v = k.length ? Math.max(LH, k.reduce((a, q) => a + sh(q), 0) + (k.length - 1) * LG) : LH; subH.set(p, v); return v; };
+  const listH = items => items.reduce((a, p) => a + sh(p), 0) + Math.max(0, items.length - 1) * LG;
+  const leafH = groups.reduce((a, g) => a + listH(g.items), 0) + Math.max(0, groups.length - 1) * GG;
   const coreH = cores.length * (CH + CG) - CG, extH = ext.length ? ext.length * (LH + LG) - LG : 0;
-  const H = Math.max(leafH, coreH, extH, CH), height = H + pad * 2, width = (groups.length ? X.leaf + W.leaf : X.core + W.core) + pad, mid = pad + H / 2;
+  const H = Math.max(leafH, coreH, extH, CH), height = H + pad * 2, width = (groups.length ? leafX(maxD) + W.leaf : X.core + W.core) + pad, mid = pad + H / 2;
   const extraText = p => {
-    const x = mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && q !== p && !(q.category === p.category && cores.includes(q)));
+    const x = mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && q !== p && q !== parent.get(p) && !(q.category === p.category && cores.includes(q)));
     if (!x.length) return ""; const names = x.map(q => (q.category === p.category ? "" : q.category.name + "/") + shortName(q));
     return "还依赖 " + names.slice(0, 2).join("、") + (names.length > 2 ? ` 等 ${names.length} 个` : "");
   };
@@ -901,22 +997,31 @@ function treeSvg(l) {
       ${sub ? `<text class="t1" x="${w - 10}" y="${extra ? 21 : h / 2 + 4}" text-anchor="end">${esc(sub)}</text>` : ""}
       ${extra ? `<text class="t1" x="15" y="${h - 10}">${esc(fit(extra, w - 24, 11))}</text>` : ""}</g>`;
   };
-  const curve = (x1, y1, x2, y2, color, arrow, cls = "cross") => `<path class="gedge ${cls}" d="M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}" style="stroke:${color}" ${arrow ? 'marker-end="url(#arw)"' : ""}/>`;
-  let svg = `<svg xmlns="${SVGNS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${arrowDefs}`;
+  const curve = (x1, y1, x2, y2, arrow, cls = "cross") => `<path class="gedge ${cls}" d="M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}" style="stroke:var(--accent)" ${arrow ? 'marker-end="url(#arw)"' : ""}/>`;
+  let edges = "", nodes = "";
+  // 放一个功能包和挂在它后面的包：父节点在自己整棵子树的竖直中间
+  const place = (p, d, top) => {
+    const h = sh(p), ny = top + h / 2 - LH / 2, x = leafX(d), k = kids(p);
+    nodes += node(p, x, ny, W.leaf, LH, { extra: true });
+    let ky = top + (h - listH(k)) / 2;
+    for (const q of k) { const qh = sh(q); edges += curve(x + W.leaf, ny + LH / 2, leafX(d + 1), ky + qh / 2, false, "chain"); place(q, d + 1, ky); ky += qh + LG; }
+  };
   const ey0 = mid - extH / 2;
-  ext.forEach((q, i) => { const y = ey0 + i * (LH + LG); svg += curve(X.core, mid, X.ext + W.ext + 6, y + LH / 2, q.category.color, true) + node(q, X.ext, y, W.ext, LH, { ctx: true }); });
+  ext.forEach((q, i) => { const y = ey0 + i * (LH + LG); edges += curve(X.core, mid, X.ext + W.ext + 6, y + LH / 2, true); nodes += node(q, X.ext, y, W.ext, LH, { ctx: true }); });
   let y = mid - leafH / 2;
   for (const g of groups) {
-    const gh = g.items.length * (LH + LG) - LG, gy = y + gh / 2;
-    svg += curve(X.core + W.core, mid, X.grp, gy, l.c.color, false);
-    svg += `<g transform="translate(${X.grp},${gy - 16})"><rect width="${W.grp}" height="32" rx="16" style="fill:color-mix(in srgb, ${l.c.color} 14%, var(--panel));stroke:${l.c.color};stroke-width:1.3"/>
+    const gh = listH(g.items), gy = y + gh / 2;
+    edges += curve(X.core + W.core, mid, X.grp, gy, false);
+    nodes += `<g transform="translate(${X.grp},${gy - 16})"><rect width="${W.grp}" height="32" rx="16" style="fill:var(--accent-soft);stroke:color-mix(in srgb, var(--accent) 45%, var(--line));stroke-width:1.2"/>
       <text x="${W.grp / 2}" y="21" text-anchor="middle" style="font-size:12.5px;font-weight:650;fill:var(--ink)">${esc(g.r.name)} · ${g.items.length}</text></g>`;
-    g.items.forEach((p, i) => { const ly = y + i * (LH + LG); svg += curve(X.grp + W.grp, gy, X.leaf, ly + LH / 2, l.c.color, false, "") + node(p, X.leaf, ly, W.leaf, LH, { extra: true }); });
+    let iy = y;
+    for (const p of g.items) { edges += curve(X.grp + W.grp, gy, X.leaf, iy + sh(p) / 2, false, ""); place(p, 0, iy); iy += sh(p) + LG; }
     y += gh + GG;
   }
   const cy0 = mid - coreH / 2;
-  cores.forEach((p, i) => { svg += node(p, X.core, cy0 + i * (CH + CG), W.core, CH, { full: true, extra: true }); });
-  return svg + `</svg>`;
+  cores.forEach((p, i) => { nodes += node(p, X.core, cy0 + i * (CH + CG), W.core, CH, { full: true, extra: true }); });
+  if (maxD > 0) for (let d = 1; d <= maxD; d++) nodes += `<text class="gcol" x="${leafX(d)}" y="${pad - 6}">依赖左边的包</text>`;
+  return `<svg xmlns="${SVGNS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${arrowDefs}${edges}${nodes}</svg>`;
 }
 // 包页的小关系图：左边是它依赖的包，中间是它，右边是用到它的包（只看直接关系）。
 function miniGraph(p) {
@@ -935,7 +1040,149 @@ function miniGraph(p) {
       <title>${esc(n.id)}</title><rect class="box" width="${w}" height="${h}" rx="9" ${n === p ? 'style="stroke:var(--ink);stroke-width:2.5"' : ""}/><rect class="bar" width="4" height="${h}" rx="2"/>
       <text class="t1" x="14" y="17">${esc(n.category.name)} · ${n.role.key === "core" ? "主体包" : esc(n.role.name)}</text>
       <text class="t2" x="14" y="35">${esc(fit(shortName(n), w - 24, 13))}</text></g>`).join("");
-  return `<div class="card2"><h3>关系图 <small>只画直接依赖，点方块进入那个包</small></h3><div class="graph" style="padding:4px 8px">${svg}</svg></div></div>`;
+  return `<div class="card2" id="s-graph" data-toc="关系图"><h3>关系图 <small>只画直接依赖，点方块进入那个包</small></h3><div class="graph" style="padding:4px 8px">${svg}</svg></div></div>`;
+}
+
+
+// ========== 动效 ==========
+const RM = matchMedia("(prefers-reduced-motion: reduce)");
+function smoothTo(y, ms = 400, done) {
+  const from = scrollY, to = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)), t0 = performance.now();
+  if (RM.matches || Math.abs(to - from) < 2) { scrollTo(0, to); done?.(); return; }
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const step = now => { const t = Math.min(1, (now - t0) / ms); scrollTo(0, from + (to - from) * ease(t)); t < 1 ? requestAnimationFrame(step) : done?.(); };
+  requestAnimationFrame(step);
+}
+// 滚动渐显：元素进入视口 15% 时淡入上移，同一组依次延迟 80ms，只播一次
+let revealIO = null;
+function reveal(root) {
+  if (RM.matches || !("IntersectionObserver" in window)) return;
+  revealIO ||= new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting || (e.intersectionRatio < .15 && e.intersectionRect.height < innerHeight * .15)) continue;
+      const el = e.target; revealIO.unobserve(el); el.classList.add("in");
+      setTimeout(() => { el.classList.remove("rv", "in"); el.style.removeProperty("--d"); }, 420 + (parseInt(el.style.getPropertyValue("--d")) || 0));
+    }
+  }, { threshold: [0, .15] });
+  const groups = new Map();
+  for (const el of root.querySelectorAll(".hero, .sec, .cards > .card, .panel, .card2, .banner, .tabs, .toolbar, .gbar")) {
+    const i = groups.get(el.parentElement) || 0; groups.set(el.parentElement, i + 1);
+    el.classList.add("rv"); el.style.setProperty("--d", Math.min(i, 8) * 80 + "ms"); revealIO.observe(el);
+  }
+}
+// 倾斜卡片：随鼠标轻轻倾斜（不超过 10 度），移出 300ms 复位
+function tilt(root) {
+  if (RM.matches) return;
+  for (const el of root.querySelectorAll(".card")) {
+    el.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse") return;
+      const r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+      el.classList.add("tilting"); el.style.setProperty("--ry", (px * 12).toFixed(2) + "deg"); el.style.setProperty("--rx", (-py * 10).toFixed(2) + "deg");
+    });
+    el.addEventListener("pointerleave", () => { el.classList.remove("tilting"); el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg"); });
+  }
+}
+// 包页目录：点一下平滑滚过去，到达后高亮当前章节
+let tocSecs = [];
+function buildToc() {
+  const toc = $("toc"); tocSecs = [];
+  if (!toc) return;
+  tocSecs = [...document.querySelectorAll("[data-toc]")];
+  toc.innerHTML = `<div class="h">目录</div>` + tocSecs.map(x => `<a data-to="${x.id}">${esc(x.dataset.toc)}</a>`).join("");
+  toc.onclick = e => {
+    const a = e.target.closest("[data-to]"); if (!a) return;
+    const el = $(a.dataset.to);
+    smoothTo(el.getBoundingClientRect().top + scrollY - 76, 400, () => { markToc(el.id); el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); });
+  };
+  markToc();
+}
+function markToc(force) {
+  const toc = $("toc"); if (!toc || !tocSecs.length) return;
+  let cur = force;
+  if (!cur) {
+    cur = tocSecs[0].id;
+    for (const s of tocSecs) if (s.getBoundingClientRect().top <= 120) cur = s.id;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = tocSecs[tocSecs.length - 1].id;
+  }
+  for (const a of toc.querySelectorAll("a")) a.classList.toggle("on", a.dataset.to === cur);
+}
+function enhance() { const root = $("app"); reveal(root); tilt(root); buildToc(); }
+// 回到顶部：滚过一屏后出现，点一下平滑回顶，到顶后隐藏
+let scrollTick = false;
+addEventListener("scroll", () => {
+  if (scrollTick) return; scrollTick = true;
+  requestAnimationFrame(() => { scrollTick = false; $("totop").classList.toggle("show", scrollY > innerHeight); markToc(); });
+}, { passive: true });
+$("totop").onclick = () => smoothTo(0, 400);
+
+// 关系图画布：拖动平移，Ctrl+滚轮（触控板双指捏合）或按钮缩放，双击适应窗口，可全屏
+function zoomify(box) {
+  const svg = box.querySelector("svg"); if (!svg) return;
+  const W = +svg.getAttribute("width"), H = +svg.getAttribute("height");
+  box.classList.add("zoom");
+  const stage = document.createElement("div"); stage.className = "gstage"; stage.appendChild(svg);
+  box.innerHTML = ""; box.appendChild(stage);
+  const ctl = document.createElement("div"); ctl.className = "zctl";
+  ctl.innerHTML = `<span class="zh">拖动平移 · Ctrl+滚轮缩放</span><button data-z="out" title="缩小">−</button><span class="zv"></span><button data-z="in" title="放大">+</button><button data-z="fit" title="适应窗口（双击画布也可以）">适应</button><button data-z="full" title="全屏">⤢</button>`;
+  box.appendChild(ctl);
+  const panel = box.closest(".panel");
+  let s = 1, x = 0, y = 0;
+  const apply = (anim) => { stage.classList.toggle("anim", !!anim); stage.style.transform = `translate(${x}px,${y}px) scale(${s})`; ctl.querySelector(".zv").textContent = Math.round(s * 100) + "%"; };
+  const clamp = v => Math.max(.2, Math.min(3, v));
+  const zoomAt = (ns, cx, cy, anim) => { ns = clamp(ns); x = cx - (cx - x) * ns / s; y = cy - (cy - y) * ns / s; s = ns; apply(anim); };
+  const init = () => {
+    const cw = box.clientWidth; s = Math.min(1, (cw - 24) / W);
+    if (!panel?.classList.contains("gfull")) box.style.height = Math.round(Math.min(H * s + 56, Math.max(520, innerHeight * .78))) + "px";
+    x = (cw - W * s) / 2; y = Math.max(4, (box.clientHeight - 52 - H * s) / 2); apply();
+  };
+  const fit = () => { const cw = box.clientWidth, ch = box.clientHeight; s = clamp(Math.min(1.5, (cw - 24) / W, (ch - 60) / H)); x = (cw - W * s) / 2; y = (ch - 44 - H * s) / 2 + 4; apply(true); };
+  ctl.onclick = e => {
+    const b = e.target.closest("[data-z]"); if (!b) return; e.stopPropagation();
+    const cx = box.clientWidth / 2, cy = box.clientHeight / 2, z = b.dataset.z;
+    if (z === "in") zoomAt(s * 1.25, cx, cy, true); else if (z === "out") zoomAt(s / 1.25, cx, cy, true);
+    else if (z === "fit") fit();
+    else { panel?.classList.toggle("gfull"); b.textContent = panel?.classList.contains("gfull") ? "✕" : "⤢"; b.title = panel?.classList.contains("gfull") ? "退出全屏（Esc）" : "全屏"; if (!panel?.classList.contains("gfull")) init(); else fit(); }
+  };
+  ctl.onpointerdown = e => e.stopPropagation();
+  ctl.ondblclick = e => e.stopPropagation();
+  box.addEventListener("wheel", e => {
+    if (!e.ctrlKey && !e.metaKey && !panel?.classList.contains("gfull")) return;
+    e.preventDefault(); const r = box.getBoundingClientRect();
+    zoomAt(s * Math.exp(-e.deltaY * (e.ctrlKey && Math.abs(e.deltaY) < 30 ? .01 : .0018)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  let drag = null, moved = false;
+  box.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { px: e.clientX, py: e.clientY, x, y, id: e.pointerId }; moved = false; });
+  box.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    if (!moved) { moved = true; box.classList.add("dragging"); box.setPointerCapture(drag.id); }
+    x = drag.x + dx; y = drag.y + dy; apply();
+  });
+  const end = () => { drag = null; box.classList.remove("dragging"); };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  // 拖动结束时不要把松手当成点击
+  box.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  box.addEventListener("dblclick", e => { if (!e.target.closest(".gnode")) fit(); });
+  init();
+}
+addEventListener("keydown", e => { if (e.key === "Escape") { const p = document.querySelector(".panel.gfull"); if (p) p.querySelector('[data-z="full"]')?.click(); } });
+
+// 顶栏“产品线”下拉菜单：悬停 0.2 秒展开，移出后稍等 300ms 再收起，斜着移进菜单不会断
+(() => {
+  const dd = $("dd"); let timer = 0;
+  const open = () => { clearTimeout(timer); dd.classList.add("open"); };
+  const close = (ms = 300) => { clearTimeout(timer); timer = setTimeout(() => dd.classList.remove("open"), ms); };
+  dd.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") open(); });
+  dd.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") close(); });
+  $("ddbtn").onclick = () => dd.classList.contains("open") ? close(0) : open();
+  $("ddmenu").addEventListener("click", e => { if (e.target.closest("a")) close(0); });
+  document.addEventListener("click", e => { if (!dd.contains(e.target)) close(0); });
+})();
+function drawMenu() {
+  const lines = productLines();
+  $("ddmenu").innerHTML = lines.map(l => `<a href="${lineHref(l.c)}">${icon(l.c, 15)}<span><div class="t">${esc(l.c.name)}</div><div class="r">${esc(l.c.repo)}</div></span><span class="n">${l.pkgs.length} 个包</span></a>`).join("")
+    + `<hr><a class="plain" href="#/packages">全部包</a><a class="plain" href="#/graph">全部包依赖图</a>`;
 }
 
 // ========== 交互 ==========

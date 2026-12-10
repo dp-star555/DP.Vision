@@ -42,7 +42,8 @@ DP.Vision 以 NuGet 包的形式提供给下游仓库（DP.LabelInspection、DP.
 - 包 `#/pkg/<包名>`：说明、角色、小关系图、依赖（本包源里的包和 nuget.org 第三方包，按框架合并）、被哪些包依赖、可复制的 `PackageReference`、版本历史。
 - 全部包 `#/packages` 和全部包依赖图 `#/graph`（分层图，默认去掉隔代连线）。
 
-顶栏可以搜索包（按 `/` 聚焦），鼠标移到图里的方块上会高亮上下游，点方块进入对应页面。
+顶栏有“产品线”菜单和包搜索（按 `/` 聚焦）。关系图可以拖动平移、Ctrl+滚轮或右下角按钮缩放、全屏；鼠标移到方块上会高亮上下游，点方块进入对应页面。
+结构导图里，依赖同产品线其他功能包的包挂在那个包后面（例如设备包挂在对应驱动后面）。
 
 - 分类看包的标签 `dpcat-<分类>`（vision、inspection、motion、device、hmi、secs、workflow、ui），没有时按包名前缀判断。
 - 主体包/功能包看标签 `dprole-<角色>`：core（主体包）、driver、device、backend、ui、runtime、tool，
