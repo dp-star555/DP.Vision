@@ -52,7 +52,7 @@
   /* 产品线卡片 + 最近发布 */
   .overview { display: grid; grid-template-columns: 1fr 340px; gap: 22px; margin-bottom: 30px; align-items: start; }
   .lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 14px; }
-  .line { position: relative; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; cursor: pointer; box-shadow: var(--shadow); transition: border-color .15s, transform .15s; overflow: hidden; }
+  .line { position: relative; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; cursor: pointer; box-shadow: var(--shadow); transition: border-color .15s, transform .15s; overflow: hidden; }
   .line::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
   .line:hover { border-color: var(--c); transform: translateY(-1px); }
   .line.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
@@ -81,6 +81,16 @@
   .tag.stable { background: var(--stable-soft); color: var(--stable); }
   .tag.pre { background: var(--pre-soft); color: var(--pre); }
   .tag.hidden { background: var(--hidden-soft); color: var(--hidden); }
+  .role { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; line-height: 1.7; }
+  .role.core { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+  tr.core td { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+  tr.core .pid { font-size: 14.5px; }
+  .line .parts { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; display: grid; gap: 4px; }
+  .line .parts div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .line .parts div > :last-child { min-width: 0; flex: 1; }
+  .line .parts b { font-weight: 600; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; line-height: 1.6; }
+  .line .parts .lab { color: var(--muted); flex: none; width: 48px; }
+  .line .parts .fs { color: var(--ink2); }
   .cat { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
   .cat i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 
@@ -134,8 +144,9 @@
   .fact .l { color: var(--muted); font-size: 12px; }
   .fact .v { margin-top: 2px; font-family: var(--mono); font-size: 13.5px; font-weight: 600; }
   .fact .v.none { font-family: inherit; font-weight: 400; color: var(--faint); }
-  .snip { position: relative; background: var(--line2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 70px 10px 12px; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow-x: auto; margin-bottom: 8px; }
-  .snip button { position: absolute; right: 8px; top: 8px; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  .snip { display: flex; align-items: center; gap: 8px; background: var(--line2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; margin-bottom: 8px; }
+  .snip code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow-x: auto; padding: 4px 0; }
+  .snip button { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
   .hist { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); margin-left: 5px; }
   .hist li { position: relative; padding: 6px 0 6px 18px; display: flex; align-items: center; gap: 10px; }
   .hist li::before { content: ""; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--panel); border: 2px solid var(--faint); }
@@ -184,14 +195,15 @@
     <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input type="search" id="q" placeholder="搜索包名或说明"></label>
     <select id="catSel"></select>
-    <div class="seg" id="kind"><button data-k="all" class="on">全部</button><button data-k="stable">有稳定版</button><button data-k="pre">只有测试版</button></div>
+    <div class="seg" id="role"><button data-r="all" class="on">全部</button><button data-r="core">主体包</button><button data-r="feat">功能包</button></div>
+    <div class="seg" id="kind"><button data-k="all" class="on">全部版本</button><button data-k="stable">有稳定版</button><button data-k="pre">只有测试版</button></div>
     <button class="clear" id="clear" hidden>清除筛选</button>
   </div>
   <div class="table">
     <table>
-      <colgroup><col><col style="width:250px"><col style="width:170px" class="hide-sm"><col style="width:190px"><col style="width:80px" class="hide-sm"></colgroup>
-      <thead><tr><th>包名</th><th>最新版本</th><th class="hide-sm">最新稳定版</th><th>发布时间</th><th class="num hide-sm">下载</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="empty">正在读取包列表…</td></tr></tbody>
+      <colgroup><col><col style="width:130px"><col style="width:250px"><col style="width:170px" class="hide-sm"><col style="width:190px"><col style="width:80px" class="hide-sm"></colgroup>
+      <thead><tr><th>包名</th><th>类型</th><th>最新版本</th><th class="hide-sm">最新稳定版</th><th>发布时间</th><th class="num hide-sm">下载</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">正在读取包列表…</td></tr></tbody>
     </table>
   </div>
 </main>
@@ -212,11 +224,30 @@ const CATEGORIES = [
   { key: "workflow", name: "流程引擎", repo: "DP.WorkFlow", color: "#4f46e5", prefixes: ["DP.WorkFlow"] },
   { key: "ui", name: "界面组件", repo: "ModernUI", color: "#64748b", prefixes: ["ModernUI"] },
 ];
+// 包的角色：主体包是这条产品线的基础，必须先引用；功能包按需加。
+// 包里带 dprole-xxx 标签时用标签，否则按下面的主体包名单和包名规则判断。
+const CORE_IDS = ["DP.Vision", "DP.Vision.Algorithms", "DP.Vision.Acquisition.Abstractions", "DP.LabelInspection", "DP.LabelInspection.Contracts",
+  "DP.LabelInspection.Core", "DP.Motion", "DP.TagEngine.Core", "DP.TagHmi", "DP.Secs4EQ", "DP.WorkFlow", "ModernUI.WinForms"];
+const ROLES = [
+  { key: "core", name: "主体包", test: id => CORE_IDS.some(c => c.toLowerCase() === id.toLowerCase()) },
+  { key: "driver", name: "驱动", test: id => /\.Drivers?(\.|$)|\.Basler$/i.test(id) },
+  { key: "device", name: "设备包", test: id => /\.Device\./i.test(id) },
+  { key: "backend", name: "算法后端", test: id => /\.(OpenCv|Halcon|Onnx|Managed)(\.|$)/i.test(id) },
+  { key: "ui", name: "界面", test: id => /\.(UI|WPF|Winform|WinForms)$/i.test(id) },
+  { key: "runtime", name: "运行时", test: id => /\.(Runtime|Management|Storage|Adapter)(\.|$)/i.test(id) },
+  { key: "tool", name: "工具", test: id => /\.(Tools|Simulator|Generators|Localization)$/i.test(id) },
+  { key: "ext", name: "扩展", test: () => true },
+];
+function roleOf(id, tags) {
+  const tag = (tags || []).map(t => String(t).toLowerCase()).find(t => t.startsWith("dprole-"));
+  return (tag && ROLES.find(r => r.key === tag.slice(7))) || ROLES.find(r => r.test(id));
+}
+const roleTag = r => r.key === "core" ? `<span class="role core">主体包</span>` : `<span class="role">功能 · ${esc(r.name)}</span>`;
 const OTHER = { key: "other", name: "其他", repo: "", color: "#94a3b8", prefixes: [] };
 const API = "api/";   // Caddy 把 /status/api/* 转给 BaGetter 并代为登录
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const state = { packages: [], cat: "all", kind: "all", q: "", open: null, showAll: false };
+const state = { packages: [], cat: "all", kind: "all", role: "all", q: "", open: null, showAll: false };
 
 function toast(text) { const t = $("toast"); t.textContent = text; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
 async function copy(text, label) { try { await navigator.clipboard.writeText(text); toast(`已复制${label}`); } catch { prompt("复制：", text); } }
@@ -274,7 +305,7 @@ async function getJson(path) {
 }
 
 async function load() {
-  $("rows").innerHTML = `<tr><td colspan="5" class="empty">正在读取包列表…</td></tr>`;
+  $("rows").innerHTML = `<tr><td colspan="6" class="empty">正在读取包列表…</td></tr>`;
   try {
     const index = await getJson(API + "v3/index.json");
     const res = t => index.resources.find(r => String(r["@type"]).startsWith(t))?.["@id"];
@@ -302,13 +333,13 @@ async function load() {
       const stable = listed.find(v => !isPre(v.version));
       const tags = Array.isArray(p.tags) ? p.tags : String(p.tags || "").split(/[ ,;]+/).filter(Boolean);
       return { id: p.id, description: p.description || latest?.description || "", total: p.totalDownloads ?? 0,
-        versions, latest, stable, frameworks: latest?.frameworks || [], category: categoryOf(p.id, tags) };
+        versions, latest, stable, frameworks: latest?.frameworks || [], category: categoryOf(p.id, tags), role: roleOf(p.id, tags) };
     }));
     state.packages = packages;
     $("updated").textContent = `读取于 ${fmtDate(new Date().toISOString()).slice(11)}`;
     render();
   } catch (e) {
-    $("rows").innerHTML = `<tr><td colspan="5" class="error">读取失败：${esc(e.message)}<br><br>如果刚输错了密码，关掉浏览器重开本页再试。</td></tr>`;
+    $("rows").innerHTML = `<tr><td colspan="6" class="error">读取失败：${esc(e.message)}<br><br>如果刚输错了密码，关掉浏览器重开本页再试。</td></tr>`;
   }
 }
 
@@ -327,7 +358,9 @@ function productLines() {
     const stable = mode(pkgs.map(p => p.stable?.version).filter(Boolean));
     const dates = pkgs.flatMap(p => p.versions.filter(v => v.version === latest).map(v => v.published)).filter(validDate).sort();
     const stableDates = stable ? pkgs.flatMap(p => p.versions.filter(v => v.version === stable).map(v => v.published)).filter(validDate).sort() : [];
-    lines.push({ c, pkgs, latest, stable, date: dates.pop(), stableDate: stableDates.pop() });
+    const cores = pkgs.filter(p => p.role.key === "core"), feats = pkgs.filter(p => p.role.key !== "core");
+    const featKinds = ROLES.filter(r => r.key !== "core").map(r => [r.name, feats.filter(p => p.role === r).length]).filter(x => x[1]).map(([n, k]) => `${n} ${k}`).join(" · ");
+    lines.push({ c, pkgs, latest, stable, date: dates.pop(), stableDate: stableDates.pop(), cores, feats, featKinds });
   }
   return lines;
 }
@@ -364,6 +397,10 @@ function render() {
         <dt>发布于</dt><dd title="${esc(fmtDate(l.date))}">${esc(fmtDate(l.date) || "—")}</dd>
         <dt>稳定版</dt>${l.stable ? `<dd title="${esc(fmtDate(l.stableDate))}">${esc(l.stable)}</dd>` : `<dd class="none">尚未发布</dd>`}
       </dl>
+      <div class="parts">
+        <div><span class="lab">主体包</span><b title="${esc(l.cores.map(p => p.id).join("、"))}">${l.cores.map(p => esc(p.id).replace(/\./g, ".<wbr>")).join("<br>") || "—"}</b></div>
+        <div><span class="lab">功能包</span><span class="fs">${l.feats.length ? `${l.feats.length} 个 · ${esc(l.featKinds)}` : "无"}</span></div>
+      </div>
     </button>`).join("") || `<div class="empty">包源里还没有包。</div>`;
 
   $("recent").innerHTML = rel.slice(0, 8).map(r => `
@@ -377,20 +414,21 @@ function render() {
     cats.map(c => `<option value="${c.key}" ${state.cat === c.key ? "selected" : ""}>${esc(c.name)}（${all.filter(p => p.category === c).length}）</option>`).join("");
   const cur = cats.find(c => c.key === state.cat);
   $("listTitle").innerHTML = cur ? `${esc(cur.name)} 的包` : "全部包";
-  $("clear").hidden = state.cat === "all" && state.kind === "all" && !state.q;
+  $("clear").hidden = state.cat === "all" && state.kind === "all" && state.role === "all" && !state.q;
 
   const q = state.q.trim().toLowerCase();
   const list = all.filter(p =>
     (state.cat === "all" || p.category.key === state.cat) &&
+    (state.role === "all" || (state.role === "core") === (p.role.key === "core")) &&
     (state.kind === "all" || (state.kind === "stable" ? !!p.stable : !p.stable)) &&
     (!q || p.id.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)));
-  if (!all.length) { $("rows").innerHTML = `<tr><td colspan="5" class="empty">包源里还没有包。各仓库的 CI 在 main 上跑完会自动发布。</td></tr>`; return; }
-  if (!list.length) { $("rows").innerHTML = `<tr><td colspan="5" class="empty">没有符合条件的包。</td></tr>`; return; }
+  if (!all.length) { $("rows").innerHTML = `<tr><td colspan="6" class="empty">包源里还没有包。各仓库的 CI 在 main 上跑完会自动发布。</td></tr>`; return; }
+  if (!list.length) { $("rows").innerHTML = `<tr><td colspan="6" class="empty">没有符合条件的包。</td></tr>`; return; }
   let html = "";
   for (const c of cats) {
-    const rows = list.filter(p => p.category === c).sort((a, b) => a.id.localeCompare(b.id));
+    const rows = list.filter(p => p.category === c).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id.localeCompare(b.id));
     if (!rows.length) continue;
-    html += `<tr class="grp"><td colspan="5"><span class="cat" style="--c:${c.color}"><i></i>${esc(c.name)}</span> <span class="faint">· ${rows.length}</span></td></tr>`;
+    html += `<tr class="grp"><td colspan="6"><span class="cat" style="--c:${c.color}"><i></i>${esc(c.name)}</span> <span class="faint">· ${rows.length}</span></td></tr>`;
     html += rows.map(row).join("");
   }
   $("rows").innerHTML = html;
@@ -400,8 +438,9 @@ function render() {
 function row(p) {
   const i = p.id.lastIndexOf(".");
   const name = i > 0 ? `<span class="p">${esc(p.id.slice(0, i + 1))}</span>${esc(p.id.slice(i + 1))}` : esc(p.id);
-  return `<tr data-id="${esc(p.id)}">
+  return `<tr data-id="${esc(p.id)}" class="${p.role.key === "core" ? "core" : ""}">
     <td><div class="pid" title="${esc(p.id)}">${name}</div><div class="pdesc" title="${esc(p.description)}">${esc(p.description) || "&nbsp;"}</div></td>
+    <td>${roleTag(p.role)}</td>
     <td><div class="vcell"><span class="mono">${esc(p.latest?.version || "—")}</span>${p.latest ? kindTag(p.latest.version) : ""}</div></td>
     <td class="hide-sm">${p.stable ? `<span class="mono">${esc(p.stable.version)}</span>` : `<span class="faint">尚未发布</span>`}</td>
     <td style="white-space:nowrap">${esc(ago(p.latest?.published))}<span class="sub"> · ${esc(fmtDate(p.latest?.published).slice(5))}</span></td>
@@ -418,7 +457,7 @@ function drawer(p) {
   $("drawer").innerHTML = `
     <div class="dh"><button class="x" data-close title="关闭">×</button>
       <span class="cat" style="--c:${p.category.color}"><i></i>${esc(p.category.name)} · ${esc(p.category.repo)}</span>
-      <h3>${esc(p.id)}</h3><p>${esc(p.description) || "（没有说明）"}</p></div>
+      <h3>${esc(p.id)}</h3><div style="margin:-2px 0 6px">${roleTag(p.role)}${p.role.key !== "core" && coreOf(p) ? ` <span class="sub">需要配合主体包 <span class="mono">${esc(coreOf(p))}</span> 使用</span>` : ""}</div><p>${esc(p.description) || "（没有说明）"}</p></div>
     <div class="db">
       <h4>当前版本</h4>
       <div class="facts">
@@ -428,8 +467,8 @@ function drawer(p) {
         <div class="fact"><div class="l">下载次数</div><div class="v">${esc(p.total)}</div></div>
       </div>
       <h4>引用方式（${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}）</h4>
-      <div class="snip">${esc(pr)}<button data-copy="${esc(pr)}">复制</button></div>
-      <div class="snip">${esc(cli)}<button data-copy="${esc(cli)}">复制</button></div>
+      <div class="snip"><code>${esc(pr)}</code><button data-copy="${esc(pr)}">复制</button></div>
+      <div class="snip"><code>${esc(cli)}</code><button data-copy="${esc(cli)}">复制</button></div>
       <h4>版本历史（${p.versions.length}）</h4>
       <ul class="hist">${shown.map(v => `<li class="${isPre(v.version) ? "pre" : "stable"}"><span class="mono">${esc(v.version)}</span>${kindTag(v.version)}${v.listed === false ? `<span class="tag hidden">已隐藏</span>` : ""}
         <span class="d">${esc(fmtDate(v.published))}${v.downloads ? ` · ${v.downloads} 次` : ""}</span></li>`).join("")}</ul>
@@ -438,6 +477,7 @@ function drawer(p) {
   document.body.classList.add("drawer-open");
   $("drawer").setAttribute("aria-hidden", "false");
 }
+function coreOf(p) { const c = state.packages.filter(x => x.category === p.category && x.role.key === "core").map(x => x.id); return c.join("、"); }
 function closeDrawer() { state.open = null; state.showAll = false; document.body.classList.remove("drawer-open"); $("drawer").setAttribute("aria-hidden", "true"); }
 
 $("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) { state.showAll = false; drawer(state.packages.find(p => p.id === tr.dataset.id)); } });
@@ -451,8 +491,9 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(
 $("lines").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; state.cat = state.cat === b.dataset.c ? "all" : b.dataset.c; render(); });
 $("catSel").onchange = e => { state.cat = e.target.value; render(); };
 $("kind").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; state.kind = b.dataset.k; [...$("kind").children].forEach(x => x.classList.toggle("on", x === b)); render(); });
+$("role").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; state.role = b.dataset.r; [...$("role").children].forEach(x => x.classList.toggle("on", x === b)); render(); });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
-$("clear").onclick = () => { state.cat = "all"; state.kind = "all"; state.q = ""; $("q").value = ""; [...$("kind").children].forEach(x => x.classList.toggle("on", x.dataset.k === "all")); render(); };
+$("clear").onclick = () => { state.cat = "all"; state.kind = "all"; state.role = "all"; [...$("role").children].forEach(x => x.classList.toggle("on", x.dataset.r === "all")); state.q = ""; $("q").value = ""; [...$("kind").children].forEach(x => x.classList.toggle("on", x.dataset.k === "all")); render(); };
 $("reload").onclick = load;
 $("copyFeed").onclick = () => copy($("feedUrl").textContent, "包源地址");
 load();
