@@ -9,6 +9,7 @@
     <ItemGroup>
         <ProjectReference Include="../DP.Vision.Algorithms/DP.Vision.Algorithms.csproj" />
         <PackageReference Include="OpenCvSharp4" Version="4.10.0.20240616" />
-        <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.10.0.20240616" />
+        <!-- PrivateAssets="none"：原生库的复制规则（build/*.props）要随包传给下游，否则按包引用的 net48 宿主拿不到 OpenCvSharpExtern.dll。 -->
+        <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.10.0.20240616" PrivateAssets="none" />
     </ItemGroup>
 </Project>

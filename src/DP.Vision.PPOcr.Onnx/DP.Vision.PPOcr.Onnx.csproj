@@ -5,6 +5,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../DP.Vision.Algorithms/DP.Vision.Algorithms.csproj" />
-        <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
+        <!-- PrivateAssets="none"：原生 onnxruntime.dll 的复制规则（build/*.targets）要随包传给下游 net48 宿主。 -->
+        <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" PrivateAssets="none" />
     </ItemGroup>
 </Project>
