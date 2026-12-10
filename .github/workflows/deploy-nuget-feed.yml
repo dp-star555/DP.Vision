@@ -109,7 +109,12 @@ jobs:
             if [ "$code" = "200" ]; then echo "包源已上线：https://$FEED_DOMAIN/v3/index.json"; exit 0; fi
             sleep 10
           done
-          echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。检查 DNS 解析、防火墙 80/443、docker compose logs。"
+          echo "== 诊断 =="
+          echo "DNS: $(getent hosts "$FEED_DOMAIN" || true)"
+          curl -sv -o /dev/null --max-time 10 "http://$FEED_DOMAIN/" 2>&1 | grep -E '^(\*|<) ' | head -15 || true
+          SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
+          $SSH "cd /opt/dp-nuget; docker compose ps; docker compose logs --tail 40 caddy; echo '-- 本机访问 bagetter:'; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5555/v3/index.json; echo '-- 服务器自己访问 https:'; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://$FEED_DOMAIN/v3/index.json; (ss -ltnp 2>/dev/null || netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
+          echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。见上面的诊断。"
           exit 1
       - name: Clean up
         if: always()
