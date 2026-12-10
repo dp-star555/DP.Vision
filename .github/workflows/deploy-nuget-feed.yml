@@ -37,8 +37,28 @@ jobs:
           FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY || secrets.AL_SSH_KEY }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$FEED_SSH_KEY" > ~/.ssh/id_feed
+          # 粘贴时常见的损坏：换行被吞掉（单行输入框）、Windows 回车、首尾空格。
+          # 这里统一还原成标准格式：头一行、Base64 每 64 字符一行、尾一行。
+          python3 - <<'PY' > ~/.ssh/id_feed
+          import os, re
+          key = os.environ["FEED_SSH_KEY"].replace("\r", "").strip()
+          m = re.match(r"^(-----BEGIN [A-Z ]+-----)(.*?)(-----END [A-Z ]+-----)$", key, re.S)
+          if not m:
+              print(key)
+          else:
+              head, body, tail = m.groups()
+              lines = [l.strip() for l in body.strip().split("\n")]
+              headers = [l for l in lines if ":" in l]  # 旧式 PEM 的 Proc-Type 等
+              data = "".join(re.sub(r"\s", "", l) for l in lines if ":" not in l)
+              out = [head] + headers + ([""] if headers else []) + [data[i:i + 64] for i in range(0, len(data), 64)] + [tail]
+              print("\n".join(out))
+          PY
           chmod 600 ~/.ssh/id_feed
+          if ! ssh-keygen -y -f ~/.ssh/id_feed > /dev/null; then
+            echo "::error::AL_SSH_KEY 不是有效的私钥（共 $(wc -l < ~/.ssh/id_feed) 行）。请粘贴完整私钥，包含 BEGIN/END 两行；不要粘贴 .pub 公钥。"
+            exit 1
+          fi
+          echo "私钥有效，公钥指纹：$(ssh-keygen -lf ~/.ssh/id_feed | cut -d' ' -f2)"
           ssh-keyscan -p "${FEED_SSH_PORT:-22}" "$FEED_SSH_HOST" >> ~/.ssh/known_hosts
       - name: Write server .env
         env:
