@@ -2,3 +2,4 @@
 data/
 caddy-data/
 caddy-config/
+conf/Caddyfile
