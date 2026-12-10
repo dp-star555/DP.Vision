@@ -95,8 +95,14 @@ jobs:
           # 国内服务器常常连不上 Docker Hub：镜像在 GitHub 这边拉好，压缩后经 SSH 传过去加载。
           images="bagetter/bagetter:latest"
           if [ "${{ inputs.use_caddy }}" = "true" ]; then images="$images caddy:2"; fi
-          for image in $images; do docker pull -q "$image"; done
-          docker save $images | gzip -1 | $SSH "gunzip | $SUDO docker load"
+          missing=""
+          for image in $images; do
+            docker pull -q "$image" > /dev/null
+            local_id=$(docker image inspect -f '{{.Id}}' "$image")
+            remote_id=$($SSH "$SUDO docker image inspect -f '{{.Id}}' $image 2>/dev/null" || true)
+            if [ "$local_id" = "$remote_id" ]; then echo "$image 服务器上已是最新"; else missing="$missing $image"; fi
+          done
+          if [ -n "$missing" ]; then echo "传送镜像：$missing"; docker save $missing | gzip -1 | $SSH "gunzip | $SUDO docker load"; fi
           if ! $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose up -d --pull never --remove-orphans && $SUDO docker compose ps"; then
             echo "== 启动失败，诊断 =="
             $SSH "$SUDO docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'; echo '-- 监听端口:'; ($SUDO ss -ltnp 2>/dev/null || $SUDO netstat -ltnp 2>/dev/null || echo '没有 ss/netstat'); echo '-- 80 端口进程:'; ($SUDO lsof -nP -iTCP:80 -sTCP:LISTEN 2>/dev/null || $SUDO fuser -v 80/tcp 2>&1 || true); echo '-- 系统:'; cat /etc/os-release | head -3; docker version --format '{{.Server.Version}}'" || true
@@ -117,7 +123,7 @@ jobs:
           echo "DNS: $(getent hosts "$FEED_DOMAIN" || true)"
           curl -sv -o /dev/null --max-time 10 "http://$FEED_DOMAIN/" 2>&1 | grep -E '^(\*|<) ' | head -15 || true
           SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
-          $SSH "cd /opt/dp-nuget; docker compose ps; docker compose logs --tail 40 caddy; echo '-- 本机访问 bagetter:'; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5555/v3/index.json; echo '-- 服务器自己访问 https:'; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://$FEED_DOMAIN/v3/index.json; (ss -ltnp 2>/dev/null || netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
+          $SSH "cd /opt/dp-nuget; docker compose ps; docker inspect -f 'caddy 网络模式: {{.HostConfig.NetworkMode}} DNS: {{.HostConfig.Dns}}' dp-nuget-caddy-1; docker compose exec -T caddy cat /etc/resolv.conf; docker compose logs --tail 15 caddy; echo '-- 本机访问 bagetter:'; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5555/v3/index.json; echo '-- 服务器自己访问 https:'; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://$FEED_DOMAIN/v3/index.json; (ss -ltnp 2>/dev/null || netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
           echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。见上面的诊断。"
           exit 1
       - name: Clean up

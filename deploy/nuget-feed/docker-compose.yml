@@ -31,6 +31,11 @@ services:
     environment:
       FEED_DOMAIN: ${FEED_DOMAIN:?FEED_DOMAIN 未设置}
     command: caddy reverse-proxy --from ${FEED_DOMAIN} --to bagetter:8080
+    # 服务器自带的 127.0.0.53 在容器里不可用，申请证书时解析不了 Let's Encrypt：显式指定公共 DNS。
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
+      - 8.8.8.8
     ports:
       - "80:80"
       - "443:443"
