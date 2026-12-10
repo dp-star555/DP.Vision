@@ -15,16 +15,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      FEED_SSH_HOST: ${{ secrets.FEED_SSH_HOST }}
+      # 默认值即当前部署：域名 nuget.diphub.top，SSH 连同一台服务器的 root。需要时可用同名 Variable/Secret 覆盖。
+      FEED_DOMAIN: ${{ vars.FEED_DOMAIN || 'nuget.diphub.top' }}
+      FEED_SSH_HOST: ${{ secrets.FEED_SSH_HOST || vars.FEED_DOMAIN || 'nuget.diphub.top' }}
       FEED_SSH_PORT: ${{ secrets.FEED_SSH_PORT }}
-      FEED_SSH_USER: ${{ secrets.FEED_SSH_USER }}
-      FEED_DOMAIN: ${{ vars.FEED_DOMAIN }}
+      FEED_SSH_USER: ${{ secrets.FEED_SSH_USER || 'root' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check settings
+        env:
+          FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY || secrets.AL_SSH_KEY }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
+          FEED_READ_PASSWORD: ${{ secrets.FEED_READ_PASSWORD }}
         run: |
-          for name in FEED_SSH_HOST FEED_SSH_USER FEED_DOMAIN; do
-            if [ -z "${!name}" ]; then echo "::error::缺少仓库设置 $name（见 docs/PACKAGES.md）"; exit 1; fi
+          for name in FEED_SSH_KEY NUGET_API_KEY FEED_READ_USER FEED_READ_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::缺少仓库 Secret $name（见 docs/PACKAGES.md）"; exit 1; fi
           done
       - name: Set up SSH
         env:
