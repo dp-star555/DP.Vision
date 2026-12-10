@@ -23,7 +23,7 @@ DP.Vision 以 NuGet 包的形式提供给下游仓库（DP.LabelInspection、DP.
 1. 域名（例如 `nuget.diphub.top`）加一条 A 记录指向服务器；防火墙放行 80、443。
 2. 在服务器上为部署准备一个 SSH 密钥对，把公钥加入部署用户的 `~/.ssh/authorized_keys`（该用户要能运行 `docker`，或有免密 sudo）。
 3. DP.Vision 仓库 Settings → Secrets and variables → Actions：
-   - Secrets：`FEED_SSH_HOST`（服务器 IP 或域名）、`FEED_SSH_USER`、`FEED_SSH_KEY`（私钥全文）、可选 `FEED_SSH_PORT`、
+   - Secrets：`FEED_SSH_HOST`（服务器 IP 或域名）、`FEED_SSH_USER`、`FEED_SSH_KEY`（私钥全文，也可以叫 `AL_SSH_KEY`）、可选 `FEED_SSH_PORT`、
      `NUGET_API_KEY`（推包密钥，随便生成一串长随机字符）、`FEED_READ_USER`、`FEED_READ_PASSWORD`（下载用的账号密码）。
    - Variables：`FEED_DOMAIN`（如 `nuget.diphub.top`）、`NUGET_FEED_URL`（`https://nuget.diphub.top/v3/index.json`）。
 4. Actions → Deploy NuGet feed → Run workflow。服务器 80/443 已被 nginx 占用时取消勾选 Caddy，

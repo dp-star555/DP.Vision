@@ -28,7 +28,7 @@ jobs:
           done
       - name: Set up SSH
         env:
-          FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY }}
+          FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY || secrets.AL_SSH_KEY }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$FEED_SSH_KEY" > ~/.ssh/id_feed
