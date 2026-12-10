@@ -226,12 +226,18 @@ public sealed class VisionCanvasControl : Control, IVisionCanvas
                 }
                 else
                 {
-                    var path = Path(visual.Geometry);
-                    var state = g.Save();
+                    // 在设备坐标里描边：缓存的路径是原图坐标，复制后按视口变换到屏幕，再用固定 2 px 画笔。
+                    // 不能在 Graphics 上设缩放变换再用 2/Scale 宽的画笔：缩小看大图时画笔在原图坐标里有几十像素宽，
+                    // GDI+ 对密集折线（每段不到 1 像素）加宽描边会生成巨量轮廓，8K 图就报 OutOfMemoryException。
+                    using var path = (GraphicsPath)Path(visual.Geometry).Clone();
+                    using (var toScreen = new Matrix((float)Viewport.Scale, 0, 0, (float)Viewport.Scale, (float)Viewport.Origin.X, (float)Viewport.Origin.Y))
+                    {
+                        path.Transform(toScreen);
+                    }
+
+                    var smoothing = g.SmoothingMode;
                     try
                     {
-                        g.TranslateTransform((float)Viewport.Origin.X, (float)Viewport.Origin.Y);
-                        g.ScaleTransform((float)Viewport.Scale, (float)Viewport.Scale);
                         g.SmoothingMode = SmoothingMode.AntiAlias;
                         var color = Color.FromArgb(unchecked((int)visual.Argb));
                         if (visual.Geometry is ContourGeometry c && c.Filled)
@@ -240,12 +246,12 @@ public sealed class VisionCanvasControl : Control, IVisionCanvas
                             g.FillPath(brush, path);
                         }
 
-                        using var pen = new Pen(color, (float)(2 / Viewport.Scale));
+                        using var pen = new Pen(color, 2f);
                         g.DrawPath(pen, path);
                     }
                     finally
                     {
-                        g.Restore(state);
+                        g.SmoothingMode = smoothing;
                     }
                 }
 
