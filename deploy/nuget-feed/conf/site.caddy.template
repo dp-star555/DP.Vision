@@ -1,0 +1,31 @@
+# 包源站点：HTTPS + 包状态网页（/status/），其余请求转给 BaGetter。
+# 这是模板，部署流程替换 @XXX@ 后写到服务器 /opt/dp-nuget/conf/Caddyfile（不进仓库）。
+@DOMAIN@ {
+	encode gzip
+
+	# 浏览器打开域名直接看包状态。
+	redir / /status/ 302
+	redir /status /status/ 308
+
+	# 状态网页和它调用的接口都要输入包源的只读账号密码（浏览器只问一次）。
+	handle_path /status/api/* {
+		basicauth {
+			@USER@ @HASH@
+		}
+		reverse_proxy @UPSTREAM@ {
+			header_up Authorization "Basic @BASIC@"
+		}
+	}
+	handle_path /status/* {
+		basicauth {
+			@USER@ @HASH@
+		}
+		header Cache-Control "no-cache"
+		root * @STATUS_ROOT@
+		file_server
+	}
+
+	handle {
+		reverse_proxy @UPSTREAM@
+	}
+}

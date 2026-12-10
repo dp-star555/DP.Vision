@@ -24,17 +24,24 @@ services:
       - "127.0.0.1:${BAGETTER_LOCAL_PORT:-5555}:8080"
 
   caddy:
-    # 服务器 80/443 已被其它网站占用时不启用（COMPOSE_PROFILES 里去掉 caddy），改用 nginx 反代到 127.0.0.1:5555。
+    # 只在服务器没有自己的 Caddy 且 80/443 空闲时启用（部署流程自动判断）；站点配置由部署流程从 conf/site.caddy.template 生成。
     profiles: ["caddy"]
     image: caddy:2
     restart: unless-stopped
     environment:
       FEED_DOMAIN: ${FEED_DOMAIN:?FEED_DOMAIN 未设置}
-    command: caddy reverse-proxy --from ${FEED_DOMAIN} --to bagetter:8080
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    # 服务器自带的 127.0.0.53 在容器里不可用，申请证书时解析不了 Let's Encrypt：显式指定公共 DNS。
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
+      - 8.8.8.8
     ports:
       - "80:80"
       - "443:443"
     volumes:
+      - ./conf:/etc/caddy:ro
+      - ./status:/srv/status:ro
       - ./caddy-data:/data
       - ./caddy-config:/config
     depends_on:

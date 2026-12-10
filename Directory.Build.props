@@ -25,6 +25,8 @@
     <Authors>DP</Authors>
     <Company>DP</Company>
     <Description>DP.Vision 机器视觉框架：$(MSBuildProjectName)</Description>
+    <!-- dpcat-vision：包状态网页按它分类。 -->
+    <PackageTags>dpcat-vision;machine-vision;dp-vision</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <RepositoryUrl>https://github.com/dp-star555/DP.Vision</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

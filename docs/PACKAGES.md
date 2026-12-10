@@ -17,7 +17,7 @@ DP.Vision 以 NuGet 包的形式提供给下游仓库（DP.LabelInspection、DP.
 
 ## 部署包源（一次性）
 
-包源是自己服务器上的 [BaGetter](https://github.com/bagetter/BaGetter)（Docker），由 Caddy 自动申请 HTTPS 证书；
+包源是自己服务器上的 [BaGetter](https://github.com/bagetter/BaGetter)（Docker），由 Caddy 提供 HTTPS；
 浏览和下载都需要用户名密码。配置在 `deploy/nuget-feed/`。
 
 1. 域名（例如 `nuget.diphub.top`）加一条 A 记录指向服务器；防火墙放行 80、443。
@@ -27,9 +27,19 @@ DP.Vision 以 NuGet 包的形式提供给下游仓库（DP.LabelInspection、DP.
    `FEED_READ_USER`、`FEED_READ_PASSWORD`（下载用的账号密码）。
    域名默认 `nuget.diphub.top`、SSH 默认连该域名的 root；换服务器时用 Variable `FEED_DOMAIN`、`NUGET_FEED_URL`
    或 Secret `FEED_SSH_HOST`、`FEED_SSH_USER`、`FEED_SSH_PORT` 覆盖。
-4. Actions → Deploy NuGet feed → Run workflow。服务器 80/443 已被 nginx 占用时取消勾选 Caddy，
-   按 `deploy/nuget-feed/nginx-site.conf.example` 配置反向代理。重复运行即更新 BaGetter 并重启。
-5. 之后每次合并到 main，CI 自动把包推到包源；也可以在浏览器打开 `https://<域名>/` 查看已发布的包。
+4. Actions → Deploy NuGet feed → Run workflow（HTTPS 入口选 auto）。服务器已经装了 Caddy 时，流程只给它加一行
+   `import /opt/dp-nuget/conf/Caddyfile`（先备份、校验不过自动还原）；没有 Caddy 且 80/443 空闲时用容器里的 Caddy；
+   80/443 被 nginx 占用时选 nginx，按 `deploy/nuget-feed/nginx-site.conf.example` 自己配置。
+   服务器连不上 Docker Hub 也没关系：镜像由 GitHub 拉好后经 SSH 传过去。重复运行即更新。
+5. 之后每次合并到 main，CI 自动把包推到包源。
+
+## 包状态网页
+
+浏览器打开 `https://<域名>/`（自动跳到 `/status/`），输入包源的只读账号密码，可以看到所有包：
+按分类分组，每个包的最新稳定版、比它新的测试版、发布时间、下载次数；点一行展开全部版本和可复制的 `PackageReference`。
+
+分类优先看包的标签 `dpcat-<分类>`（vision、inspection、motion、device、hmi、secs、workflow、ui），
+没有标签时按包名前缀判断。新仓库要新分类时改 `deploy/nuget-feed/status/index.html` 顶部的 `CATEGORIES`。
 
 ## 下游使用
 

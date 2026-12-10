@@ -5,10 +5,11 @@ name: Deploy NuGet feed
 on:
   workflow_dispatch:
     inputs:
-      use_caddy:
-        description: "用 Caddy 占用 80/443 并自动申请 HTTPS 证书（服务器已有 nginx 时取消勾选）"
-        type: boolean
-        default: true
+      proxy:
+        description: "HTTPS 入口：auto=服务器已装 Caddy 就加一个站点，否则用容器里的 Caddy；nginx=自己按 nginx-site.conf.example 配置"
+        type: choice
+        options: [auto, host-caddy, container-caddy, nginx]
+        default: auto
 
 jobs:
   deploy:
@@ -37,15 +38,52 @@ jobs:
           FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY || secrets.AL_SSH_KEY }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$FEED_SSH_KEY" > ~/.ssh/id_feed
+          # 粘贴时常见的损坏：换行被吞掉（单行输入框）、Windows 回车、首尾空格。
+          # 这里统一还原成标准格式：头一行、Base64 每 64 字符一行、尾一行。
+          python3 - <<'PY' > ~/.ssh/id_feed
+          import os, re
+          key = os.environ["FEED_SSH_KEY"].replace("\r", "").strip()
+          m = re.match(r"^(-----BEGIN [A-Z ]+-----)(.*?)(-----END [A-Z ]+-----)$", key, re.S)
+          if not m:
+              print(key)
+          else:
+              head, body, tail = m.groups()
+              lines = [l.strip() for l in body.strip().split("\n")]
+              headers = [l for l in lines if ":" in l]  # 旧式 PEM 的 Proc-Type 等
+              data = "".join(re.sub(r"\s", "", l) for l in lines if ":" not in l)
+              out = [head] + headers + ([""] if headers else []) + [data[i:i + 64] for i in range(0, len(data), 64)] + [tail]
+              print("\n".join(out))
+          PY
           chmod 600 ~/.ssh/id_feed
+          if ! ssh-keygen -y -f ~/.ssh/id_feed > /dev/null; then
+            echo "::error::AL_SSH_KEY 不是有效的私钥（共 $(wc -l < ~/.ssh/id_feed) 行）。请粘贴完整私钥，包含 BEGIN/END 两行；不要粘贴 .pub 公钥。"
+            exit 1
+          fi
+          echo "私钥有效，公钥指纹：$(ssh-keygen -lf ~/.ssh/id_feed | cut -d' ' -f2)"
           ssh-keyscan -p "${FEED_SSH_PORT:-22}" "$FEED_SSH_HOST" >> ~/.ssh/known_hosts
-      - name: Write server .env
+      - name: Choose HTTPS entry
+        id: mode
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
+          mode="${{ inputs.proxy || 'auto' }}"
+          if [ "$mode" = "auto" ]; then
+            # 服务器上已经有 Caddy 服务（占着 80/443、管着别的网站）：不另起，给它加一个站点。
+            if $SSH "systemctl is-active --quiet caddy"; then mode=host-caddy
+            elif [ -z "$($SSH "(ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep -E '[:.](80|443)[[:space:]]'" || true)" ]; then mode=container-caddy
+            else
+              echo "::error::80/443 被别的程序占用且不是 Caddy。请用 nginx 模式，并按 deploy/nuget-feed/nginx-site.conf.example 配置反向代理到 127.0.0.1:5555。"
+              $SSH "(ss -ltnp 2>/dev/null || netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
+              exit 1
+            fi
+          fi
+          echo "HTTPS 入口：$mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Render config
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
           FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
           FEED_READ_PASSWORD: ${{ secrets.FEED_READ_PASSWORD }}
-          USE_CADDY: ${{ inputs.use_caddy }}
+          MODE: ${{ steps.mode.outputs.mode }}
         run: |
           umask 077
           {
@@ -53,23 +91,66 @@ jobs:
             echo "NUGET_API_KEY=$NUGET_API_KEY"
             echo "FEED_READ_USER=$FEED_READ_USER"
             echo "FEED_READ_PASSWORD=$FEED_READ_PASSWORD"
-            if [ "$USE_CADDY" = "true" ]; then echo "COMPOSE_PROFILES=caddy"; fi
+            if [ "$MODE" = "container-caddy" ]; then echo "COMPOSE_PROFILES=caddy"; fi
           } > deploy/nuget-feed/.env
+          # 站点配置（含状态网页的登录校验）。密码只以 bcrypt 哈希和 Base64 形式写进服务器上的配置文件。
+          export FEED_READ_HASH=$(docker run --rm caddy:2 caddy hash-password --plaintext "$FEED_READ_PASSWORD")
+          if [ "$MODE" = "container-caddy" ]; then export UPSTREAM=bagetter:8080 STATUS_ROOT=/srv/status
+          else export UPSTREAM=127.0.0.1:5555 STATUS_ROOT=/opt/dp-nuget/status; fi
+          python3 - <<'PY'
+          import base64, os
+          t = open("deploy/nuget-feed/conf/site.caddy.template", encoding="utf-8").read()
+          basic = base64.b64encode(f"{os.environ['FEED_READ_USER']}:{os.environ['FEED_READ_PASSWORD']}".encode()).decode()
+          for k, v in {"@DOMAIN@": os.environ["FEED_DOMAIN"], "@UPSTREAM@": os.environ["UPSTREAM"], "@STATUS_ROOT@": os.environ["STATUS_ROOT"],
+                       "@USER@": os.environ["FEED_READ_USER"], "@HASH@": os.environ["FEED_READ_HASH"], "@BASIC@": basic}.items():
+              t = t.replace(k, v)
+          open("deploy/nuget-feed/conf/Caddyfile", "w", encoding="utf-8").write(t)
+          PY
       - name: Upload and start
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
         run: |
           SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
           SUDO=""; if [ "$FEED_SSH_USER" != "root" ]; then SUDO="sudo"; fi
-          $SSH "$SUDO mkdir -p /opt/dp-nuget && $SUDO chown \$(id -u):\$(id -g) /opt/dp-nuget"
-          scp -i ~/.ssh/id_feed -P "${FEED_SSH_PORT:-22}" deploy/nuget-feed/docker-compose.yml deploy/nuget-feed/.env "$FEED_SSH_USER@$FEED_SSH_HOST:/opt/dp-nuget/"
-          if [ "${{ inputs.use_caddy }}" = "true" ]; then
-            # 80/443 已被别的程序（不是本包源的 Caddy）占用时提前报错，避免把已有网站顶掉。
-            busy=$($SSH "$SUDO ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy || true")
-            if [ -n "$busy" ]; then
-              echo "::error::服务器 80/443 已被占用，请取消勾选 Caddy 重跑，并按 deploy/nuget-feed/nginx-site.conf.example 配置反向代理：$busy"
-              exit 1
-            fi
+          $SSH "$SUDO mkdir -p /opt/dp-nuget/conf && $SUDO chown -R \$(id -u):\$(id -g) /opt/dp-nuget"
+          scp -r -i ~/.ssh/id_feed -P "${FEED_SSH_PORT:-22}" deploy/nuget-feed/docker-compose.yml deploy/nuget-feed/.env deploy/nuget-feed/status "$FEED_SSH_USER@$FEED_SSH_HOST:/opt/dp-nuget/"
+          scp -i ~/.ssh/id_feed -P "${FEED_SSH_PORT:-22}" deploy/nuget-feed/conf/Caddyfile "$FEED_SSH_USER@$FEED_SSH_HOST:/opt/dp-nuget/conf/Caddyfile"
+          $SSH "chmod 600 /opt/dp-nuget/.env; chmod 640 /opt/dp-nuget/conf/Caddyfile; chmod -R a+rX /opt/dp-nuget/status; chmod a+x /opt/dp-nuget"
+
+          # 国内服务器常常连不上 Docker Hub：镜像在 GitHub 这边拉好，压缩后经 SSH 传过去加载（服务器上已是同一镜像就跳过）。
+          images="bagetter/bagetter:latest"
+          if [ "$MODE" = "container-caddy" ]; then images="$images caddy:2"; fi
+          missing=""
+          for image in $images; do
+            docker pull -q "$image" > /dev/null
+            local_id=$(docker image inspect -f '{{.Id}}' "$image")
+            remote_id=$($SSH "$SUDO docker image inspect -f '{{.Id}}' $image 2>/dev/null" || true)
+            if [ "$local_id" = "$remote_id" ]; then echo "$image 服务器上已是最新"; else missing="$missing $image"; fi
+          done
+          if [ -n "$missing" ]; then echo "传送镜像：$missing"; docker save $missing | gzip -1 | $SSH "gunzip | $SUDO docker load"; fi
+
+          # 不用容器 Caddy 时把它（若以前起过）删掉，免得和服务器上的 Caddy 抢 80/443。
+          if [ "$MODE" != "container-caddy" ]; then $SSH "cd /opt/dp-nuget && $SUDO docker compose --profile caddy rm -sf caddy" || true; fi
+          if ! $SSH "cd /opt/dp-nuget && $SUDO docker compose up -d --pull never --remove-orphans && $SUDO docker compose ps"; then
+            echo "== 启动失败，诊断 =="
+            $SSH "$SUDO docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'; ($SUDO ss -ltnp 2>/dev/null || $SUDO netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
+            exit 1
           fi
-          $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose pull && $SUDO docker compose up -d --remove-orphans && $SUDO docker compose ps"
+          if [ "$MODE" = "container-caddy" ]; then
+            $SSH "cd /opt/dp-nuget && $SUDO docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile"
+          elif [ "$MODE" = "host-caddy" ]; then
+            # 给服务器上已有的 Caddy 加一行 import；先备份，校验不过就还原，不影响已有网站。
+            $SSH "set -e
+              chgrp caddy /opt/dp-nuget/conf/Caddyfile 2>/dev/null || chmod 644 /opt/dp-nuget/conf/Caddyfile
+              main=/etc/caddy/Caddyfile
+              cp \$main \$main.bak-dp-nuget
+              grep -qF 'import /opt/dp-nuget/conf/Caddyfile' \$main || printf '\n# DP NuGet 包源（由 DP.Vision 的 Deploy NuGet feed 维护）\nimport /opt/dp-nuget/conf/Caddyfile\n' >> \$main
+              if caddy validate --config \$main --adapter caddyfile >/tmp/dp-nuget-validate.log 2>&1; then
+                systemctl reload caddy && echo '已加入服务器上的 Caddy 并重新加载'
+              else
+                cp \$main.bak-dp-nuget \$main; tail -20 /tmp/dp-nuget-validate.log; echo '配置校验失败，已还原'; exit 1
+              fi"
+          fi
       - name: Check feed
         env:
           FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
@@ -81,8 +162,13 @@ jobs:
             if [ "$code" = "200" ]; then echo "包源已上线：https://$FEED_DOMAIN/v3/index.json"; exit 0; fi
             sleep 10
           done
-          echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。检查 DNS 解析、防火墙 80/443、docker compose logs。"
+          echo "== 诊断 =="
+          echo "DNS: $(getent hosts "$FEED_DOMAIN" || true)"
+          curl -sv -o /dev/null --max-time 10 "http://$FEED_DOMAIN/" 2>&1 | grep -E '^(\*|<) ' | head -15 || true
+          SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
+          $SSH "cd /opt/dp-nuget; docker compose ps; journalctl -u caddy --since '-10 min' --no-pager 2>/dev/null | grep -i -E 'nuget|error' | tail -15; docker compose logs --tail 15 caddy 2>/dev/null; echo '-- 本机访问 bagetter:'; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5555/v3/index.json; echo '-- 服务器自己访问 https:'; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://$FEED_DOMAIN/v3/index.json; (ss -ltnp 2>/dev/null || netstat -ltnp) | grep -E '[:.](80|443)[[:space:]]'" || true
+          echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。见上面的诊断。"
           exit 1
       - name: Clean up
         if: always()
-        run: rm -f ~/.ssh/id_feed deploy/nuget-feed/.env
+        run: rm -f ~/.ssh/id_feed deploy/nuget-feed/.env deploy/nuget-feed/conf/Caddyfile
