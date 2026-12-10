@@ -195,26 +195,27 @@
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )",
+          "System.Numerics.Vectors": "[4.5.0, )"
         }
       },
       "dp.vision.algorithms.runtime": {
         "type": "Project",
         "dependencies": {
-          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Plugins.Runtime": "[0.2.0-dev, )",
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       },
       "dp.vision.opencv": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
+          "DP.Vision.Algorithms": "[0.2.0-dev, )",
           "OpenCvSharp4": "[4.10.0.20240616, )",
           "OpenCvSharp4.runtime.win": "[4.10.0.20240616, )"
         }
@@ -383,26 +384,26 @@
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.runtime": {
         "type": "Project",
         "dependencies": {
-          "DP.Plugins.Runtime": "[0.1.0-preview.2, )",
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Plugins.Runtime": "[0.2.0-dev, )",
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       },
       "dp.vision.opencv": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )",
+          "DP.Vision.Algorithms": "[0.2.0-dev, )",
           "OpenCvSharp4": "[4.10.0.20240616, )",
           "OpenCvSharp4.runtime.win": "[4.10.0.20240616, )"
         }

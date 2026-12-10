@@ -1,0 +1,41 @@
+# 自建私有 NuGet 包源：BaGetter + Caddy（自动申请/续期 HTTPS 证书）。
+# 由 .github/workflows/deploy-nuget-feed.yml 部署到服务器的 /opt/dp-nuget；变量写在同目录的 .env（不进仓库）。
+services:
+  bagetter:
+    image: bagetter/bagetter:${BAGETTER_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ApiKey: ${NUGET_API_KEY:?NUGET_API_KEY 未设置}
+      # 私有源：浏览、搜索、下载都要用户名密码（NuGet 客户端第一次连接时输入，之后记住）。
+      Authentication__Credentials__0__Username: ${FEED_READ_USER:?FEED_READ_USER 未设置}
+      Authentication__Credentials__0__Password: ${FEED_READ_PASSWORD:?FEED_READ_PASSWORD 未设置}
+      Storage__Type: FileSystem
+      Storage__Path: /data
+      Database__Type: Sqlite
+      Database__ConnectionString: Data Source=/data/db/bagetter.db
+      Search__Type: Database
+      # 预览版很多：同一版本号下只保留最近 30 个预览包，正式版不删。
+      Retention__MaxPrereleaseVersions: "30"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - ./data:/data
+    # 只在本机回环开放，由 Caddy（或你已有的 nginx）对外提供 HTTPS。
+    ports:
+      - "127.0.0.1:${BAGETTER_LOCAL_PORT:-5555}:8080"
+
+  caddy:
+    # 服务器 80/443 已被其它网站占用时不启用（COMPOSE_PROFILES 里去掉 caddy），改用 nginx 反代到 127.0.0.1:5555。
+    profiles: ["caddy"]
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      FEED_DOMAIN: ${FEED_DOMAIN:?FEED_DOMAIN 未设置}
+    command: caddy reverse-proxy --from ${FEED_DOMAIN} --to bagetter:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+    depends_on:
+      - bagetter

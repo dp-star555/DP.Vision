@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 jobs:
@@ -20,3 +21,42 @@ jobs:
         # HALCON and Basler SDKs are not installed here: their code paths are covered by test doubles,
         # and the real-device checks stay in the full verify.ps1 run on a workstation.
         run: ./verify.ps1 -SkipSmoke -OutputDirectory artifacts/ci
+
+  publish-packages:
+    # 测试全过才发包：合并到 main 发预览版，打 v* 标签发正式版，推到自建包源（docs/PACKAGES.md）。
+    needs: build-and-test
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      NUGET_FEED_URL: ${{ vars.NUGET_FEED_URL }}
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Pack
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            # v0.2.0 → 0.2.0（正式版，后缀为空）
+            $version = $env:GITHUB_REF_NAME.TrimStart('v')
+            $versionArgs = @("-p:Version=$version")
+          } else {
+            $versionArgs = @("-p:VersionSuffix=preview.$env:GITHUB_RUN_NUMBER")
+          }
+          # HALCON 工程用 nuget.org 上的 MVTec.HalconDotNet 编译出真实实现，而不是无 SDK 桩。
+          dotnet pack DP.Vision.sln -c Release -p:DPHalconFromNuGet=true -o artifacts/packages @versionArgs
+          if ($LASTEXITCODE -ne 0) { throw 'Pack failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages
+      - name: Push to feed
+        if: env.NUGET_FEED_URL != '' && env.NUGET_API_KEY != ''
+        shell: pwsh
+        run: |
+          # .snupkg 随同名 .nupkg 自动推送；--skip-duplicate 让重跑同一次构建不报错。
+          dotnet nuget push "artifacts/packages/*.nupkg" --source "$env:NUGET_FEED_URL" --api-key "$env:NUGET_API_KEY" --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { throw 'Push failed.' }

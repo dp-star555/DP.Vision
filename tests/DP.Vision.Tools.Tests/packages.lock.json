@@ -172,19 +172,20 @@
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )",
+          "System.Numerics.Vectors": "[4.5.0, )"
         }
       },
       "dp.vision.tools": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       }
     },
@@ -324,19 +325,19 @@
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       },
       "dp.vision.tools": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       }
     }
