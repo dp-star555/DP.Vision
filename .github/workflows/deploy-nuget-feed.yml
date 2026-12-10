@@ -159,7 +159,16 @@ jobs:
           # 证书第一次申请需要几十秒，最多等 3 分钟。
           for i in $(seq 1 18); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -u "$FEED_READ_USER:$FEED_READ_PASSWORD" "https://$FEED_DOMAIN/v3/index.json" || true)
-            if [ "$code" = "200" ]; then echo "包源已上线：https://$FEED_DOMAIN/v3/index.json"; exit 0; fi
+            if [ "$code" = "200" ]; then
+              echo "包源已上线：https://$FEED_DOMAIN/v3/index.json"
+              # 包状态网页：页面和它的接口都要能用同一组账号打开。
+              page=$(curl -s -o /dev/null -w '%{http_code}' -u "$FEED_READ_USER:$FEED_READ_PASSWORD" "https://$FEED_DOMAIN/status/")
+              api=$(curl -s -u "$FEED_READ_USER:$FEED_READ_PASSWORD" "https://$FEED_DOMAIN/status/api/v3/search?q=&prerelease=true&semVerLevel=2.0.0&take=1000")
+              count=$(printf '%s' "$api" | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(len(d)); [print("  ", p["id"], p["version"]) for p in sorted(d, key=lambda p: p["id"])]' 2>/dev/null || echo "?")
+              echo "包状态网页 https://$FEED_DOMAIN/status/ → HTTP $page；包源里共有包：$count"
+              if [ "$page" != "200" ]; then echo "::error::包状态网页打不开（HTTP $page）。"; exit 1; fi
+              exit 0
+            fi
             sleep 10
           done
           echo "== 诊断 =="
