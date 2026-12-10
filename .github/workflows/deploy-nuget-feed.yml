@@ -89,7 +89,12 @@ jobs:
               exit 1
             fi
           fi
-          $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose pull && $SUDO docker compose up -d --remove-orphans && $SUDO docker compose ps"
+          # 国内服务器常常连不上 Docker Hub：镜像在 GitHub 这边拉好，压缩后经 SSH 传过去加载。
+          images="bagetter/bagetter:latest"
+          if [ "${{ inputs.use_caddy }}" = "true" ]; then images="$images caddy:2"; fi
+          for image in $images; do docker pull -q "$image"; done
+          docker save $images | gzip -1 | $SSH "gunzip | $SUDO docker load"
+          $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose up -d --pull never --remove-orphans && $SUDO docker compose ps"
       - name: Check feed
         env:
           FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
