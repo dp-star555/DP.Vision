@@ -10,6 +10,14 @@
   <PropertyGroup Condition="Exists('$(HalconDotNetPath)')">
     <DefineConstants>$(DefineConstants);HALCON_SDK</DefineConstants>
   </PropertyGroup>
+  <!-- 发包时（CI 上没有安装 HALCON）用 MVTec 官方发布在 nuget.org 的 .NET 接口编译真实 HALCON 代码，
+       包里不带 HALCON 本体：运行时仍要求本机装好同版本 HALCON（原生库）及许可证。 -->
+  <PropertyGroup Condition="'$(DPHalconFromNuGet)' == 'true' and !Exists('$(HalconDotNetPath)')">
+    <DefineConstants>$(DefineConstants);HALCON_SDK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DPHalconFromNuGet)' == 'true' and !Exists('$(HalconDotNetPath)')">
+    <PackageReference Include="MVTec.HalconDotNet" Version="$(DPHalconNuGetVersion)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DP.Vision.Algorithms/DP.Vision.Algorithms.csproj" />
   </ItemGroup>

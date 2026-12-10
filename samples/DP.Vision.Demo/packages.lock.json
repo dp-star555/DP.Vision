@@ -8,37 +8,43 @@
         "resolved": "1.0.3",
         "contentHash": "zMk4D+9zyiEWByyQ7oPImPN/Jhpj166Ky0Nlla4eXlNL8hI/BtSJsgR8Inldd4NNpIAH3oh8yym0W2DrhXdSLQ=="
       },
+      "System.Numerics.Vectors": {
+        "type": "Transitive",
+        "resolved": "4.5.0",
+        "contentHash": "QQTlPTl06J/iiDbJCiepZ4H//BVraReU4O4EoRw1U02H5TLUIT7xn3GnDp9AXPSlJUDyFs4uWjWafNX6WrAojQ=="
+      },
       "dp.vision": {
         "type": "Project"
       },
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )",
+          "System.Numerics.Vectors": "[4.5.0, )"
         }
       },
       "dp.vision.ui": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.winform": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.UI": "[0.1.0-preview.2, )"
+          "DP.Vision.UI": "[0.2.0-dev, )"
         }
       },
       "dp.vision.wpf": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.UI": "[0.1.0-preview.2, )"
+          "DP.Vision.UI": "[0.2.0-dev, )"
         }
       }
     },
@@ -49,31 +55,31 @@
       "dp.vision.algorithms": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.algorithms.managed": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.Algorithms": "[0.1.0-preview.2, )"
+          "DP.Vision.Algorithms": "[0.2.0-dev, )"
         }
       },
       "dp.vision.ui": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision": "[0.1.0-preview.2, )"
+          "DP.Vision": "[0.2.0-dev, )"
         }
       },
       "dp.vision.winform": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.UI": "[0.1.0-preview.2, )"
+          "DP.Vision.UI": "[0.2.0-dev, )"
         }
       },
       "dp.vision.wpf": {
         "type": "Project",
         "dependencies": {
-          "DP.Vision.UI": "[0.1.0-preview.2, )"
+          "DP.Vision.UI": "[0.2.0-dev, )"
         }
       }
     }

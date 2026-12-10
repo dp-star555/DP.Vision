@@ -1,0 +1,82 @@
+name: Deploy NuGet feed
+
+# 手动运行：通过 SSH 把 deploy/nuget-feed 部署到自己的服务器并启动（重复运行即更新/重启）。
+# 需要的仓库设置见 docs/PACKAGES.md「部署包源」。
+on:
+  workflow_dispatch:
+    inputs:
+      use_caddy:
+        description: "用 Caddy 占用 80/443 并自动申请 HTTPS 证书（服务器已有 nginx 时取消勾选）"
+        type: boolean
+        default: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FEED_SSH_HOST: ${{ secrets.FEED_SSH_HOST }}
+      FEED_SSH_PORT: ${{ secrets.FEED_SSH_PORT }}
+      FEED_SSH_USER: ${{ secrets.FEED_SSH_USER }}
+      FEED_DOMAIN: ${{ vars.FEED_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check settings
+        run: |
+          for name in FEED_SSH_HOST FEED_SSH_USER FEED_DOMAIN; do
+            if [ -z "${!name}" ]; then echo "::error::缺少仓库设置 $name（见 docs/PACKAGES.md）"; exit 1; fi
+          done
+      - name: Set up SSH
+        env:
+          FEED_SSH_KEY: ${{ secrets.FEED_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$FEED_SSH_KEY" > ~/.ssh/id_feed
+          chmod 600 ~/.ssh/id_feed
+          ssh-keyscan -p "${FEED_SSH_PORT:-22}" "$FEED_SSH_HOST" >> ~/.ssh/known_hosts
+      - name: Write server .env
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
+          FEED_READ_PASSWORD: ${{ secrets.FEED_READ_PASSWORD }}
+          USE_CADDY: ${{ inputs.use_caddy }}
+        run: |
+          umask 077
+          {
+            echo "FEED_DOMAIN=$FEED_DOMAIN"
+            echo "NUGET_API_KEY=$NUGET_API_KEY"
+            echo "FEED_READ_USER=$FEED_READ_USER"
+            echo "FEED_READ_PASSWORD=$FEED_READ_PASSWORD"
+            if [ "$USE_CADDY" = "true" ]; then echo "COMPOSE_PROFILES=caddy"; fi
+          } > deploy/nuget-feed/.env
+      - name: Upload and start
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_feed -p ${FEED_SSH_PORT:-22} $FEED_SSH_USER@$FEED_SSH_HOST"
+          SUDO=""; if [ "$FEED_SSH_USER" != "root" ]; then SUDO="sudo"; fi
+          $SSH "$SUDO mkdir -p /opt/dp-nuget && $SUDO chown \$(id -u):\$(id -g) /opt/dp-nuget"
+          scp -i ~/.ssh/id_feed -P "${FEED_SSH_PORT:-22}" deploy/nuget-feed/docker-compose.yml deploy/nuget-feed/.env "$FEED_SSH_USER@$FEED_SSH_HOST:/opt/dp-nuget/"
+          if [ "${{ inputs.use_caddy }}" = "true" ]; then
+            # 80/443 已被别的程序（不是本包源的 Caddy）占用时提前报错，避免把已有网站顶掉。
+            busy=$($SSH "$SUDO ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy || true")
+            if [ -n "$busy" ]; then
+              echo "::error::服务器 80/443 已被占用，请取消勾选 Caddy 重跑，并按 deploy/nuget-feed/nginx-site.conf.example 配置反向代理：$busy"
+              exit 1
+            fi
+          fi
+          $SSH "cd /opt/dp-nuget && chmod 600 .env && $SUDO docker compose pull && $SUDO docker compose up -d --remove-orphans && $SUDO docker compose ps"
+      - name: Check feed
+        env:
+          FEED_READ_USER: ${{ secrets.FEED_READ_USER }}
+          FEED_READ_PASSWORD: ${{ secrets.FEED_READ_PASSWORD }}
+        run: |
+          # 证书第一次申请需要几十秒，最多等 3 分钟。
+          for i in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -u "$FEED_READ_USER:$FEED_READ_PASSWORD" "https://$FEED_DOMAIN/v3/index.json" || true)
+            if [ "$code" = "200" ]; then echo "包源已上线：https://$FEED_DOMAIN/v3/index.json"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::https://$FEED_DOMAIN/v3/index.json 没有返回 200（最后一次 $code）。检查 DNS 解析、防火墙 80/443、docker compose logs。"
+          exit 1
+      - name: Clean up
+        if: always()
+        run: rm -f ~/.ssh/id_feed deploy/nuget-feed/.env
