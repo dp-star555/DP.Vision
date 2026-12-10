@@ -226,9 +226,8 @@ public sealed class VisionCanvasControl : Control, IVisionCanvas
                 }
                 else
                 {
-                    // 在设备坐标里描边：缓存的路径是原图坐标，复制后按视口变换到屏幕，再用固定 2 px 画笔。
-                    // 不能在 Graphics 上设缩放变换再用 2/Scale 宽的画笔：缩小看大图时画笔在原图坐标里有几十像素宽，
-                    // GDI+ 对密集折线（每段不到 1 像素）加宽描边会生成巨量轮廓，8K 图就报 OutOfMemoryException。
+                    // 在设备坐标里描边：缓存的路径是原图坐标，复制后按视口变换到屏幕，再用固定 2 px 画笔，
+                    // 不在 Graphics 上设缩放变换（缩小看大图时 2/Scale 宽的画笔在原图坐标里有几十像素宽）。
                     using var path = (GraphicsPath)Path(visual.Geometry).Clone();
                     using (var toScreen = new Matrix((float)Viewport.Scale, 0, 0, (float)Viewport.Scale, (float)Viewport.Origin.X, (float)Viewport.Origin.Y))
                     {
@@ -240,6 +239,16 @@ public sealed class VisionCanvasControl : Control, IVisionCanvas
                     {
                         g.SmoothingMode = SmoothingMode.AntiAlias;
                         var color = Color.FromArgb(unchecked((int)visual.Argb));
+                        // 缩到屏幕上不足 1 像素的图形（单点轮廓、很小的圆）画成 3 px 圆点：
+                        // GDI+ 描边直径只有百分之几像素的椭圆会报 OutOfMemoryException。
+                        var extent = path.GetBounds();
+                        if (extent.Width < 1 && extent.Height < 1)
+                        {
+                            using var dot = new SolidBrush(color);
+                            g.FillEllipse(dot, extent.X + extent.Width / 2 - 1.5f, extent.Y + extent.Height / 2 - 1.5f, 3, 3);
+                            continue;
+                        }
+
                         if (visual.Geometry is ContourGeometry c && c.Filled)
                         {
                             using var brush = new SolidBrush(Color.FromArgb(color.A / 3, color));
