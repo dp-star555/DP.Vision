@@ -166,6 +166,52 @@
   .hist .d { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .more { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 6px 0 0 23px; font-size: 13px; }
 
+  /* 依赖关系图 */
+  .gbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .gbar .hint { color: var(--muted); font-size: 12.5px; margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .gbar label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink2); cursor: pointer; }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--ink2); }
+  .lg i.core { background: var(--ink2); }
+  .graph { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: auto; margin-bottom: 30px;
+    background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+  .graph svg { display: block; margin: 0 auto; font-family: inherit; }
+  .graph .info { position: sticky; left: 0; top: 0; z-index: 2; padding: 10px 16px; font-size: 13px; color: var(--ink2); min-height: 40px; background: linear-gradient(var(--panel) 70%, transparent); }
+  .graph .info b { font-weight: 650; color: var(--ink); }
+  .graph .info .up { color: #2563eb; } .graph .info .down { color: #d97706; }
+  .gcol { font-size: 11.5px; fill: var(--faint); font-weight: 600; letter-spacing: .5px; }
+  .gcolline { stroke: var(--line); stroke-dasharray: 3 5; }
+  .gedge { fill: none; stroke: var(--faint); stroke-width: 1.4; opacity: .55; transition: opacity .15s, stroke .15s; }
+  .gedge.cross { stroke-width: 2; opacity: .8; }
+  .gedge.extra { stroke-dasharray: 4 4; opacity: .35; }
+  .gnode { cursor: pointer; transition: opacity .15s; }
+  .gnode rect.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; transition: stroke .15s, stroke-width .15s; }
+  .gnode.core rect.box { stroke: var(--c); stroke-width: 2; fill: color-mix(in srgb, var(--c) 9%, var(--panel)); }
+  .gnode rect.bar { fill: var(--c); }
+  .gnode .t1 { font-size: 11px; fill: var(--muted); }
+  .gnode .t2 { font-size: 13px; font-weight: 650; fill: var(--ink); }
+  .gnode .t3 { font-size: 11.5px; fill: var(--ink2); font-family: var(--mono); }
+  .gnode.ctx { opacity: .55; }
+  .gnode.ctx rect.box { stroke-dasharray: 4 3; }
+  .gnode:hover rect.box { stroke: var(--accent); stroke-width: 2; }
+  .graph.focus .gnode, .graph.focus .gedge { opacity: .12; }
+  .graph.focus .gnode.on { opacity: 1; }
+  .graph.focus .gnode.self rect.box { stroke: var(--ink); stroke-width: 2.5; }
+  .graph.focus .gedge.on { opacity: .95; stroke-width: 2.2; }
+  .graph.focus .gedge.on.up { stroke: #2563eb; } .graph.focus .gedge.on.down { stroke: #d97706; }
+  .gcount { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+  .trees { display: grid; gap: 16px; padding: 0 16px 16px; }
+  .tree { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-x: auto; }
+  .tree .th { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line2); border-left: 4px solid var(--c); border-radius: 12px 12px 0 0; }
+  .tree .th .nm { font-weight: 650; font-size: 15px; }
+  .tree .th .repo { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .tree .th .mono { font-family: var(--mono); font-size: 12.5px; }
+  .tree .th .ub { margin-left: auto; color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .chipl { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 1px 9px; font-size: 12px; cursor: pointer; }
+  .chipl i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
+  .tree svg { margin: 0; }
+  .mini { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 16px 16px; }
+  .mini svg { display: block; width: 100%; height: auto; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
   .toast.show { opacity: .95; }
 
@@ -199,6 +245,15 @@
       <div class="recent" id="recent"></div>
     </div>
   </div>
+
+  <h2 class="sec">依赖关系图 <small>从左往右：左边是被依赖的基础，往右是使用它们的包</small></h2>
+  <div class="gbar">
+    <div class="seg" id="gview"><button data-v="lines" class="on">产品线关系</button><button data-v="tree">产品线结构</button><button data-v="pkgs">全部包依赖（详细）</button></div>
+    <select id="gline"></select>
+    <label class="chk" id="gextraWrap"><input type="checkbox" id="gextra"> 显示全部连线</label>
+    <span class="hint"><span class="lg"><i class="core"></i>主体包</span><span class="lg"><i></i>功能包</span><span>箭头指向被依赖的包 · 鼠标移到方块上看上下游 · 点击查看详情</span></span>
+  </div>
+  <div class="graph" id="graph"></div>
 
   <h2 class="sec" id="listTitle">全部包</h2>
   <div class="toolbar">
@@ -451,6 +506,8 @@ function render() {
       <div class="t3" title="${esc(fmtDate(r.date))}">${esc(ago(r.date))}<div>${esc(fmtDate(r.date).slice(5))}</div></div>
     </div>`).join("") || `<div class="empty">还没有发布记录</div>`;
 
+  renderGraph();
+
   const cats = lines.map(l => l.c);
   $("catSel").innerHTML = `<option value="all">全部分类（${all.length}）</option>` +
     cats.map(c => `<option value="${c.key}" ${state.cat === c.key ? "selected" : ""}>${esc(c.name)}（${all.filter(p => p.category === c).length}）</option>`).join("");
@@ -508,6 +565,7 @@ function drawer(p) {
         <div class="fact"><div class="l">目标框架</div><div class="v" style="font-size:12.5px">${esc(p.frameworks.join("、") || "—")}</div></div>
         <div class="fact"><div class="l">下载次数</div><div class="v">${esc(p.total)}</div></div>
       </div>
+      ${miniGraph(p)}
       ${depsHtml(p)}
       <h4>引用方式（${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}）</h4>
       <div class="snip"><code>${esc(pr)}</code><button data-copy="${esc(pr)}">复制</button></div>
@@ -540,6 +598,278 @@ function depsHtml(p) {
     : `<div class="dnote">本包源里没有包依赖它。</div>`);
   return html;
 }
+// ---------- 依赖关系图 ----------
+const G = { view: "lines", line: "all", extra: false };
+const SVGNS = "http://www.w3.org/2000/svg";
+const svgEsc = esc;
+function pkgEdges() {
+  const edges = [];
+  for (const p of state.packages) for (const d of mergedDeps(p.latest)) {
+    const q = findPkg(d.id); if (q && q !== p && !edges.some(e => e.from === p && e.to === q)) edges.push({ from: p, to: q });
+  }
+  return edges;
+}
+// 去掉“隔代”连线：A→C 如果已经能经 A→B→C 到达，就不单独画 A→C，图会清爽很多。
+function reduce(edges) {
+  const out = new Map();
+  for (const e of edges) { if (!out.has(e.from)) out.set(e.from, []); out.get(e.from).push(e.to); }
+  const reach = (start, target, skip) => {
+    const seen = new Set(), stack = (out.get(start) || []).filter(x => x !== skip);
+    while (stack.length) { const n = stack.pop(); if (n === target) return true; if (seen.has(n)) continue; seen.add(n); stack.push(...(out.get(n) || [])); }
+    return false;
+  };
+  return edges.map(e => ({ ...e, extra: reach(e.from, e.to, e.to) }));
+}
+function shortName(p) {
+  const pre = p.category.prefixes.filter(x => p.id.toLowerCase().startsWith(x.toLowerCase() + ".")).sort((a, b) => b.length - a.length)[0];
+  return (pre ? p.id.slice(pre.length + 1) : p.id).replace(/\.pack$/i, "");
+}
+function fit(text, px, size) { const max = Math.floor(px / (size * 0.6)); return text.length > max ? text.slice(0, max - 1) + "…" : text; }
+
+// 分层布局：每个节点放在“它依赖的最深一层 + 1”；同层内按邻居平均位置排序，减少连线交叉。
+function layout(nodes, edges, opt) {
+  const deps = new Map(nodes.map(n => [n, []])), users = new Map(nodes.map(n => [n, []]));
+  for (const e of edges) { deps.get(e.from)?.push(e.to); users.get(e.to)?.push(e.from); }
+  const layer = new Map();
+  const depth = (n, trail = new Set()) => {
+    if (layer.has(n)) return layer.get(n);
+    if (trail.has(n)) return 0; trail.add(n);
+    const d = deps.get(n).length ? 1 + Math.max(...deps.get(n).map(x => depth(x, trail))) : 0;
+    layer.set(n, d); return d;
+  };
+  nodes.forEach(n => depth(n));
+  const cols = [];
+  for (const n of nodes) (cols[layer.get(n)] ||= []).push(n);
+  cols.forEach(c => c.sort(opt.order));
+  const pos = new Map(); const index = () => cols.forEach(c => c.forEach((n, i) => pos.set(n, (i + .5) / c.length)));
+  index();
+  for (let it = 0; it < 8; it++) {
+    const order = it % 2 ? [...cols].reverse() : cols;
+    for (const c of order) {
+      const bary = new Map(c.map(n => { const nb = [...deps.get(n), ...users.get(n)]; return [n, nb.length ? nb.reduce((a, x) => a + pos.get(x), 0) / nb.length : pos.get(n)]; }));
+      c.sort((a, b) => bary.get(a) - bary.get(b) || opt.order(a, b));
+      c.forEach((n, i) => pos.set(n, (i + .5) / c.length));
+    }
+  }
+  const { w, h, gapX, gapY, pad, top } = opt;
+  const H = Math.max(...cols.map(c => c.length * (h + gapY) - gapY));
+  const xy = new Map();
+  cols.forEach((c, li) => { const ch = c.length * (h + gapY) - gapY, y0 = top + (H - ch) / 2; c.forEach((n, i) => xy.set(n, { x: pad + li * (w + gapX), y: y0 + i * (h + gapY) })); });
+  return { xy, cols, width: pad * 2 + cols.length * w + (cols.length - 1) * gapX, height: top + H + pad, deps, users };
+}
+function edgePath(a, b, w, h) {
+  // a 使用 b：从 a 的左边连到 b 的右边，箭头落在 b 上。
+  const x1 = a.x, y1 = a.y + h / 2, x2 = b.x + w, y2 = b.y + h / 2, dx = Math.max(36, (x1 - x2) / 2);
+  return `M${x1},${y1} C${x1 - dx},${y1} ${x2 + dx},${y2} ${x2 + 6},${y2}`;
+}
+const arrowDefs = `<defs><marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+function colHeads(L, opt, names) {
+  return L.cols.map((c, i) => {
+    const x = opt.pad + i * (opt.w + opt.gapX);
+    return `<text class="gcol" x="${x}" y="${opt.top - 14}">${svgEsc(names(i))}</text><line class="gcolline" x1="${x - opt.gapX / 2}" y1="${opt.top - 6}" x2="${x - opt.gapX / 2}" y2="${L.height - 8}" ${i ? "" : 'visibility="hidden"'}/>`;
+  }).join("");
+}
+function chain(start, map) { const seen = new Set(), st = [...(map.get(start) || [])]; while (st.length) { const n = st.pop(); if (seen.has(n)) continue; seen.add(n); st.push(...(map.get(n) || [])); } return seen; }
+
+function renderGraph() {
+  const lines = productLines();
+  $("gline").innerHTML = `<option value="all">全部产品线</option>` + lines.map(l => `<option value="${l.c.key}" ${G.line === l.c.key ? "selected" : ""}>${svgEsc(l.c.name)}</option>`).join("");
+  $("gline").hidden = G.view === "lines"; $("gextraWrap").hidden = G.view === "tree";
+  [...$("gview").children].forEach(b => b.classList.toggle("on", b.dataset.v === G.view));
+  if (!state.packages.length) { $("graph").innerHTML = `<div class="empty">包源里还没有包。</div>`; return; }
+  if (G.view === "lines") return renderLineGraph(lines);
+  if (G.view === "tree") return renderTrees(lines);
+  return renderPkgGraph();
+}
+
+function renderLineGraph(lines) {
+  const byCat = new Map(lines.map(l => [l.c, l]));
+  const raw = []; const count = new Map();
+  for (const e of pkgEdges()) {
+    const a = byCat.get(e.from.category), b = byCat.get(e.to.category); if (!a || !b || a === b) continue;
+    const k = a.c.key + ">" + b.c.key; count.set(k, (count.get(k) || 0) + 1);
+    if (!raw.some(x => x.from === a && x.to === b)) raw.push({ from: a, to: b });
+  }
+  const edges = reduce(raw).filter(e => G.extra || !e.extra);
+  const opt = { w: 236, h: 96, gapX: 110, gapY: 26, pad: 28, top: 70, order: (a, b) => CATEGORIES.indexOf(a.c) - CATEGORIES.indexOf(b.c) };
+  const L = layout(lines, edges, opt);
+  const names = i => i === 0 ? "基础（不依赖其他产品线）" : `第 ${i + 1} 层`;
+  let svg = `<svg xmlns="${SVGNS}" width="${L.width}" height="${L.height}" viewBox="0 0 ${L.width} ${L.height}">${arrowDefs}${colHeads(L, opt, names)}`;
+  svg += edges.map(e => {
+    const a = L.xy.get(e.from), b = L.xy.get(e.to), n = count.get(e.from.c.key + ">" + e.to.c.key) || 0;
+    const mx = (a.x + b.x + opt.w) / 2, my = (a.y + b.y + opt.h) / 2;
+    return `<path class="gedge cross ${e.extra ? "extra" : ""}" data-f="${e.from.c.key}" data-t="${e.to.c.key}" d="${edgePath(a, b, opt.w, opt.h)}" style="stroke:${e.to.c.color}" marker-end="url(#arw)"/>` +
+      (n ? `<text class="gcount" x="${mx}" y="${my - 4}" text-anchor="middle">${n} 处引用</text>` : "");
+  }).join("");
+  svg += lines.map(l => {
+    const { x, y } = L.xy.get(l), core = l.cores.map(p => shortName(p)).join("、") || "—";
+    return `<g class="gnode core" data-k="${l.c.key}" style="--c:${l.c.color}" transform="translate(${x},${y})">
+      <rect class="box" width="${opt.w}" height="${opt.h}" rx="12"/><rect class="bar" width="5" height="${opt.h}" rx="2.5"/>
+      <text class="t2" x="18" y="26" style="font-size:15px">${svgEsc(l.c.name)}</text>
+      <text class="t1" x="${opt.w - 14}" y="25" text-anchor="end">${l.pkgs.length} 个包</text>
+      <text class="t3" x="18" y="48">${svgEsc(fit(l.latest || "—", opt.w - 36, 11.5))}</text>
+      <text class="t1" x="18" y="68">主体：${svgEsc(fit(core, opt.w - 70, 11))}</text>
+      <text class="t1" x="18" y="84">功能包 ${l.feats.length} 个</text></g>`;
+  }).join("") + `</svg>`;
+  $("graph").innerHTML = `<div class="info" id="ginfo">每个方块是一条产品线，连线表示“左边的产品线被右边的用到”，数字是包之间的引用次数。点方块看这条产品线的包依赖图。</div>` + svg;
+  wireGraph(L, n => n.c.key, k => lines.find(l => l.c.key === k),
+    (n, up, down) => `<b>${svgEsc(n.c.name)}</b>：依赖 <span class="up">${up.size} 条产品线</span>${up.size ? "（" + svgEsc([...up].map(x => x.c.name).join("、")) + "）" : ""}，被 <span class="down">${down.size} 条产品线</span>使用${down.size ? "（" + svgEsc([...down].map(x => x.c.name).join("、")) + "）" : ""}`,
+    n => { G.view = "tree"; G.line = n.c.key; renderGraph(); });
+}
+
+function renderPkgGraph() {
+  const all = pkgEdges();
+  let nodes = state.packages, ctx = new Set();
+  if (G.line !== "all") {
+    const own = new Set(state.packages.filter(p => p.category.key === G.line));
+    for (const e of all) { if (own.has(e.from) && !own.has(e.to)) ctx.add(e.to); if (own.has(e.to) && !own.has(e.from)) ctx.add(e.from); }
+    nodes = [...own, ...ctx];
+  }
+  const set = new Set(nodes);
+  const edges = reduce(all.filter(e => set.has(e.from) && set.has(e.to))).filter(e => G.extra || !e.extra);
+  const opt = { w: 214, h: 48, gapX: 84, gapY: 12, pad: 24, top: 64,
+    order: (a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id.localeCompare(b.id) };
+  const L = layout(nodes, edges, opt);
+  const names = i => i === 0 ? "基础（不依赖其他包）" : `第 ${i + 1} 层`;
+  let svg = `<svg xmlns="${SVGNS}" width="${L.width}" height="${L.height}" viewBox="0 0 ${L.width} ${L.height}">${arrowDefs}${colHeads(L, opt, names)}`;
+  svg += edges.map(e => {
+    const cross = e.from.category !== e.to.category;
+    return `<path class="gedge ${cross ? "cross" : ""} ${e.extra ? "extra" : ""}" data-f="${svgEsc(e.from.id)}" data-t="${svgEsc(e.to.id)}" d="${edgePath(L.xy.get(e.from), L.xy.get(e.to), opt.w, opt.h)}" style="stroke:${e.to.category.color}" marker-end="url(#arw)"/>`;
+  }).join("");
+  svg += nodes.map(p => {
+    const { x, y } = L.xy.get(p), core = p.role.key === "core";
+    const sub = `${p.category.name} · ${core ? "主体包" : p.role.name}`;
+    return `<g class="gnode ${core ? "core" : ""} ${ctx.has(p) ? "ctx" : ""}" data-k="${svgEsc(p.id)}" style="--c:${p.category.color}" transform="translate(${x},${y})">
+      <title>${svgEsc(p.id)}\n${svgEsc(p.description)}</title>
+      <rect class="box" width="${opt.w}" height="${opt.h}" rx="9"/><rect class="bar" width="4" height="${opt.h}" rx="2"/>
+      <text class="t1" x="14" y="18">${svgEsc(sub)}</text>
+      <text class="t2" x="14" y="36">${svgEsc(fit(shortName(p), opt.w - 26, 13))}</text></g>`;
+  }).join("") + `</svg>`;
+  const lineName = G.line === "all" ? "" : (CATEGORIES.find(c => c.key === G.line)?.name || "");
+  $("graph").innerHTML = `<div class="info" id="ginfo">${lineName ? `只看 <b>${svgEsc(lineName)}</b> 的包，虚线框是它用到或用到它的其他产品线的包。` : "全部包。"}默认隐藏“隔代”连线（能经别的包间接到达的依赖），勾选“显示全部连线”可以看到。</div>` + svg;
+  wireGraph(L, n => n.id, k => findPkg(k),
+    (n, up, down) => `<b>${svgEsc(n.id)}</b>：依赖 <span class="up">${up.size} 个包</span>（含间接），被 <span class="down">${down.size} 个包</span>使用。${svgEsc(n.description || "")}`,
+    n => { state.showAll = false; drawer(n); });
+}
+
+function wireGraph(L, keyOf, find, infoText, open) {
+  const box = $("graph"), info = $("ginfo"), base = info.innerHTML;
+  const nodes = [...box.querySelectorAll(".gnode")], paths = [...box.querySelectorAll(".gedge")];
+  box.onmouseover = e => {
+    const g = e.target.closest(".gnode"); if (!g) return;
+    const n = find(g.dataset.k); if (!n) return;
+    const up = chain(n, L.deps), down = chain(n, L.users), keys = new Set([n, ...up, ...down].map(keyOf));
+    box.classList.add("focus");
+    nodes.forEach(x => { x.classList.toggle("on", keys.has(x.dataset.k)); x.classList.toggle("self", x === g); });
+    const upK = new Set([n, ...up].map(keyOf)), downK = new Set([n, ...down].map(keyOf));
+    paths.forEach(pth => {
+      const f = pth.dataset.f, t = pth.dataset.t;
+      const isUp = upK.has(f) && upK.has(t), isDown = downK.has(f) && downK.has(t);
+      pth.classList.toggle("on", isUp || isDown); pth.classList.toggle("up", isUp); pth.classList.toggle("down", isDown && !isUp);
+    });
+    info.innerHTML = infoText(n, up, down);
+  };
+  box.onmouseleave = () => { box.classList.remove("focus"); nodes.forEach(x => x.classList.remove("on", "self")); paths.forEach(x => x.classList.remove("on", "up", "down")); info.innerHTML = base; };
+  box.onmouseout = e => { if (e.target.closest(".gnode") && !e.relatedTarget?.closest?.(".gnode")) box.onmouseleave(); };
+  box.onclick = e => { const g = e.target.closest(".gnode"); if (g) { const n = find(g.dataset.k); if (n) open(n); } };
+}
+
+// 产品线结构（导图）：中间是主体包，右边按类型分组列出功能包，左边是它用到的其他产品线的包。
+function renderTrees(lines) {
+  const shown = G.line === "all" ? lines : lines.filter(l => l.c.key === G.line);
+  const users = new Map();
+  for (const e of pkgEdges()) if (e.from.category !== e.to.category) {
+    if (!users.has(e.to.category)) users.set(e.to.category, new Set()); users.get(e.to.category).add(e.from.category);
+  }
+  const html = shown.map(l => {
+    const by = users.get(l.c), usedBy = by ? [...by].map(c => `<button class="chipl" data-line="${c.key}" style="--c:${c.color}"><i></i>${svgEsc(c.name)}</button>`).join("") : `<span class="faint">没有</span>`;
+    return `<div class="tree" style="--c:${l.c.color}">
+      <div class="th"><span class="nm">${svgEsc(l.c.name)}</span><span class="repo">${svgEsc(l.c.repo)}</span><span class="mono">${svgEsc(l.latest || "")}</span>${l.latest ? kindTag(l.latest) : ""}
+        <span class="ub">被这些产品线使用：${usedBy}</span></div>
+      ${treeSvg(l)}</div>`;
+  }).join("");
+  $("graph").innerHTML = `<div class="info">每张图是一条产品线：<b>中间</b>是主体包（必须先引用），<b>右边</b>按类型列出功能包（按需引用），<b>左边</b>是它用到的其他产品线的包。点方块查看详情。</div><div class="trees">${html}</div>`;
+  $("graph").onmouseover = $("graph").onmouseout = $("graph").onmouseleave = null;
+  $("graph").onclick = e => {
+    const c = e.target.closest("[data-line]"); if (c) { G.line = c.dataset.line; renderGraph(); return; }
+    const g = e.target.closest(".gnode[data-k]"); if (g) { const n = findPkg(g.dataset.k); if (n) { state.showAll = false; drawer(n); } }
+  };
+}
+function treeSvg(l) {
+  const own = new Set(l.pkgs), cores = l.cores.length ? l.cores : [l.pkgs[0]], feats = l.pkgs.filter(p => !cores.includes(p));
+  const ext = [...new Set(l.pkgs.flatMap(p => mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && !own.has(q))))]
+    .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) || a.id.localeCompare(b.id));
+  const groups = ROLES.filter(r => r.key !== "core").map(r => ({ r, items: feats.filter(p => p.role === r).sort((a, b) => a.id.localeCompare(b.id)) })).filter(g => g.items.length);
+  const W = { ext: 200, core: 300, grp: 104, leaf: 250 }, GX = 70, LH = 46, LG = 8, GG = 20, CH = 54, CG = 10, pad = 18;
+  const X = { ext: pad, core: pad + (ext.length ? W.ext + GX : 0) };
+  X.grp = X.core + W.core + GX; X.leaf = X.grp + W.grp + 44;
+  const leafH = groups.reduce((a, g) => a + g.items.length * (LH + LG) - LG, 0) + Math.max(0, groups.length - 1) * GG;
+  const coreH = cores.length * (CH + CG) - CG, extH = ext.length ? ext.length * (LH + LG) - LG : 0;
+  const H = Math.max(leafH, coreH, extH, CH), height = H + pad * 2;
+  const width = (groups.length ? X.leaf + W.leaf : X.core + W.core) + pad;
+  const mid = pad + H / 2;
+  // 给“还依赖”的说明：除了本产品线主体包以外的直接依赖。
+  const extraDeps = p => mergedDeps(p.latest).map(d => findPkg(d.id)).filter(q => q && q !== p && !(q.category === p.category && cores.includes(q)));
+  const extraText = p => { const x = extraDeps(p); if (!x.length) return ""; const names = x.map(q => (q.category === p.category ? "" : q.category.name + "/") + shortName(q)); return "还依赖 " + names.slice(0, 2).join("、") + (names.length > 2 ? ` 等 ${names.length} 个` : ""); };
+  const node = (p, x, y, w, h, opts = {}) => {
+    const core = p.role.key === "core", sub = opts.sub ?? (p.category === l.c ? "" : `${p.category.name} · ${core ? "主体包" : p.role.name}`);
+    const extra = opts.extra ? extraText(p) : "";
+    return `<g class="gnode ${core ? "core" : ""} ${opts.ctx ? "ctx" : ""}" data-k="${svgEsc(p.id)}" style="--c:${p.category.color}" transform="translate(${x},${y})">
+      <title>${svgEsc(p.id)}\n${svgEsc(p.description)}</title>
+      <rect class="box" width="${w}" height="${h}" rx="9"/><rect class="bar" width="4" height="${h}" rx="2"/>
+      <text class="t2" x="14" y="${extra ? 20 : h / 2 + 5}" style="font-size:13px">${svgEsc(fit(opts.full ? p.id : shortName(p), w - (sub ? 70 : 24), 13))}</text>
+      <text class="t1" x="${w - 10}" y="${extra ? 20 : h / 2 + 4}" text-anchor="end">${svgEsc(sub)}</text>
+      ${extra ? `<text class="t1" x="14" y="${h - 9}">${svgEsc(fit(extra, w - 24, 11))}</text>` : ""}</g>`;
+  };
+  const curve = (x1, y1, x2, y2, cls, color, arrow) => `<path class="gedge ${cls}" d="M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}" style="stroke:${color}" ${arrow ? 'marker-end="url(#arw)"' : ""}/>`;
+  let svg = `<svg xmlns="${SVGNS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${arrowDefs}`;
+  // 主体包
+  const cy0 = mid - coreH / 2;
+  cores.forEach((p, i) => { svg += node(p, X.core, cy0 + i * (CH + CG), W.core, CH, { big: true, full: true, extra: true }); });
+  // 左边：用到的其他产品线的包（箭头指向被依赖的包）
+  const ey0 = mid - extH / 2;
+  ext.forEach((q, i) => {
+    const y = ey0 + i * (LH + LG);
+    svg += curve(X.core, mid, X.ext + W.ext + 6, y + LH / 2, "cross", q.category.color, true);
+    svg += node(q, X.ext, y, W.ext, LH, { ctx: true });
+  });
+  // 右边：功能包按类型分组
+  let y = mid - leafH / 2;
+  for (const g of groups) {
+    const gh = g.items.length * (LH + LG) - LG, gy = y + gh / 2;
+    svg += curve(X.core + W.core, mid, X.grp, gy, "cross", l.c.color, false);
+    svg += `<g transform="translate(${X.grp},${gy - 15})"><rect width="${W.grp}" height="30" rx="15" style="fill:color-mix(in srgb, ${l.c.color} 14%, var(--panel));stroke:${l.c.color};stroke-width:1.2"/>
+      <text x="${W.grp / 2}" y="20" text-anchor="middle" class="t2" style="font-size:12.5px">${svgEsc(g.r.name)} · ${g.items.length}</text></g>`;
+    g.items.forEach((p, i) => {
+      const ly = y + i * (LH + LG);
+      svg += curve(X.grp + W.grp, gy, X.leaf, ly + LH / 2, "", l.c.color, false);
+      svg += node(p, X.leaf, ly, W.leaf, LH, { sub: "", extra: true });
+    });
+    y += gh + GG;
+  }
+  return svg + `</svg>`;
+}
+
+// 详情页的小关系图：左边是它依赖的包，中间是它，右边是用到它的包（都只看直接关系）。
+function miniGraph(p) {
+  const ups = mergedDeps(p.latest).map(d => findPkg(d.id)).filter(Boolean), downs = dependents(p);
+  if (!ups.length && !downs.length) return "";
+  const w = 150, h = 40, gx = 46, gy = 8, pad = 12;
+  const cols = [ups, [p], downs], H = Math.max(...cols.map(c => c.length * (h + gy) - gy)), width = pad * 2 + 3 * w + 2 * gx, height = pad * 2 + H;
+  const xy = new Map();
+  cols.forEach((c, i) => { const y0 = pad + (H - (c.length * (h + gy) - gy)) / 2; c.forEach((n, j) => { if (!xy.has(n)) xy.set(n, { x: pad + i * (w + gx), y: y0 + j * (h + gy) }); }); });
+  const me = xy.get(p);
+  let svg = `<svg xmlns="${SVGNS}" viewBox="0 0 ${width} ${height}">${arrowDefs}`;
+  svg += ups.map(u => `<path class="gedge cross" d="${edgePath(me, xy.get(u), w, h)}" style="stroke:${u.category.color};opacity:.7" marker-end="url(#arw)"/>`).join("");
+  svg += downs.map(d => `<path class="gedge cross" d="${edgePath(xy.get(d), me, w, h)}" style="stroke:${p.category.color};opacity:.7" marker-end="url(#arw)"/>`).join("");
+  svg += [...xy].map(([n, { x, y }]) => `<g class="gnode ${n.role.key === "core" ? "core" : ""}" ${n === p ? "" : `data-go="${svgEsc(n.id)}"`} style="--c:${n.category.color}" transform="translate(${x},${y})">
+      <title>${svgEsc(n.id)}</title><rect class="box" width="${w}" height="${h}" rx="8" ${n === p ? 'style="stroke:var(--ink);stroke-width:2.5"' : ""}/><rect class="bar" width="4" height="${h}" rx="2"/>
+      <text class="t1" x="12" y="15" style="font-size:10px">${svgEsc(n.category.name)} · ${n.role.key === "core" ? "主体包" : svgEsc(n.role.name)}</text>
+      <text class="t2" x="12" y="31" style="font-size:12px">${svgEsc(fit(shortName(n), w - 20, 12))}</text></g>`).join("");
+  svg += `<text class="gcol" x="${pad}" y="${height - 2}" style="font-size:10px">依赖的包</text><text class="gcol" x="${width - pad}" y="${height - 2}" text-anchor="end" style="font-size:10px">用到它的包</text></svg>`;
+  return `<h4>关系图 <span class="faint" style="font-weight:400">· 只画直接依赖，点方块跳到那个包</span></h4><div class="mini">${svg}</div>`;
+}
+
 function coreOf(p) { const c = state.packages.filter(x => x.category === p.category && x.role.key === "core").map(x => x.id); return c.join("、"); }
 function closeDrawer() { state.open = null; state.showAll = false; document.body.classList.remove("drawer-open"); $("drawer").setAttribute("aria-hidden", "true"); }
 
@@ -551,6 +881,9 @@ $("drawer").addEventListener("click", e => {
   if (e.target.closest("[data-more]")) { state.showAll = true; drawer(state.packages.find(p => p.id === state.open)); }
 });
 $("mask").onclick = closeDrawer;
+$("gview").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; G.view = b.dataset.v; renderGraph(); });
+$("gline").onchange = e => { G.line = e.target.value; renderGraph(); };
+$("gextra").onchange = e => { G.extra = e.target.checked; renderGraph(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 $("lines").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; state.cat = state.cat === b.dataset.c ? "all" : b.dataset.c; render(); });
 $("catSel").onchange = e => { state.cat = e.target.value; render(); };
