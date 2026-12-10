@@ -12,6 +12,12 @@
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\..\src\DP.Vision.UI\DP.Vision.UI.csproj" />
+        <!-- WinForms 画布的绘制回归（大图密集轮廓）。 -->
+        <ProjectReference Include="..\..\src\DP.Vision.Winform\DP.Vision.Winform.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+        <Reference Include="System.Windows.Forms" />
+        <Reference Include="System.Drawing" />
     </ItemGroup>
     <ItemGroup>
         <None Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
