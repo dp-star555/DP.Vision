@@ -147,6 +147,16 @@
   .snip { display: flex; align-items: center; gap: 8px; background: var(--line2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; margin-bottom: 8px; }
   .snip code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow-x: auto; padding: 4px 0; }
   .snip button { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .deps { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .deps .d { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 12px; align-items: center; }
+  .deps .d + .d { border-top: 1px solid var(--line2); }
+  .deps .d.link { cursor: pointer; } .deps .d.link:hover { background: var(--accent-soft); }
+  .deps .nm { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .deps .rg { font-family: var(--mono); font-size: 12px; color: var(--ink2); white-space: nowrap; text-align: right; }
+  .deps .meta { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .fw { font-family: var(--mono); font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--line2); color: var(--muted); border: 1px solid var(--line); }
+  .src { font-size: 11px; color: var(--muted); }
+  .dnote { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
   .hist { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); margin-left: 5px; }
   .hist li { position: relative; padding: 6px 0 6px 18px; display: flex; align-items: center; gap: 10px; }
   .hist li::before { content: ""; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--panel); border: 2px solid var(--faint); }
@@ -226,7 +236,7 @@ const CATEGORIES = [
 ];
 // 包的角色：主体包是这条产品线的基础，必须先引用；功能包按需加。
 // 包里带 dprole-xxx 标签时用标签，否则按下面的主体包名单和包名规则判断。
-const CORE_IDS = ["DP.Vision", "DP.Vision.Algorithms", "DP.Vision.Acquisition.Abstractions", "DP.LabelInspection", "DP.LabelInspection.Contracts",
+const CORE_IDS = ["DP.Vision", "DP.Vision.Algorithms", "DP.Vision.Acquisition.Abstractions", "DP.LabelInspection.Contracts",
   "DP.LabelInspection.Core", "DP.Motion", "DP.TagEngine.Core", "DP.TagHmi", "DP.Secs4EQ", "DP.WorkFlow", "ModernUI.WinForms"];
 const ROLES = [
   { key: "core", name: "主体包", test: id => CORE_IDS.some(c => c.toLowerCase() === id.toLowerCase()) },
@@ -297,6 +307,37 @@ function categoryOf(id, tags) {
   }
   return best ? best.c : OTHER;
 }
+// BaGetter 给的框架名是 .NETFramework4.8 这种写法，换成项目里常见的 net48。
+function fwName(t) {
+  if (!t) return "";
+  let m = /^\.NETFramework(\d)\.?(\d)?\.?(\d)?$/i.exec(t); if (m) return "net" + m.slice(1).filter(Boolean).join("");
+  m = /^\.NETStandard(\d+\.\d+)$/i.exec(t); if (m) return "netstandard" + m[1];
+  m = /^(?:\.NETCoreApp|net)(\d+\.\d+)(?:-?([a-z]+)[\d.]*)?$/i.exec(t); if (m) return "net" + m[1] + (m[2] ? "-" + m[2].toLowerCase() : "");
+  return t;
+}
+// NuGet 版本范围：[1.0, ) 表示最低 1.0；[1.0] 表示固定 1.0。
+function rangeText(r) {
+  if (!r) return "任意版本";
+  let m = /^\[([^,\]]+),\s*\)$/.exec(r); if (m) return "≥ " + m[1];
+  m = /^\[([^,\]]+)\]$/.exec(r); if (m) return "= " + m[1];
+  if (!/[\[\(,]/.test(r)) return "≥ " + r;
+  return r;
+}
+// 把各框架的依赖合成一张表：同一个依赖在所有框架都有就写“全部框架”，否则列出适用的框架。
+function mergedDeps(v) {
+  const groups = v?.deps || [], all = groups.map(g => g.fw), map = new Map();
+  for (const g of groups) for (const d of g.items) {
+    const k = d.id.toLowerCase() + "|" + d.range;
+    const e = map.get(k) || { id: d.id, range: d.range, fws: [] }; e.fws.push(g.fw); map.set(k, e);
+  }
+  return [...map.values()].map(d => ({ ...d, everywhere: d.fws.length === all.length }))
+    .sort((a, b) => (!!findPkg(b.id) - !!findPkg(a.id)) || a.id.localeCompare(b.id));
+}
+const findPkg = id => state.packages.find(p => p.id.toLowerCase() === String(id).toLowerCase());
+function dependents(p) {
+  return state.packages.filter(x => x !== p && (x.latest?.deps || []).some(g => g.items.some(d => d.id.toLowerCase() === p.id.toLowerCase())))
+    .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id.localeCompare(b.id));
+}
 function relPath(url) { const u = new URL(url, location.href); return API + u.pathname.replace(/^\//, "") + u.search; }
 async function getJson(path) {
   const r = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
@@ -325,7 +366,8 @@ async function load() {
         for (const pg of reg.items) for (const leaf of (pg.items || (await getJson(relPath(pg["@id"]))).items)) leaves.push(leaf.catalogEntry);
         const dl = Object.fromEntries(versions.map(v => [v.version.toLowerCase(), v.downloads]));
         versions = leaves.map(e => ({ version: e.version, published: e.published, listed: e.listed !== false && !(e.published || "").startsWith("1900"),
-          downloads: dl[e.version.toLowerCase()] ?? 0, description: e.description, frameworks: (e.dependencyGroups || []).map(g => g.targetFramework).filter(Boolean) }));
+          downloads: dl[e.version.toLowerCase()] ?? 0, description: e.description, frameworks: (e.dependencyGroups || []).map(g => fwName(g.targetFramework)).filter(Boolean),
+          deps: (e.dependencyGroups || []).map(g => ({ fw: fwName(g.targetFramework) || "全部", items: (g.dependencies || []).map(d => ({ id: d.id, range: d.range })) })) }));
       } catch (e) { console.warn(p.id, e); }
       versions.sort((a, b) => cmpVer(b.version, a.version));
       const listed = versions.filter(v => v.listed !== false);
@@ -466,6 +508,7 @@ function drawer(p) {
         <div class="fact"><div class="l">目标框架</div><div class="v" style="font-size:12.5px">${esc(p.frameworks.join("、") || "—")}</div></div>
         <div class="fact"><div class="l">下载次数</div><div class="v">${esc(p.total)}</div></div>
       </div>
+      ${depsHtml(p)}
       <h4>引用方式（${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}）</h4>
       <div class="snip"><code>${esc(pr)}</code><button data-copy="${esc(pr)}">复制</button></div>
       <div class="snip"><code>${esc(cli)}</code><button data-copy="${esc(cli)}">复制</button></div>
@@ -477,6 +520,26 @@ function drawer(p) {
   document.body.classList.add("drawer-open");
   $("drawer").setAttribute("aria-hidden", "false");
 }
+function depsHtml(p) {
+  const v = p.latest, deps = mergedDeps(v), users = dependents(p);
+  const inner = deps.filter(d => findPkg(d.id)), outer = deps.filter(d => !findPkg(d.id));
+  const depRow = d => {
+    const q = findPkg(d.id);
+    return `<div class="d ${q ? "link" : ""}" ${q ? `data-go="${esc(q.id)}"` : ""}>
+      <div class="nm">${esc(d.id)}${q ? roleTag(q.role) : ""}</div><div class="rg">${esc(rangeText(d.range))}</div>
+      <div class="meta">${q ? `<span class="cat" style="--c:${q.category.color}"><i></i>${esc(q.category.name)}</span><span class="src">· 本包源</span>` : `<span class="src">nuget.org</span>`}
+        ${d.everywhere ? `<span class="src">· 全部框架</span>` : d.fws.map(f => `<span class="fw">${esc(f)}</span>`).join("")}</div></div>`;
+  };
+  const block = (title, list, empty) => `<h4>${title}（${list.length}）</h4>` + (list.length ? `<div class="deps">${list.map(depRow).join("")}</div>` : `<div class="dnote">${empty}</div>`);
+  let html = `<h4>依赖 <span class="faint" style="font-weight:400">· ${esc(v?.version || "")} 版本，按目标框架合并</span></h4>`;
+  html += block("本包源里的包", inner, "不依赖本包源里的其他包。").replace(/^<h4>/, `<h4 style="margin-top:8px">`);
+  html += block("第三方包 · nuget.org", outer, "没有第三方依赖。");
+  html += `<p class="dnote">引用这个包时，上面的依赖会由 NuGet 自动一起安装。</p>`;
+  html += `<h4>被这些包依赖（${users.length}）</h4>` + (users.length
+    ? `<div class="deps">${users.map(u => `<div class="d link" data-go="${esc(u.id)}"><div class="nm">${esc(u.id)}${roleTag(u.role)}</div><div class="rg">${esc(u.latest?.version || "")}</div></div>`).join("")}</div>`
+    : `<div class="dnote">本包源里没有包依赖它。</div>`);
+  return html;
+}
 function coreOf(p) { const c = state.packages.filter(x => x.category === p.category && x.role.key === "core").map(x => x.id); return c.join("、"); }
 function closeDrawer() { state.open = null; state.showAll = false; document.body.classList.remove("drawer-open"); $("drawer").setAttribute("aria-hidden", "true"); }
 
@@ -484,6 +547,7 @@ $("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-
 $("drawer").addEventListener("click", e => {
   const c = e.target.closest("[data-copy]"); if (c) return copy(c.dataset.copy, "");
   if (e.target.closest("[data-close]")) return closeDrawer();
+  const g = e.target.closest("[data-go]"); if (g) { state.showAll = false; drawer(findPkg(g.dataset.go)); $("drawer").querySelector(".db").scrollTop = 0; return; }
   if (e.target.closest("[data-more]")) { state.showAll = true; drawer(state.packages.find(p => p.id === state.open)); }
 });
 $("mask").onclick = closeDrawer;

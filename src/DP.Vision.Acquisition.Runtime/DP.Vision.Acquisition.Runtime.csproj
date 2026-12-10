@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>采集运行时：加载驱动插件、组合机台采集配置、绑定图像源。</Description>
+    <PackageTags>$(PackageTags);dprole-runtime</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
     </PropertyGroup>
     <ItemGroup>

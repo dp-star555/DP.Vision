@@ -2,6 +2,8 @@
   <!-- HALCON 算子引擎（模板匹配、异常检测）。只引用算法契约，不引用采集；
        HALCON 相机驱动在 DP.Vision.Halcon，两者可以分别部署。 -->
   <PropertyGroup>
+    <Description>HALCON 后端：实现定位、读码、标定、深度学习、三维等算法接口（需 HALCON 许可）。</Description>
+    <PackageTags>$(PackageTags);dprole-backend</PackageTags>
     <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>DP.Vision.Halcon</RootNamespace>

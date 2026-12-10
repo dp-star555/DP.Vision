@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>视觉主体包：图像、几何、显示与内存模型、三维数据等基础类型。</Description>
+    <PackageTags>$(PackageTags);dprole-core</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <!-- 像素存储需要以指针借给原生引擎（OpenCV/HALCON）并在非托管内存间搬运。 -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>OpenCV 后端：实现定位、测量、读码、预处理、深度学习等算法接口与文件取图。</Description>
+    <PackageTags>$(PackageTags);dprole-backend</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <!-- 独立部署引擎包必须携带 NuGet 托管及原生依赖，不能依赖宿主的静态引用。 -->
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>

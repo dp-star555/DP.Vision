@@ -3,6 +3,8 @@
          与其他引擎工程同级：只引用算法契约，契约工程里不放实现。
          命名空间沿用 DP.Vision.Algorithms，调用方只需加引用，不用改 using。 -->
     <PropertyGroup>
+    <Description>纯 C# 算法实现，无原生依赖：Blob、标定、颜色、测量、文字、三维。</Description>
+    <PackageTags>$(PackageTags);dprole-backend</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RootNamespace>DP.Vision.Algorithms</RootNamespace>

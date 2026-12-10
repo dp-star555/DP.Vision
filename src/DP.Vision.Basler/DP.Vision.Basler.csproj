@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>Basler 相机采集驱动（pylon）。</Description>
+    <PackageTags>$(PackageTags);dprole-driver</PackageTags>
     <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--

@@ -1,3 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFrameworks>net48;net8.0</TargetFrameworks></PropertyGroup>
+  <PropertyGroup>
+    <Description>插件加载运行时：隔离加载与同名程序集冲突检测。</Description>
+    <PackageTags>$(PackageTags);dprole-runtime</PackageTags><TargetFrameworks>net48;net8.0</TargetFrameworks></PropertyGroup>
 </Project>

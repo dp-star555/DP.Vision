@@ -3,6 +3,8 @@
         <ProjectReference Include="..\DP.Vision.UI\DP.Vision.UI.csproj" />
     </ItemGroup>
     <PropertyGroup>
+    <Description>WinForms 图像画布、ROI 编辑与结果显示。</Description>
+    <PackageTags>$(PackageTags);dprole-ui</PackageTags>
         <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
         <UseWindowsForms>true</UseWindowsForms>
     </PropertyGroup>

@@ -35,11 +35,16 @@ DP.Vision 以 NuGet 包的形式提供给下游仓库（DP.LabelInspection、DP.
 
 ## 包状态网页
 
-浏览器打开 `https://<域名>/`（自动跳到 `/status/`），输入包源的只读账号密码，可以看到所有包：
-按分类分组，每个包的最新稳定版、比它新的测试版、发布时间、下载次数；点一行展开全部版本和可复制的 `PackageReference`。
+浏览器打开 `https://<域名>/`（自动跳到 `/status/`），输入包源的只读账号密码。页面上有：
+概览数字；每条产品线一张卡片（当前版本、稳定版、主体包和功能包）；最近发布；按分类分组的全部包列表。
+点一个包打开详情：版本、目标框架、依赖（本包源里的包和 nuget.org 第三方包，按框架合并）、
+被哪些包依赖、可复制的 `PackageReference` 和完整版本历史。
 
-分类优先看包的标签 `dpcat-<分类>`（vision、inspection、motion、device、hmi、secs、workflow、ui），
-没有标签时按包名前缀判断。新仓库要新分类时改 `deploy/nuget-feed/status/index.html` 顶部的 `CATEGORIES`。
+- 分类看包的标签 `dpcat-<分类>`（vision、inspection、motion、device、hmi、secs、workflow、ui），没有时按包名前缀判断。
+- 主体包/功能包看标签 `dprole-<角色>`：core（主体包）、driver、device、backend、ui、runtime、tool，
+  在各项目 csproj 里写 `<PackageTags>$(PackageTags);dprole-core</PackageTags>`；没有时按页面里的名单和包名规则判断。
+- 包说明来自 csproj 的 `<Description>`，写清这个包做什么。
+- 新仓库要新分类时改 `deploy/nuget-feed/status/index.html` 顶部的 `CATEGORIES`。
 
 ## 下游使用
 

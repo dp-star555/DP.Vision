@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>视觉主体包：图像采集统一接口（相机、采集卡、文件源、触发与运行状态）。</Description>
+    <PackageTags>$(PackageTags);dprole-core</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
     </PropertyGroup>
     <ItemGroup>
