@@ -2,6 +2,8 @@
     <!-- 工具层：由算子组合而成的完整视觉工具（找线、找圆、找矩形、弧形卡尺、边缘对），负责卡尺排布、
          图外裁剪、边缘选择、忽略点拟合与显示。只依赖算子契约，具体引擎由调用方注入；DP.WorkFlow 节点对应这一层。 -->
     <PropertyGroup>
+    <Description>视觉工具：卡尺、形状、读码辅助等组合工具。</Description>
+    <PackageTags>$(PackageTags);dprole-tool</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RootNamespace>DP.Vision.Tools</RootNamespace>

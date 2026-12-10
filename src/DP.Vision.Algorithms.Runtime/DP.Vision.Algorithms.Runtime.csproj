@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFrameworks>net48;net8.0</TargetFrameworks></PropertyGroup>
+  <PropertyGroup>
+    <Description>算法运行时：按配置选择后端实现、加载算法插件。</Description>
+    <PackageTags>$(PackageTags);dprole-runtime</PackageTags><TargetFrameworks>net48;net8.0</TargetFrameworks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DP.Vision.Algorithms/DP.Vision.Algorithms.csproj" />
     <ProjectReference Include="../DP.Plugins.Runtime/DP.Plugins.Runtime.csproj" />

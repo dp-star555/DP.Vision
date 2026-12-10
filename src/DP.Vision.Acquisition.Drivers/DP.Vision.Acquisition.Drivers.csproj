@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>通用流式采集设备驱动基础实现。</Description>
+    <PackageTags>$(PackageTags);dprole-driver</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
     </PropertyGroup>
     <ItemGroup>

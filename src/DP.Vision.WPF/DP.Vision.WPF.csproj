@@ -3,6 +3,8 @@
         <ProjectReference Include="..\DP.Vision.UI\DP.Vision.UI.csproj" />
     </ItemGroup>
     <PropertyGroup>
+    <Description>WPF 图像画布、ROI 编辑、结果显示与三维点云查看。</Description>
+    <PackageTags>$(PackageTags);dprole-ui</PackageTags>
         <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
         <UseWPF>true</UseWPF>
     </PropertyGroup>

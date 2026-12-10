@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>视觉主体包：算法统一接口（定位、测量、读码、缺陷、颜色、标定、深度学习、三维），与具体后端无关。</Description>
+    <PackageTags>$(PackageTags);dprole-core</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>

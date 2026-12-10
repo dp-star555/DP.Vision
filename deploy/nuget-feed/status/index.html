@@ -3,111 +3,261 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DP 包源 · 包状态</title>
+<title>DP 私有包源 · 包状态</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --ink: #1f2328; --muted: #656d76; --line: #e5e7eb;
-    --accent: #2563eb; --accent-soft: #e8efff; --ok: #1a7f37; --ok-soft: #dcfce7; --warn: #9a6700; --warn-soft: #fff4d6;
-    --chip: #f1f3f5;
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #16181d; --ink2: #3d434d; --muted: #6b7280; --faint: #9aa1ab; --line: #e6e8ec; --line2: #f0f1f4;
+    --top: #111827; --top-ink: #f3f4f6; --top-muted: #9ca3af;
+    --accent: #2563eb; --accent-soft: #eef3ff;
+    --stable: #15803d; --stable-soft: #e7f6ec; --pre: #b45309; --pre-soft: #fdf1e2; --hidden: #6b7280; --hidden-soft: #f1f2f4;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1216; --panel: #171b21; --ink: #e6e8eb; --muted: #9aa4af; --line: #2a3038;
-      --accent: #5b8cff; --accent-soft: #1d2a45; --ok: #4ac26b; --ok-soft: #12301d; --warn: #e3b341; --warn-soft: #3a2e10; --chip: #222831; }
+    :root { --bg: #0d1015; --panel: #161a21; --ink: #e8eaed; --ink2: #c4c9d1; --muted: #9aa3ae; --faint: #6b7480; --line: #262c35; --line2: #1d222a;
+      --top: #0a0c10; --accent: #6d9bff; --accent-soft: #1a2640; --stable: #4ade80; --stable-soft: #11291b; --pre: #fbbf24; --pre-soft: #33260c;
+      --hidden-soft: #20252d; --shadow: none; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); }
-  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 28px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 5; }
-  header h1 { font-size: 17px; margin: 0; }
-  header .feed { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--chip); padding: 3px 8px; border-radius: 6px; cursor: pointer; }
-  header .spacer { flex: 1; }
-  main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .stat .n { font-size: 24px; font-weight: 650; }
-  .stat .l { color: var(--muted); font-size: 12.5px; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
-  input[type=search] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; width: 260px; outline: none; }
-  input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 13px; }
-  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .chip .c { opacity: .7; margin-left: 4px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
-  .seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--ink); padding: 6px 12px; cursor: pointer; }
-  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  button.plain { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  section.cat { margin-bottom: 22px; }
-  section.cat h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
-  section.cat h2 small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
-  table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel); }
+  body { margin: 0; font: 14px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; background: var(--bg); color: var(--ink); }
+  button { font: inherit; color: inherit; }
+
+  /* 顶栏 */
+  .top { background: var(--top); color: var(--top-ink); }
+  .top-in { max-width: 1280px; margin: 0 auto; padding: 14px 32px; display: flex; align-items: center; gap: 14px; }
+  .logo { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #6366f1); display: grid; place-items: center; flex: none; }
+  .brand b { display: block; font-size: 16px; letter-spacing: .3px; }
+  .brand span { color: var(--top-muted); font-size: 12px; }
+  .spacer { flex: 1; }
+  .feed { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 6px 6px 12px; }
+  .feed code { font-family: var(--mono); font-size: 12.5px; color: var(--top-ink); }
+  .feed button, .top .btn { border: 0; background: rgba(255,255,255,.12); color: var(--top-ink); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  .feed button:hover, .top .btn:hover { background: rgba(255,255,255,.2); }
+  .top .when { color: var(--top-muted); font-size: 12.5px; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 26px 32px 72px; }
+  h2.sec { font-size: 15px; margin: 0 0 12px; display: flex; align-items: baseline; gap: 10px; }
+  h2.sec small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+
+  /* 概览数字 */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi .l { color: var(--muted); font-size: 12.5px; }
+  .kpi .n { font-size: 28px; font-weight: 650; line-height: 1.25; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .split { display: flex; gap: 18px; align-items: baseline; }
+  .kpi .split .n.st { color: var(--stable); } .kpi .split .n.pr { color: var(--pre); }
+
+  /* 产品线卡片 + 最近发布 */
+  .overview { display: grid; grid-template-columns: 1fr 340px; gap: 22px; margin-bottom: 30px; align-items: start; }
+  .lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 14px; }
+  .line { position: relative; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; cursor: pointer; box-shadow: var(--shadow); transition: border-color .15s, transform .15s; overflow: hidden; }
+  .line::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+  .line:hover { border-color: var(--c); transform: translateY(-1px); }
+  .line.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+  .line .hd { display: flex; align-items: center; gap: 8px; }
+  .line .nm { font-weight: 650; font-size: 15px; }
+  .line .cnt { margin-left: auto; color: var(--muted); font-size: 12px; background: var(--line2); border-radius: 999px; padding: 1px 9px; }
+  .line .repo { color: var(--muted); font-size: 12px; font-family: var(--mono); margin-top: 1px; }
+  .line .big { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .line .big .ver { font-family: var(--mono); font-size: 17px; font-weight: 600; }
+  .line dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+  .line dt { color: var(--muted); }
+  .line dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line dd.none { color: var(--faint); font-family: inherit; }
+
+  .recent { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px 0; }
+  .recent .ev { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; padding: 9px 18px; align-items: start; }
+  .recent .ev + .ev { border-top: 1px solid var(--line2); }
+  .recent .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-top: 6px; }
+  .recent .t1 { font-weight: 600; font-size: 13px; }
+  .recent .t2 { font-family: var(--mono); font-size: 12px; color: var(--ink2); }
+  .recent .t3 { color: var(--muted); font-size: 12px; white-space: nowrap; text-align: right; }
+
+  /* 徽标 */
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.6; }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .tag.stable { background: var(--stable-soft); color: var(--stable); }
+  .tag.pre { background: var(--pre-soft); color: var(--pre); }
+  .tag.hidden { background: var(--hidden-soft); color: var(--hidden); }
+  .role { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; line-height: 1.7; }
+  .role.core { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+  tr.core td { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+  tr.core .pid { font-size: 14.5px; }
+  .line .parts { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; display: grid; gap: 4px; }
+  .line .parts div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .line .parts div > :last-child { min-width: 0; flex: 1; }
+  .line .parts b { font-weight: 600; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; line-height: 1.6; }
+  .line .parts .lab { color: var(--muted); flex: none; width: 48px; }
+  .line .parts .fs { color: var(--ink2); }
+  .cat { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
+  .cat i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+
+  /* 包列表 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--faint); }
+  .search input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px 7px 32px; width: 280px; outline: none; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .seg { display: inline-flex; background: var(--line2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .seg button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); }
+  .seg button.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+  select { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .clear { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 13px; }
+
+  .table { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 16px; background: var(--line2); border-bottom: 1px solid var(--line); }
+  td { padding: 10px 16px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
-  tr.pkg { cursor: pointer; }
-  tr.pkg:hover td { background: var(--accent-soft); }
-  .id { font-weight: 600; }
-  .id .pre { color: var(--muted); font-weight: 400; }
-  .desc { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ver { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
-  .badge { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
-  .badge.stable { background: var(--ok-soft); color: var(--ok); }
-  .badge.pre { background: var(--warn-soft); color: var(--warn); }
-  .badge.unlisted { background: var(--chip); color: var(--muted); }
-  .muted { color: var(--muted); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: var(--accent-soft); }
+  tr.grp td { background: var(--bg); cursor: default; font-size: 12px; font-weight: 600; color: var(--muted); padding: 7px 16px; }
+  tr.grp:hover td { background: var(--bg); }
+  .pid { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pid .p { color: var(--faint); font-weight: 400; }
+  .pdesc { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vcell { display: flex; align-items: center; gap: 8px; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .sub { color: var(--muted); font-size: 12px; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr.detail td { background: var(--bg); padding: 0; }
-  .detail-inner { padding: 12px 18px 16px; }
-  .detail-inner .ref { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-  .detail-inner code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
-  .versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px; }
-  .v { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .v .d { color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .empty, .error { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 40px; text-align: center; color: var(--muted); }
-  .error { color: #cf222e; border-color: #cf222e55; }
-  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .empty, .error { padding: 48px; text-align: center; color: var(--muted); }
+  .error { color: #dc2626; }
+
+  /* 详情抽屉 */
+  .mask { position: fixed; inset: 0; background: rgba(15,18,24,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.12);
+    transform: translateX(100%); transition: transform .22s ease; z-index: 21; display: flex; flex-direction: column; }
+  body.drawer-open .mask { opacity: 1; pointer-events: auto; }
+  body.drawer-open .drawer { transform: none; }
+  .dh { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); }
+  .dh .x { float: right; border: 0; background: var(--line2); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 16px; line-height: 1; }
+  .dh h3 { margin: 6px 0 4px; font-size: 18px; word-break: break-all; }
+  .dh p { margin: 0; color: var(--muted); font-size: 13px; }
+  .db { padding: 18px 24px 30px; overflow: auto; flex: 1; }
+  .db h4 { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 20px 0 8px; }
+  .db h4:first-child { margin-top: 0; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fact { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .fact .l { color: var(--muted); font-size: 12px; }
+  .fact .v { margin-top: 2px; font-family: var(--mono); font-size: 13.5px; font-weight: 600; }
+  .fact .v.none { font-family: inherit; font-weight: 400; color: var(--faint); }
+  .snip { display: flex; align-items: center; gap: 8px; background: var(--line2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; margin-bottom: 8px; }
+  .snip code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow-x: auto; padding: 4px 0; }
+  .snip button { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .deps { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .deps .d { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 12px; align-items: center; }
+  .deps .d + .d { border-top: 1px solid var(--line2); }
+  .deps .d.link { cursor: pointer; } .deps .d.link:hover { background: var(--accent-soft); }
+  .deps .nm { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .deps .rg { font-family: var(--mono); font-size: 12px; color: var(--ink2); white-space: nowrap; text-align: right; }
+  .deps .meta { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .fw { font-family: var(--mono); font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--line2); color: var(--muted); border: 1px solid var(--line); }
+  .src { font-size: 11px; color: var(--muted); }
+  .dnote { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .hist { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); margin-left: 5px; }
+  .hist li { position: relative; padding: 6px 0 6px 18px; display: flex; align-items: center; gap: 10px; }
+  .hist li::before { content: ""; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--panel); border: 2px solid var(--faint); }
+  .hist li.stable::before { border-color: var(--stable); background: var(--stable); }
+  .hist li.pre::before { border-color: var(--pre); }
+  .hist li:first-child::before { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .hist .d { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .more { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 6px 0 0 23px; font-size: 13px; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
   .toast.show { opacity: .95; }
-  @media (max-width: 760px) { .desc, .hide-sm { display: none; } main { padding: 16px; } header { padding: 12px 16px; } }
+
+  @media (max-width: 1100px) { .overview { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    .kpis { grid-template-columns: 1fr 1fr; } main { padding: 18px 16px 60px; } .top-in { padding: 12px 16px; flex-wrap: wrap; }
+    .feed code { display: none; } .hide-sm { display: none; } .search input { width: 100%; } .search { flex: 1; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
-  <h1>DP 包源 · 包状态</h1>
-  <span class="feed" id="feedUrl" title="点击复制包源地址"></span>
+<div class="top"><div class="top-in">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
+  <div class="brand"><b>DP 私有包源</b><span>NuGet 包状态</span></div>
   <span class="spacer"></span>
-  <span class="muted" id="updated"></span>
-  <button class="plain" id="reload">刷新</button>
-</header>
+  <div class="feed" title="在 Visual Studio 或 NuGet.Config 里添加这个包源地址"><code id="feedUrl">…</code><button id="copyFeed">复制地址</button></div>
+  <span class="when" id="updated"></span>
+  <button class="btn" id="reload">刷新</button>
+</div></div>
+
 <main>
-  <div class="stats" id="stats"></div>
-  <div class="toolbar">
-    <input type="search" id="q" placeholder="搜索包名或说明…">
-    <div class="seg" id="kind">
-      <button data-k="all" class="on">全部</button><button data-k="stable">有稳定版</button><button data-k="pre">只有测试版</button>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="overview">
+    <div>
+      <h2 class="sec">产品线 <small>点卡片可以只看这一类的包</small></h2>
+      <div class="lines" id="lines"></div>
     </div>
-    <div class="chips" id="cats"></div>
+    <div>
+      <h2 class="sec">最近发布</h2>
+      <div class="recent" id="recent"></div>
+    </div>
   </div>
-  <div id="list"><div class="empty">正在读取包列表…</div></div>
+
+  <h2 class="sec" id="listTitle">全部包</h2>
+  <div class="toolbar">
+    <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="搜索包名或说明"></label>
+    <select id="catSel"></select>
+    <div class="seg" id="role"><button data-r="all" class="on">全部</button><button data-r="core">主体包</button><button data-r="feat">功能包</button></div>
+    <div class="seg" id="kind"><button data-k="all" class="on">全部版本</button><button data-k="stable">有稳定版</button><button data-k="pre">只有测试版</button></div>
+    <button class="clear" id="clear" hidden>清除筛选</button>
+  </div>
+  <div class="table">
+    <table>
+      <colgroup><col><col style="width:130px"><col style="width:250px"><col style="width:170px" class="hide-sm"><col style="width:190px"><col style="width:80px" class="hide-sm"></colgroup>
+      <thead><tr><th>包名</th><th>类型</th><th>最新版本</th><th class="hide-sm">最新稳定版</th><th>发布时间</th><th class="num hide-sm">下载</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">正在读取包列表…</td></tr></tbody>
+    </table>
+  </div>
 </main>
+
+<div class="mask" id="mask"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
 <div class="toast" id="toast"></div>
+
 <script>
 // 分类：包里带 dpcat-xxx 标签时用标签，否则按包名前缀推断。新增仓库在这里加一行即可。
 const CATEGORIES = [
-  { key: "vision", name: "视觉", prefixes: ["DP.Vision"] },
-  { key: "inspection", name: "标签检测", prefixes: ["DP.LabelInspection"] },
-  { key: "motion", name: "运动控制", prefixes: ["DP.Motion"] },
-  { key: "device", name: "设备通信", prefixes: ["DP.TagEngine"] },
-  { key: "hmi", name: "HMI 界面", prefixes: ["DP.TagHmi"] },
-  { key: "secs", name: "SECS/GEM 半导体", prefixes: ["DP.Secs4EQ"] },
-  { key: "workflow", name: "流程引擎", prefixes: ["DP.WorkFlow", "DP.Plugins"] },
-  { key: "ui", name: "界面组件", prefixes: ["ModernUI"] },
+  { key: "vision", name: "视觉", repo: "DP.Vision", color: "#2563eb", prefixes: ["DP.Vision", "DP.Plugins"] },
+  { key: "inspection", name: "标签检测", repo: "DP.LabelInspection", color: "#0891b2", prefixes: ["DP.LabelInspection"] },
+  { key: "motion", name: "运动控制", repo: "DP.Motion", color: "#7c3aed", prefixes: ["DP.Motion"] },
+  { key: "device", name: "设备通信", repo: "DP.TagEngine", color: "#ea580c", prefixes: ["DP.TagEngine"] },
+  { key: "hmi", name: "HMI 界面", repo: "DP.TagEngine", color: "#db2777", prefixes: ["DP.TagHmi"] },
+  { key: "secs", name: "SECS/GEM 半导体", repo: "DP.Secs4EQ", color: "#0d9488", prefixes: ["DP.Secs4EQ"] },
+  { key: "workflow", name: "流程引擎", repo: "DP.WorkFlow", color: "#4f46e5", prefixes: ["DP.WorkFlow"] },
+  { key: "ui", name: "界面组件", repo: "ModernUI", color: "#64748b", prefixes: ["ModernUI"] },
 ];
-const OTHER = { key: "other", name: "其他", prefixes: [] };
+// 包的角色：主体包是这条产品线的基础，必须先引用；功能包按需加。
+// 包里带 dprole-xxx 标签时用标签，否则按下面的主体包名单和包名规则判断。
+const CORE_IDS = ["DP.Vision", "DP.Vision.Algorithms", "DP.Vision.Acquisition.Abstractions", "DP.LabelInspection.Contracts",
+  "DP.LabelInspection.Core", "DP.Motion", "DP.TagEngine.Core", "DP.TagHmi", "DP.Secs4EQ", "DP.WorkFlow", "ModernUI.WinForms"];
+const ROLES = [
+  { key: "core", name: "主体包", test: id => CORE_IDS.some(c => c.toLowerCase() === id.toLowerCase()) },
+  { key: "driver", name: "驱动", test: id => /\.Drivers?(\.|$)|\.Basler$/i.test(id) },
+  { key: "device", name: "设备包", test: id => /\.Device\./i.test(id) },
+  { key: "backend", name: "算法后端", test: id => /\.(OpenCv|Halcon|Onnx|Managed)(\.|$)/i.test(id) },
+  { key: "ui", name: "界面", test: id => /\.(UI|WPF|Winform|WinForms)$/i.test(id) },
+  { key: "runtime", name: "运行时", test: id => /\.(Runtime|Management|Storage|Adapter)(\.|$)/i.test(id) },
+  { key: "tool", name: "工具", test: id => /\.(Tools|Simulator|Generators|Localization)$/i.test(id) },
+  { key: "ext", name: "扩展", test: () => true },
+];
+function roleOf(id, tags) {
+  const tag = (tags || []).map(t => String(t).toLowerCase()).find(t => t.startsWith("dprole-"));
+  return (tag && ROLES.find(r => r.key === tag.slice(7))) || ROLES.find(r => r.test(id));
+}
+const roleTag = r => r.key === "core" ? `<span class="role core">主体包</span>` : `<span class="role">功能 · ${esc(r.name)}</span>`;
+const OTHER = { key: "other", name: "其他", repo: "", color: "#94a3b8", prefixes: [] };
 const API = "api/";   // Caddy 把 /status/api/* 转给 BaGetter 并代为登录
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const state = { packages: [], cat: "all", kind: "all", q: "", open: new Set() };
+const state = { packages: [], cat: "all", kind: "all", role: "all", q: "", open: null, showAll: false };
 
 function toast(text) { const t = $("toast"); t.textContent = text; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
 async function copy(text, label) { try { await navigator.clipboard.writeText(text); toast(`已复制${label}`); } catch { prompt("复制：", text); } }
@@ -129,20 +279,23 @@ function cmpVer(a, b) {
   }
   return 0;
 }
-function fmtDate(iso) {
-  if (!iso) return "";
-  const d = new Date(iso); if (isNaN(d) || d.getFullYear() < 2000) return "";
+function validDate(iso) { const d = new Date(iso); return iso && !isNaN(d) && d.getFullYear() >= 2000 ? d : null; }
+function fmtDate(iso, withTime = true) {
+  const d = validDate(iso); if (!d) return "";
   const p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` + (withTime ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : "");
 }
 function ago(iso) {
-  const d = new Date(iso); if (isNaN(d)) return "";
+  const d = validDate(iso); if (!d) return "";
   const s = (Date.now() - d) / 1000;
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} 分钟前`;
+  if (s < 60) return "刚刚";
+  if (s < 3600) return `${Math.round(s / 60)} 分钟前`;
   if (s < 86400) return `${Math.round(s / 3600)} 小时前`;
   if (s < 86400 * 30) return `${Math.round(s / 86400)} 天前`;
-  return fmtDate(iso).slice(0, 10);
+  return fmtDate(iso, false);
 }
+const kindTag = v => isPre(v) ? `<span class="tag pre">测试版</span>` : `<span class="tag stable">稳定版</span>`;
+
 function categoryOf(id, tags) {
   const tag = (tags || []).map(t => String(t).toLowerCase()).find(t => t.startsWith("dpcat-"));
   if (tag) { const c = CATEGORIES.find(c => c.key === tag.slice(6)); if (c) return c; }
@@ -154,8 +307,38 @@ function categoryOf(id, tags) {
   }
   return best ? best.c : OTHER;
 }
+// BaGetter 给的框架名是 .NETFramework4.8 这种写法，换成项目里常见的 net48。
+function fwName(t) {
+  if (!t) return "";
+  let m = /^\.NETFramework(\d)\.?(\d)?\.?(\d)?$/i.exec(t); if (m) return "net" + m.slice(1).filter(Boolean).join("");
+  m = /^\.NETStandard(\d+\.\d+)$/i.exec(t); if (m) return "netstandard" + m[1];
+  m = /^(?:\.NETCoreApp|net)(\d+\.\d+)(?:-?([a-z]+)[\d.]*)?$/i.exec(t); if (m) return "net" + m[1] + (m[2] ? "-" + m[2].toLowerCase() : "");
+  return t;
+}
+// NuGet 版本范围：[1.0, ) 表示最低 1.0；[1.0] 表示固定 1.0。
+function rangeText(r) {
+  if (!r) return "任意版本";
+  let m = /^\[([^,\]]+),\s*\)$/.exec(r); if (m) return "≥ " + m[1];
+  m = /^\[([^,\]]+)\]$/.exec(r); if (m) return "= " + m[1];
+  if (!/[\[\(,]/.test(r)) return "≥ " + r;
+  return r;
+}
+// 把各框架的依赖合成一张表：同一个依赖在所有框架都有就写“全部框架”，否则列出适用的框架。
+function mergedDeps(v) {
+  const groups = v?.deps || [], all = groups.map(g => g.fw), map = new Map();
+  for (const g of groups) for (const d of g.items) {
+    const k = d.id.toLowerCase() + "|" + d.range;
+    const e = map.get(k) || { id: d.id, range: d.range, fws: [] }; e.fws.push(g.fw); map.set(k, e);
+  }
+  return [...map.values()].map(d => ({ ...d, everywhere: d.fws.length === all.length }))
+    .sort((a, b) => (!!findPkg(b.id) - !!findPkg(a.id)) || a.id.localeCompare(b.id));
+}
+const findPkg = id => state.packages.find(p => p.id.toLowerCase() === String(id).toLowerCase());
+function dependents(p) {
+  return state.packages.filter(x => x !== p && (x.latest?.deps || []).some(g => g.items.some(d => d.id.toLowerCase() === p.id.toLowerCase())))
+    .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id.localeCompare(b.id));
+}
 function relPath(url) { const u = new URL(url, location.href); return API + u.pathname.replace(/^\//, "") + u.search; }
-
 async function getJson(path) {
   const r = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}（${path}）`);
@@ -163,7 +346,7 @@ async function getJson(path) {
 }
 
 async function load() {
-  $("list").innerHTML = `<div class="empty">正在读取包列表…</div>`;
+  $("rows").innerHTML = `<tr><td colspan="6" class="empty">正在读取包列表…</td></tr>`;
   try {
     const index = await getJson(API + "v3/index.json");
     const res = t => index.resources.find(r => String(r["@type"]).startsWith(t))?.["@id"];
@@ -183,93 +366,200 @@ async function load() {
         for (const pg of reg.items) for (const leaf of (pg.items || (await getJson(relPath(pg["@id"]))).items)) leaves.push(leaf.catalogEntry);
         const dl = Object.fromEntries(versions.map(v => [v.version.toLowerCase(), v.downloads]));
         versions = leaves.map(e => ({ version: e.version, published: e.published, listed: e.listed !== false && !(e.published || "").startsWith("1900"),
-          downloads: dl[e.version.toLowerCase()] ?? 0, tags: e.tags, description: e.description, frameworks: (e.dependencyGroups || []).map(g => g.targetFramework).filter(Boolean) }));
+          downloads: dl[e.version.toLowerCase()] ?? 0, description: e.description, frameworks: (e.dependencyGroups || []).map(g => fwName(g.targetFramework)).filter(Boolean),
+          deps: (e.dependencyGroups || []).map(g => ({ fw: fwName(g.targetFramework) || "全部", items: (g.dependencies || []).map(d => ({ id: d.id, range: d.range })) })) }));
       } catch (e) { console.warn(p.id, e); }
       versions.sort((a, b) => cmpVer(b.version, a.version));
       const listed = versions.filter(v => v.listed !== false);
+      const latest = listed[0];
       const stable = listed.find(v => !isPre(v.version));
-      // 测试版只显示比稳定版新的那一个（已经转正的旧预览不算）。
-      const pre = listed.find(v => isPre(v.version) && (!stable || cmpVer(v.version, stable.version) > 0));
-      const latestDate = listed.map(v => v.published).filter(Boolean).sort().pop();
       const tags = Array.isArray(p.tags) ? p.tags : String(p.tags || "").split(/[ ,;]+/).filter(Boolean);
-      return { id: p.id, description: p.description || listed[0]?.description || "", tags, total: p.totalDownloads ?? 0,
-        versions, stable, pre, latestDate, frameworks: listed[0]?.frameworks || [], category: categoryOf(p.id, tags) };
+      return { id: p.id, description: p.description || latest?.description || "", total: p.totalDownloads ?? 0,
+        versions, latest, stable, frameworks: latest?.frameworks || [], category: categoryOf(p.id, tags), role: roleOf(p.id, tags) };
     }));
-    state.packages = packages.sort((a, b) => a.id.localeCompare(b.id));
+    state.packages = packages;
     $("updated").textContent = `读取于 ${fmtDate(new Date().toISOString()).slice(11)}`;
     render();
   } catch (e) {
-    $("list").innerHTML = `<div class="error">读取失败：${esc(e.message)}<br><br>如果刚输错了密码，关掉浏览器重开本页再试。</div>`;
+    $("rows").innerHTML = `<tr><td colspan="6" class="error">读取失败：${esc(e.message)}<br><br>如果刚输错了密码，关掉浏览器重开本页再试。</td></tr>`;
   }
 }
 
-function filtered() {
-  const q = state.q.trim().toLowerCase();
-  return state.packages.filter(p =>
-    (state.cat === "all" || p.category.key === state.cat) &&
-    (state.kind === "all" || (state.kind === "stable" ? !!p.stable : !p.stable && !!p.pre)) &&
-    (!q || p.id.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)));
+// 同一产品线的包一起发版，取出现最多的版本作为这条产品线的版本。
+function mode(values) {
+  const n = {}; let best = null;
+  for (const v of values) { n[v] = (n[v] || 0) + 1; if (!best || n[v] > n[best] || (n[v] === n[best] && cmpVer(v, best) > 0)) best = v; }
+  return best;
+}
+function productLines() {
+  const lines = [];
+  for (const c of [...CATEGORIES, OTHER]) {
+    const pkgs = state.packages.filter(p => p.category === c);
+    if (!pkgs.length) continue;
+    const latest = mode(pkgs.map(p => p.latest?.version).filter(Boolean));
+    const stable = mode(pkgs.map(p => p.stable?.version).filter(Boolean));
+    const dates = pkgs.flatMap(p => p.versions.filter(v => v.version === latest).map(v => v.published)).filter(validDate).sort();
+    const stableDates = stable ? pkgs.flatMap(p => p.versions.filter(v => v.version === stable).map(v => v.published)).filter(validDate).sort() : [];
+    const cores = pkgs.filter(p => p.role.key === "core"), feats = pkgs.filter(p => p.role.key !== "core");
+    const featKinds = ROLES.filter(r => r.key !== "core").map(r => [r.name, feats.filter(p => p.role === r).length]).filter(x => x[1]).map(([n, k]) => `${n} ${k}`).join(" · ");
+    lines.push({ c, pkgs, latest, stable, date: dates.pop(), stableDate: stableDates.pop(), cores, feats, featKinds });
+  }
+  return lines;
+}
+// 一次发版 = 同一产品线 + 同一版本号，可能包含多个包。
+function releases() {
+  const map = new Map();
+  for (const p of state.packages) for (const v of p.versions) {
+    if (v.listed === false || !validDate(v.published)) continue;
+    const k = p.category.key + "|" + v.version;
+    const r = map.get(k) || { c: p.category, version: v.version, count: 0, date: v.published };
+    r.count++; if (v.published > r.date) r.date = v.published;
+    map.set(k, r);
+  }
+  return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function render() {
   const all = state.packages;
-  const versions = all.reduce((n, p) => n + p.versions.length, 0);
+  const lines = productLines(), rel = releases();
   const stableCount = all.filter(p => p.stable).length;
-  const newest = all.map(p => p.latestDate).filter(Boolean).sort().pop();
-  $("stats").innerHTML = [
-    [all.length, "个包"], [versions, "个版本"], [stableCount, "个包有稳定版"], [all.length - stableCount, "个包只有测试版"],
-    [newest ? ago(newest) : "—", "最近一次发布"],
-  ].map(([n, l]) => `<div class="stat"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
+  const last = rel[0];
+  $("kpis").innerHTML = `
+    <div class="kpi"><div class="l">包总数</div><div class="n">${all.length}</div><div class="s">${all.reduce((n, p) => n + p.versions.length, 0)} 个版本</div></div>
+    <div class="kpi"><div class="l">产品线</div><div class="n">${lines.length}</div><div class="s">${esc([...new Set(lines.map(l => l.c.repo).filter(Boolean))].length)} 个仓库</div></div>
+    <div class="kpi"><div class="l">发布状态（按包）</div><div class="split"><div><div class="n st">${stableCount}</div><div class="s">有稳定版</div></div><div><div class="n pr">${all.length - stableCount}</div><div class="s">只有测试版</div></div></div></div>
+    <div class="kpi"><div class="l">最近一次发布</div><div class="n">${last ? esc(ago(last.date)) : "—"}</div><div class="s" title="${last ? esc(fmtDate(last.date)) : ""}">${last ? `${esc(last.c.name)} · <span class="mono">${esc(last.version)}</span>` : "还没有发布"}</div></div>`;
 
-  const counts = {}; all.forEach(p => counts[p.category.key] = (counts[p.category.key] || 0) + 1);
-  const cats = [...CATEGORIES, OTHER].filter(c => counts[c.key]);
-  $("cats").innerHTML = `<button class="chip ${state.cat === "all" ? "on" : ""}" data-c="all">全部分类<span class="c">${all.length}</span></button>` +
-    cats.map(c => `<button class="chip ${state.cat === c.key ? "on" : ""}" data-c="${c.key}">${esc(c.name)}<span class="c">${counts[c.key]}</span></button>`).join("");
+  $("lines").innerHTML = lines.map(l => `
+    <button class="line ${state.cat === l.c.key ? "on" : ""}" data-c="${l.c.key}" style="--c:${l.c.color}">
+      <div class="hd"><span class="nm">${esc(l.c.name)}</span><span class="cnt">${l.pkgs.length} 个包</span></div>
+      <div class="repo">${esc(l.c.repo)}</div>
+      <div class="big"><span class="ver">${esc(l.latest || "—")}</span>${l.latest ? kindTag(l.latest) : ""}</div>
+      <dl>
+        <dt>发布于</dt><dd title="${esc(fmtDate(l.date))}">${esc(fmtDate(l.date) || "—")}</dd>
+        <dt>稳定版</dt>${l.stable ? `<dd title="${esc(fmtDate(l.stableDate))}">${esc(l.stable)}</dd>` : `<dd class="none">尚未发布</dd>`}
+      </dl>
+      <div class="parts">
+        <div><span class="lab">主体包</span><b title="${esc(l.cores.map(p => p.id).join("、"))}">${l.cores.map(p => esc(p.id).replace(/\./g, ".<wbr>")).join("<br>") || "—"}</b></div>
+        <div><span class="lab">功能包</span><span class="fs">${l.feats.length ? `${l.feats.length} 个 · ${esc(l.featKinds)}` : "无"}</span></div>
+      </div>
+    </button>`).join("") || `<div class="empty">包源里还没有包。</div>`;
 
-  const list = filtered();
-  if (!all.length) { $("list").innerHTML = `<div class="empty">包源里还没有包。DP.Vision 等仓库的 CI 在 main 上跑完会自动发布。</div>`; return; }
-  if (!list.length) { $("list").innerHTML = `<div class="empty">没有符合条件的包。</div>`; return; }
-  $("list").innerHTML = cats.filter(c => list.some(p => p.category.key === c.key)).map(c => {
-    const rows = list.filter(p => p.category.key === c.key);
-    return `<section class="cat"><h2>${esc(c.name)}<small>${rows.length} 个包</small></h2>
-      <table><colgroup><col><col style="width:150px"><col style="width:190px"><col class="hide-sm" style="width:120px"><col class="hide-sm" style="width:80px"></colgroup><thead><tr><th>包</th><th>稳定版</th><th>测试版</th><th class="hide-sm">更新时间</th><th class="num hide-sm">下载</th></tr></thead><tbody>
-      ${rows.map(row).join("")}</tbody></table></section>`;
-  }).join("");
+  $("recent").innerHTML = rel.slice(0, 8).map(r => `
+    <div class="ev" style="--c:${r.c.color}"><span class="dot"></span>
+      <div><div class="t1">${esc(r.c.name)} <span class="sub">· ${r.count} 个包</span></div><div class="t2">${esc(r.version)} ${kindTag(r.version)}</div></div>
+      <div class="t3" title="${esc(fmtDate(r.date))}">${esc(ago(r.date))}<div>${esc(fmtDate(r.date).slice(5))}</div></div>
+    </div>`).join("") || `<div class="empty">还没有发布记录</div>`;
+
+  const cats = lines.map(l => l.c);
+  $("catSel").innerHTML = `<option value="all">全部分类（${all.length}）</option>` +
+    cats.map(c => `<option value="${c.key}" ${state.cat === c.key ? "selected" : ""}>${esc(c.name)}（${all.filter(p => p.category === c).length}）</option>`).join("");
+  const cur = cats.find(c => c.key === state.cat);
+  $("listTitle").innerHTML = cur ? `${esc(cur.name)} 的包` : "全部包";
+  $("clear").hidden = state.cat === "all" && state.kind === "all" && state.role === "all" && !state.q;
+
+  const q = state.q.trim().toLowerCase();
+  const list = all.filter(p =>
+    (state.cat === "all" || p.category.key === state.cat) &&
+    (state.role === "all" || (state.role === "core") === (p.role.key === "core")) &&
+    (state.kind === "all" || (state.kind === "stable" ? !!p.stable : !p.stable)) &&
+    (!q || p.id.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)));
+  if (!all.length) { $("rows").innerHTML = `<tr><td colspan="6" class="empty">包源里还没有包。各仓库的 CI 在 main 上跑完会自动发布。</td></tr>`; return; }
+  if (!list.length) { $("rows").innerHTML = `<tr><td colspan="6" class="empty">没有符合条件的包。</td></tr>`; return; }
+  let html = "";
+  for (const c of cats) {
+    const rows = list.filter(p => p.category === c).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id.localeCompare(b.id));
+    if (!rows.length) continue;
+    html += `<tr class="grp"><td colspan="6"><span class="cat" style="--c:${c.color}"><i></i>${esc(c.name)}</span> <span class="faint">· ${rows.length}</span></td></tr>`;
+    html += rows.map(row).join("");
+  }
+  $("rows").innerHTML = html;
+  if (state.open) drawer(state.packages.find(p => p.id === state.open));
 }
 
 function row(p) {
-  const parts = p.id.split("."), last = parts.pop();
-  const open = state.open.has(p.id);
-  const vcell = v => v ? `<span class="ver">${esc(v.version)}</span><div class="muted" style="font-size:12px">${esc(fmtDate(v.published).slice(0, 10))}</div>` : `<span class="muted">—</span>`;
-  let html = `<tr class="pkg" data-id="${esc(p.id)}">
-    <td><div class="id"><span class="pre">${esc(parts.length ? parts.join(".") + "." : "")}</span>${esc(last)}</div><div class="desc" title="${esc(p.description)}">${esc(p.description)}</div></td>
-    <td>${vcell(p.stable)}</td><td>${vcell(p.pre)}</td>
-    <td class="hide-sm" title="${esc(fmtDate(p.latestDate))}">${esc(p.latestDate ? ago(p.latestDate) : "")}</td>
+  const i = p.id.lastIndexOf(".");
+  const name = i > 0 ? `<span class="p">${esc(p.id.slice(0, i + 1))}</span>${esc(p.id.slice(i + 1))}` : esc(p.id);
+  return `<tr data-id="${esc(p.id)}" class="${p.role.key === "core" ? "core" : ""}">
+    <td><div class="pid" title="${esc(p.id)}">${name}</div><div class="pdesc" title="${esc(p.description)}">${esc(p.description) || "&nbsp;"}</div></td>
+    <td>${roleTag(p.role)}</td>
+    <td><div class="vcell"><span class="mono">${esc(p.latest?.version || "—")}</span>${p.latest ? kindTag(p.latest.version) : ""}</div></td>
+    <td class="hide-sm">${p.stable ? `<span class="mono">${esc(p.stable.version)}</span>` : `<span class="faint">尚未发布</span>`}</td>
+    <td style="white-space:nowrap">${esc(ago(p.latest?.published))}<span class="sub"> · ${esc(fmtDate(p.latest?.published).slice(5))}</span></td>
     <td class="num hide-sm">${esc(p.total)}</td></tr>`;
-  if (open) {
-    const ref = p.stable || p.pre || p.versions[0];
-    html += `<tr class="detail"><td colspan="5"><div class="detail-inner">
-      <div class="ref"><code>&lt;PackageReference Include="${esc(p.id)}" Version="${esc(ref?.version)}" /&gt;</code>
-        <button class="plain" data-copy='${esc(`<PackageReference Include="${p.id}" Version="${ref?.version}" />`)}'>复制引用</button>
-        ${p.frameworks.length ? `<span class="muted">目标框架：${esc(p.frameworks.join("、"))}</span>` : ""}</div>
-      <div class="versions">${p.versions.map(v => `<div class="v"><span><span class="ver">${esc(v.version)}</span>
-        <span class="badge ${isPre(v.version) ? "pre" : "stable"}">${isPre(v.version) ? "测试版" : "稳定版"}</span>${v.listed === false ? `<span class="badge unlisted">已隐藏</span>` : ""}</span>
-        <span class="d">${esc(fmtDate(v.published))}${v.downloads ? ` · ${v.downloads} 次` : ""}</span></div>`).join("")}</div>
-    </div></td></tr>`;
-  }
-  return html;
 }
 
-$("list").addEventListener("click", e => {
-  const c = e.target.closest("[data-copy]"); if (c) { copy(c.dataset.copy, "引用"); return; }
-  const tr = e.target.closest("tr.pkg"); if (!tr) return;
-  const id = tr.dataset.id; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render();
+function drawer(p) {
+  if (!p) return closeDrawer();
+  state.open = p.id;
+  const ref = p.stable || p.latest;
+  const pr = `<PackageReference Include="${p.id}" Version="${ref?.version}" />`;
+  const cli = `dotnet add package ${p.id} --version ${ref?.version}`;
+  const shown = state.showAll ? p.versions : p.versions.slice(0, 12);
+  $("drawer").innerHTML = `
+    <div class="dh"><button class="x" data-close title="关闭">×</button>
+      <span class="cat" style="--c:${p.category.color}"><i></i>${esc(p.category.name)} · ${esc(p.category.repo)}</span>
+      <h3>${esc(p.id)}</h3><div style="margin:-2px 0 6px">${roleTag(p.role)}${p.role.key !== "core" && coreOf(p) ? ` <span class="sub">需要配合主体包 <span class="mono">${esc(coreOf(p))}</span> 使用</span>` : ""}</div><p>${esc(p.description) || "（没有说明）"}</p></div>
+    <div class="db">
+      <h4>当前版本</h4>
+      <div class="facts">
+        <div class="fact"><div class="l">最新版本</div><div class="v">${esc(p.latest?.version || "—")}</div><div class="sub">${p.latest ? kindTag(p.latest.version) : ""} ${esc(fmtDate(p.latest?.published))}</div></div>
+        <div class="fact"><div class="l">最新稳定版</div>${p.stable ? `<div class="v">${esc(p.stable.version)}</div><div class="sub">${esc(fmtDate(p.stable.published))}</div>` : `<div class="v none">尚未发布</div><div class="sub">在仓库推送 v 开头的标签即可发布</div>`}</div>
+        <div class="fact"><div class="l">目标框架</div><div class="v" style="font-size:12.5px">${esc(p.frameworks.join("、") || "—")}</div></div>
+        <div class="fact"><div class="l">下载次数</div><div class="v">${esc(p.total)}</div></div>
+      </div>
+      ${depsHtml(p)}
+      <h4>引用方式（${ref && !isPre(ref.version) ? "稳定版" : "最新测试版"}）</h4>
+      <div class="snip"><code>${esc(pr)}</code><button data-copy="${esc(pr)}">复制</button></div>
+      <div class="snip"><code>${esc(cli)}</code><button data-copy="${esc(cli)}">复制</button></div>
+      <h4>版本历史（${p.versions.length}）</h4>
+      <ul class="hist">${shown.map(v => `<li class="${isPre(v.version) ? "pre" : "stable"}"><span class="mono">${esc(v.version)}</span>${kindTag(v.version)}${v.listed === false ? `<span class="tag hidden">已隐藏</span>` : ""}
+        <span class="d">${esc(fmtDate(v.published))}${v.downloads ? ` · ${v.downloads} 次` : ""}</span></li>`).join("")}</ul>
+      ${p.versions.length > shown.length ? `<button class="more" data-more>显示全部 ${p.versions.length} 个版本</button>` : ""}
+    </div>`;
+  document.body.classList.add("drawer-open");
+  $("drawer").setAttribute("aria-hidden", "false");
+}
+function depsHtml(p) {
+  const v = p.latest, deps = mergedDeps(v), users = dependents(p);
+  const inner = deps.filter(d => findPkg(d.id)), outer = deps.filter(d => !findPkg(d.id));
+  const depRow = d => {
+    const q = findPkg(d.id);
+    return `<div class="d ${q ? "link" : ""}" ${q ? `data-go="${esc(q.id)}"` : ""}>
+      <div class="nm">${esc(d.id)}${q ? roleTag(q.role) : ""}</div><div class="rg">${esc(rangeText(d.range))}</div>
+      <div class="meta">${q ? `<span class="cat" style="--c:${q.category.color}"><i></i>${esc(q.category.name)}</span><span class="src">· 本包源</span>` : `<span class="src">nuget.org</span>`}
+        ${d.everywhere ? `<span class="src">· 全部框架</span>` : d.fws.map(f => `<span class="fw">${esc(f)}</span>`).join("")}</div></div>`;
+  };
+  const block = (title, list, empty) => `<h4>${title}（${list.length}）</h4>` + (list.length ? `<div class="deps">${list.map(depRow).join("")}</div>` : `<div class="dnote">${empty}</div>`);
+  let html = `<h4>依赖 <span class="faint" style="font-weight:400">· ${esc(v?.version || "")} 版本，按目标框架合并</span></h4>`;
+  html += block("本包源里的包", inner, "不依赖本包源里的其他包。").replace(/^<h4>/, `<h4 style="margin-top:8px">`);
+  html += block("第三方包 · nuget.org", outer, "没有第三方依赖。");
+  html += `<p class="dnote">引用这个包时，上面的依赖会由 NuGet 自动一起安装。</p>`;
+  html += `<h4>被这些包依赖（${users.length}）</h4>` + (users.length
+    ? `<div class="deps">${users.map(u => `<div class="d link" data-go="${esc(u.id)}"><div class="nm">${esc(u.id)}${roleTag(u.role)}</div><div class="rg">${esc(u.latest?.version || "")}</div></div>`).join("")}</div>`
+    : `<div class="dnote">本包源里没有包依赖它。</div>`);
+  return html;
+}
+function coreOf(p) { const c = state.packages.filter(x => x.category === p.category && x.role.key === "core").map(x => x.id); return c.join("、"); }
+function closeDrawer() { state.open = null; state.showAll = false; document.body.classList.remove("drawer-open"); $("drawer").setAttribute("aria-hidden", "true"); }
+
+$("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) { state.showAll = false; drawer(state.packages.find(p => p.id === tr.dataset.id)); } });
+$("drawer").addEventListener("click", e => {
+  const c = e.target.closest("[data-copy]"); if (c) return copy(c.dataset.copy, "");
+  if (e.target.closest("[data-close]")) return closeDrawer();
+  const g = e.target.closest("[data-go]"); if (g) { state.showAll = false; drawer(findPkg(g.dataset.go)); $("drawer").querySelector(".db").scrollTop = 0; return; }
+  if (e.target.closest("[data-more]")) { state.showAll = true; drawer(state.packages.find(p => p.id === state.open)); }
 });
-$("cats").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) { state.cat = b.dataset.c; render(); } });
+$("mask").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+$("lines").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; state.cat = state.cat === b.dataset.c ? "all" : b.dataset.c; render(); });
+$("catSel").onchange = e => { state.cat = e.target.value; render(); };
 $("kind").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; state.kind = b.dataset.k; [...$("kind").children].forEach(x => x.classList.toggle("on", x === b)); render(); });
+$("role").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; state.role = b.dataset.r; [...$("role").children].forEach(x => x.classList.toggle("on", x === b)); render(); });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
+$("clear").onclick = () => { state.cat = "all"; state.kind = "all"; state.role = "all"; [...$("role").children].forEach(x => x.classList.toggle("on", x.dataset.r === "all")); state.q = ""; $("q").value = ""; [...$("kind").children].forEach(x => x.classList.toggle("on", x.dataset.k === "all")); render(); };
 $("reload").onclick = load;
-$("feedUrl").onclick = () => copy($("feedUrl").textContent, "包源地址");
+$("copyFeed").onclick = () => copy($("feedUrl").textContent, "包源地址");
 load();
 </script>
 </body>

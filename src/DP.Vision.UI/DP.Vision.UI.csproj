@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>界面通用部分：画布、结果显示与 ROI 模型，不依赖 WinForms/WPF。</Description>
+    <PackageTags>$(PackageTags);dprole-ui</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
     </PropertyGroup>
     <ItemGroup>

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>采集管理：设备发现、配置、监视与试拍（与界面无关）。</Description>
+    <PackageTags>$(PackageTags);dprole-runtime</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
     </PropertyGroup>
     <ItemGroup>

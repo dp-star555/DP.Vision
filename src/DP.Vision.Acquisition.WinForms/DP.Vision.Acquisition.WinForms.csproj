@@ -3,6 +3,8 @@
         <ProjectReference Include="../DP.Vision.Acquisition.Management/DP.Vision.Acquisition.Management.csproj" />
     </ItemGroup>
     <PropertyGroup>
+    <Description>采集管理界面（WinForms）。</Description>
+    <PackageTags>$(PackageTags);dprole-ui</PackageTags>
         <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
         <UseWindowsForms>true</UseWindowsForms>
     </PropertyGroup>

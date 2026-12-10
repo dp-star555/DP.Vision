@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+    <Description>PP-OCR 文字检测与识别，基于 ONNX Runtime。</Description>
+    <PackageTags>$(PackageTags);dprole-backend</PackageTags>
         <TargetFrameworks>net48;net8.0</TargetFrameworks>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
