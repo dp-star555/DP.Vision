@@ -83,8 +83,11 @@ jobs:
           scp -i ~/.ssh/id_feed -P "${FEED_SSH_PORT:-22}" deploy/nuget-feed/docker-compose.yml deploy/nuget-feed/.env "$FEED_SSH_USER@$FEED_SSH_HOST:/opt/dp-nuget/"
           if [ "${{ inputs.use_caddy }}" = "true" ]; then
             # 80/443 已被别的程序（不是本包源的 Caddy）占用时提前报错，避免把已有网站顶掉。
-            busy=$($SSH "$SUDO ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy || true")
+            # 不用 ss -H（老版本 iproute 不支持），没有 ss 时退回 netstat。
+            busy=$($SSH "($SUDO ss -ltnp 2>/dev/null || $SUDO netstat -ltnp 2>/dev/null) | grep -E '[:.](80|443)[[:space:]]' | grep -v caddy || true")
             if [ -n "$busy" ]; then
+              echo "占用 80/443 的程序："; echo "$busy"
+              $SSH "$SUDO docker ps --format '{{.Names}} {{.Image}} {{.Ports}}' 2>/dev/null; $SUDO systemctl list-units --type=service --state=running 2>/dev/null | grep -Ei 'nginx|apache|httpd|caddy|openresty|bt|1panel' || true"
               echo "::error::服务器 80/443 已被占用，请取消勾选 Caddy 重跑，并按 deploy/nuget-feed/nginx-site.conf.example 配置反向代理：$busy"
               exit 1
             fi
